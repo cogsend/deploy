@@ -12153,12 +12153,19 @@ function isTimeoutError(err) {
   if (!(err instanceof Error)) return false;
   return err.name === "TimeoutError" || err.name === "AbortError";
 }
+function withDefaultUserAgent(input2, init2) {
+  const headers2 = new Headers(init2?.headers ?? (input2 instanceof Request ? input2.headers : void 0));
+  if (!headers2.has("user-agent")) headers2.set("User-Agent", DEFAULT_USER_AGENT);
+  return headers2;
+}
 function timedFetch(timeoutMs) {
   return async (input2, init2) => {
     const signal = mergeSignals(timeoutMs, init2?.signal);
+    const headers2 = withDefaultUserAgent(input2, init2);
     try {
       return await fetch(input2, {
         ...init2,
+        headers: headers2,
         signal
       });
     } catch (err) {
@@ -12167,7 +12174,7 @@ function timedFetch(timeoutMs) {
     }
   };
 }
-var PROVIDER_FETCH_TIMEOUT_MS, PROVIDER_UPLOAD_TIMEOUT_MS, providerFetch;
+var PROVIDER_FETCH_TIMEOUT_MS, PROVIDER_UPLOAD_TIMEOUT_MS, DEFAULT_USER_AGENT, providerFetch;
 var init_timed_fetch = __esm({
   ".svelte-kit/output/server/chunks/timed-fetch.js"() {
     "use strict";
@@ -12177,6 +12184,8 @@ var init_timed_fetch = __esm({
     __name(providerTimeoutMs, "providerTimeoutMs");
     __name(mergeSignals, "mergeSignals");
     __name(isTimeoutError, "isTimeoutError");
+    DEFAULT_USER_AGENT = "CogSend";
+    __name(withDefaultUserAgent, "withDefaultUserAgent");
     __name(timedFetch, "timedFetch");
     providerFetch = /* @__PURE__ */ __name((input2, init2) => timedFetch(providerTimeoutMs(init2))(input2, init2), "providerFetch");
   }
@@ -12206,8 +12215,31 @@ function unconfirmedPostError(platformLabel, cause) {
     detail: cause instanceof Error ? cause.message : String(cause)
   });
 }
-function providerErrorForStatus(prefix, status, body) {
-  const message = `${prefix} failed (${status}): ${body.slice(0, 300)}`;
+function summarizeUpstreamBody(body, contentType) {
+  const ct = (contentType || "").toLowerCase();
+  const trimmed = body.trimStart();
+  if (!(ct.includes("text/html") || ct.includes("application/xhtml") || /^<!doctype\s+html\b/i.test(trimmed) || /^<html[\s>]/i.test(trimmed))) return body.slice(0, 300);
+  const titleMatch = trimmed.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? titleMatch[1].replace(/\s+/g, " ").trim() : "";
+  return title ? title.slice(0, 120) : "HTML error page";
+}
+function parseRetryAfterMs(header, nowMs = Date.now()) {
+  if (!header) return void 0;
+  const trimmed = header.trim();
+  if (!trimmed) return void 0;
+  let ms;
+  if (/^\d+$/.test(trimmed)) ms = Number(trimmed) * 1e3;
+  else {
+    const dateMs = Date.parse(trimmed);
+    if (Number.isNaN(dateMs)) return void 0;
+    ms = dateMs - nowMs;
+  }
+  if (!Number.isFinite(ms) || ms <= 0) return void 0;
+  return Math.min(Math.max(ms, 1e3), MAX_RETRY_AFTER_MS);
+}
+function providerErrorForStatus(prefix, status, body, opts) {
+  const message = `${prefix} failed (${status}): ${summarizeUpstreamBody(body, opts?.contentType)}`;
+  const retryAfterMs = status === 429 || status >= 500 ? parseRetryAfterMs(opts?.retryAfter) : void 0;
   if (status === 401) return new ProviderError(message, {
     status,
     code: "auth"
@@ -12218,9 +12250,13 @@ function providerErrorForStatus(prefix, status, body) {
   });
   if (status === 429) return new ProviderError(message, {
     status,
-    code: "rate_limited"
+    code: "rate_limited",
+    retryAfterMs
   });
-  return new ProviderError(message, { status });
+  return new ProviderError(message, {
+    status,
+    retryAfterMs
+  });
 }
 function classifyProviderError(err) {
   if (err instanceof ProviderError) return {
@@ -12407,7 +12443,7 @@ async function getPost(opts) {
     prefix: "read post"
   }));
 }
-var ProviderError, UNCONFIRMED_POST_MARK, PublishPartialError;
+var ProviderError, UNCONFIRMED_POST_MARK, MAX_RETRY_AFTER_MS, PublishPartialError;
 var init_zernio = __esm({
   ".svelte-kit/output/server/chunks/zernio.js"() {
     "use strict";
@@ -12450,6 +12486,9 @@ var init_zernio = __esm({
     __name(resumedVideoState, "resumedVideoState");
     UNCONFIRMED_POST_MARK = "may have been published";
     __name(unconfirmedPostError, "unconfirmedPostError");
+    MAX_RETRY_AFTER_MS = 36e5;
+    __name(summarizeUpstreamBody, "summarizeUpstreamBody");
+    __name(parseRetryAfterMs, "parseRetryAfterMs");
     __name(providerErrorForStatus, "providerErrorForStatus");
     __name(classifyProviderError, "classifyProviderError");
     PublishPartialError = class extends Error {
@@ -12471,9 +12510,9 @@ var init_zernio = __esm({
         this.segmentCids = opts.segmentCids;
         this.metaPatch = opts.metaPatch;
         this.remoteUrl = opts.remoteUrl;
-        if (opts.cause instanceof ProviderError && opts.cause.code === "processing") {
-          this.pending = opts.cause.pending;
-          this.retryAfterMs = opts.cause.retryAfterMs;
+        if (opts.cause instanceof ProviderError) {
+          if (opts.cause.code === "processing") this.pending = opts.cause.pending;
+          if (opts.cause.retryAfterMs !== void 0) this.retryAfterMs = opts.cause.retryAfterMs;
         }
       }
     };
@@ -14090,17 +14129,27 @@ function loadMediaBytes(media) {
 function sleep$3(ms) {
   return new Promise((resolve3) => setTimeout(resolve3, ms));
 }
-async function uploadMedia(instanceUrl, token, media, fetchImpl) {
+function filenameForMime(mime) {
+  const ext = MIME_EXTENSIONS[(mime || "").split(";")[0].trim().toLowerCase()];
+  return ext ? `upload.${ext}` : "upload";
+}
+async function mastodonError(prefix, res) {
+  return providerErrorForStatus(prefix, res.status, await res.text(), {
+    contentType: res.headers.get("content-type"),
+    retryAfter: res.headers.get("retry-after")
+  });
+}
+async function uploadMedia(instanceUrl, token, media, fetchImpl, attachmentLabel) {
   const bytes2 = loadMediaBytes(media);
   const form = new FormData();
-  form.append("file", new Blob([bytes2], { type: media.mime }), "upload");
+  form.append("file", new Blob([bytes2], { type: media.mime }), filenameForMime(media.mime));
   if (media.alt) form.append("description", media.alt);
   const res = await fetchImpl(`${instanceUrl}/api/v2/media`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: form
   });
-  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`Mastodon media upload failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+  if (!res.ok) throw await mastodonError(attachmentLabel ? `Mastodon media upload (${attachmentLabel})` : "Mastodon media upload", res);
   const data = await res.json();
   if (res.status !== 202) return data.id;
   await waitForMastodonMedia(instanceUrl, token, data.id, fetchImpl);
@@ -14114,7 +14163,7 @@ async function waitForMastodonMedia(instanceUrl, token, mediaId, fetchImpl, opts
     const poll = await fetchImpl(`${instanceUrl}/api/v1/media/${encodeURIComponent(mediaId)}`, { headers: { Authorization: `Bearer ${token}` } });
     if (poll.status === 200) return;
     if (poll.status === 206) continue;
-    if (!poll.ok) throw Object.assign(/* @__PURE__ */ new Error(`Mastodon media processing failed (${poll.status}): ${(await poll.text()).slice(0, 300)}`), { status: poll.status });
+    if (!poll.ok) throw await mastodonError("Mastodon media processing", poll);
     return;
   }
   throw new Error("Mastodon is still processing the uploaded image \u2014 retry in a moment");
@@ -14175,7 +14224,7 @@ async function readyVideo(instanceUrl, token, media, segmentIndex, fetchImpl, op
       body: upload.body,
       duplex: "half"
     });
-    if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`Mastodon media upload failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+    if (!res.ok) throw await mastodonError("Mastodon media upload", res);
     const data = await res.json();
     if (res.status !== 202) return data.id;
     mediaId = data.id;
@@ -14191,7 +14240,7 @@ async function readyVideo(instanceUrl, token, media, segmentIndex, fetchImpl, op
     const res = await fetchImpl(`${instanceUrl}/api/v1/media/${encodeURIComponent(id2)}`, { headers: { Authorization: `Bearer ${token}` } });
     if (res.status === 206) return null;
     if (res.status === 200 || res.status === 404 && resumed) return res.status;
-    throw Object.assign(/* @__PURE__ */ new Error(`Mastodon media processing failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+    throw await mastodonError("Mastodon media processing", res);
   });
   if (status === 200) return mediaId;
   if (status === 404) return readyVideo(instanceUrl, token, media, segmentIndex, fetchImpl, {
@@ -14214,7 +14263,7 @@ async function postStatus(instanceUrl, token, params, fetchImpl, idempotencyKey)
     },
     body: JSON.stringify(params)
   });
-  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`Mastodon status create failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+  if (!res.ok) throw await mastodonError("Mastodon status create", res);
   return await res.json();
 }
 async function mastodonRegisterApp(instanceUrl, appUrl, fetchImpl = providerFetch, allowLocal = false) {
@@ -14229,7 +14278,7 @@ async function mastodonRegisterApp(instanceUrl, appUrl, fetchImpl = providerFetc
       website: appUrl
     })
   });
-  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`Mastodon app register failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+  if (!res.ok) throw await mastodonError("Mastodon app register", res);
   const data = await res.json();
   return {
     clientId: data.client_id,
@@ -14269,7 +14318,7 @@ async function mastodonExchangeCode(instanceUrl, clientId, clientSecret, code, a
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body
   });
-  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`Mastodon token exchange failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+  if (!res.ok) throw await mastodonError("Mastodon token exchange", res);
   const token = await res.json();
   const meRes = await guarded(`${base}/api/v1/accounts/verify_credentials`, { headers: { Authorization: `Bearer ${token.access_token}` } });
   if (!meRes.ok) throw Object.assign(/* @__PURE__ */ new Error(`Mastodon verify_credentials failed (${meRes.status})`), { status: meRes.status });
@@ -15184,7 +15233,7 @@ function providerFor(conn) {
 function estimateKeyFor(conn) {
   return isZernioConnection(conn.metaJson) ? "zernio" : conn.platform;
 }
-var MISSING_VIDEO_MESSAGE, DEFAULT_PDS, ACCESS_JWT_SKEW_MS, VIDEO_SERVICE, VIDEO_SERVICE_DID, VIDEO_JOB_POLLS, VIDEO_JOB_POLL_MS, MENTION_LOOKUP_MS, MENTION_CALL_MARGIN, blueskyProvider, GRAPH, SCOPES, PROFILE_FIELDS, POSTING_ACCOUNT_TYPES, REFRESH_SKEW_MS$3, PHOTO_POLLS, PHOTO_POLL_MS, REEL_POLLS, REEL_POLL_MS, POLL_RESERVE, DAILY_LIMIT_RETRY_MS, AUTH_CODES, RATE_CODES, TRANSIENT_CODES, MEDIA_FETCH_SUBCODES, DAILY_LIMIT_SUBCODE, RETRIED_PHOTO_CODES, instagramProvider, PERSONAL_ACCOUNT_MESSAGE, LINKEDIN_MAX_CHARS2, LINKEDIN_VIDEO_MIMES, LINKEDIN_VERSION, REFRESH_SKEW_MS$2, LINKEDIN_MAX_ALT_TEXT, VIDEO_RESERVE_CALLS, VIDEO_STATUS_POLLS$1, VIDEO_STATUS_POLL_MS$1, linkedinProvider, MAX_INSTANCE_REDIRECTS, MEDIA_PROCESS_POLL_ATTEMPTS, MEDIA_PROCESS_POLL_MS, VIDEO_STATUS_POLLS, VIDEO_STATUS_POLL_MS, mastodonProvider, THREADS_IMAGE_MIMES, THREADS_API_VERSION, REFRESH_SKEW_MS$1, CONTAINER_STATUS_ATTEMPTS, CONTAINER_STATUS_POLL_MS, CAROUSEL_CHILD_ROUNDS, CAROUSEL_CHILD_CALL_BUDGET, CAROUSEL_STATUS_CONCURRENCY, CAROUSEL_PARENT_POLL_ATTEMPTS, MEDIA_FETCH_RETRY_DELAYS_MS, CAROUSEL_FETCH_RETRY_DELAYS_MS, CAROUSEL_NO_RETRY_ABOVE, THREADS_SEGMENT_DELAY_MS, PERMALINK_ATTEMPTS, PERMALINK_RETRY_DELAYS_MS, META_TRANSIENT_CODES, META_PERMISSION_TEXT, THREADS_PROFILE_FIELDS, threadsProvider, X_IMAGE_MIMES, X_UPLOAD_CHUNK_BYTES, X_MEDIA_POLL_ATTEMPTS, X_MEDIA_POLL_MAX_WAIT_MS, REFRESH_SKEW_MS, X_API, X_AUTHORIZE_URL, X_SCOPES, isVideo, X_VIDEO_RESERVE_CALLS, xProvider, providers$1, providers;
+var MISSING_VIDEO_MESSAGE, DEFAULT_PDS, ACCESS_JWT_SKEW_MS, VIDEO_SERVICE, VIDEO_SERVICE_DID, VIDEO_JOB_POLLS, VIDEO_JOB_POLL_MS, MENTION_LOOKUP_MS, MENTION_CALL_MARGIN, blueskyProvider, GRAPH, SCOPES, PROFILE_FIELDS, POSTING_ACCOUNT_TYPES, REFRESH_SKEW_MS$3, PHOTO_POLLS, PHOTO_POLL_MS, REEL_POLLS, REEL_POLL_MS, POLL_RESERVE, DAILY_LIMIT_RETRY_MS, AUTH_CODES, RATE_CODES, TRANSIENT_CODES, MEDIA_FETCH_SUBCODES, DAILY_LIMIT_SUBCODE, RETRIED_PHOTO_CODES, instagramProvider, PERSONAL_ACCOUNT_MESSAGE, LINKEDIN_MAX_CHARS2, LINKEDIN_VIDEO_MIMES, LINKEDIN_VERSION, REFRESH_SKEW_MS$2, LINKEDIN_MAX_ALT_TEXT, VIDEO_RESERVE_CALLS, VIDEO_STATUS_POLLS$1, VIDEO_STATUS_POLL_MS$1, linkedinProvider, MAX_INSTANCE_REDIRECTS, MEDIA_PROCESS_POLL_ATTEMPTS, MEDIA_PROCESS_POLL_MS, MIME_EXTENSIONS, VIDEO_STATUS_POLLS, VIDEO_STATUS_POLL_MS, mastodonProvider, THREADS_IMAGE_MIMES, THREADS_API_VERSION, REFRESH_SKEW_MS$1, CONTAINER_STATUS_ATTEMPTS, CONTAINER_STATUS_POLL_MS, CAROUSEL_CHILD_ROUNDS, CAROUSEL_CHILD_CALL_BUDGET, CAROUSEL_STATUS_CONCURRENCY, CAROUSEL_PARENT_POLL_ATTEMPTS, MEDIA_FETCH_RETRY_DELAYS_MS, CAROUSEL_FETCH_RETRY_DELAYS_MS, CAROUSEL_NO_RETRY_ABOVE, THREADS_SEGMENT_DELAY_MS, PERMALINK_ATTEMPTS, PERMALINK_RETRY_DELAYS_MS, META_TRANSIENT_CODES, META_PERMISSION_TEXT, THREADS_PROFILE_FIELDS, threadsProvider, X_IMAGE_MIMES, X_UPLOAD_CHUNK_BYTES, X_MEDIA_POLL_ATTEMPTS, X_MEDIA_POLL_MAX_WAIT_MS, REFRESH_SKEW_MS, X_API, X_AUTHORIZE_URL, X_SCOPES, isVideo, X_VIDEO_RESERVE_CALLS, xProvider, providers$1, providers;
 var init_providers = __esm({
   ".svelte-kit/output/server/chunks/providers.js"() {
     "use strict";
@@ -15821,6 +15870,17 @@ var init_providers = __esm({
     MEDIA_PROCESS_POLL_ATTEMPTS = 10;
     MEDIA_PROCESS_POLL_MS = 2e3;
     __name(sleep$3, "sleep$3");
+    MIME_EXTENSIONS = {
+      "image/png": "png",
+      "image/jpeg": "jpg",
+      "image/jpg": "jpg",
+      "image/gif": "gif",
+      "image/webp": "webp",
+      "image/heic": "heic",
+      "image/avif": "avif"
+    };
+    __name(filenameForMime, "filenameForMime");
+    __name(mastodonError, "mastodonError");
     __name(uploadMedia, "uploadMedia");
     __name(waitForMastodonMedia, "waitForMastodonMedia");
     VIDEO_STATUS_POLLS = 6;
@@ -15900,9 +15960,14 @@ var init_providers = __esm({
             const mediaIds = [];
             const video = segmentVideo(seg.media);
             if (video) mediaIds.push(await readyVideo(instanceUrl, creds.accessToken, video, i, guarded, opts));
-            else for (const m of (seg.media ?? []).slice(0, 4)) {
-              if (isVideoAttachment(m)) throw new Error("Videos cannot mix with images on the same post");
-              mediaIds.push(await uploadMedia(instanceUrl, creds.accessToken, m, guarded));
+            else {
+              const images = (seg.media ?? []).slice(0, 4);
+              for (let idx = 0; idx < images.length; idx++) {
+                const m = images[idx];
+                if (isVideoAttachment(m)) throw new Error("Videos cannot mix with images on the same post");
+                const label = images.length > 1 ? `image ${idx + 1}/${images.length}` : void 0;
+                mediaIds.push(await uploadMedia(instanceUrl, creds.accessToken, m, guarded, label));
+              }
             }
             const pollOptions = i === 0 ? seg.options?.poll ?? content.options?.poll : void 0;
             const pollCheck = pollOptions ? validatePollConfig(pollOptions) : null;
@@ -16646,7 +16711,7 @@ function targetRecordKey(targetId, createdAtMs, segmentIndex) {
   return encodeTid(Math.max(0, Math.floor(createdAtMs)) * 1e3 + offset, hash3 >>> 10 & 1023);
 }
 function retryDelayMs(attempt) {
-  return Math.min(6e4 * 2 ** Math.max(0, attempt - 1), 18e5);
+  return RETRY_DELAYS_MS[Math.min(Math.max(0, attempt - 1), RETRY_DELAYS_MS.length - 1)];
 }
 function isThreadsPermissionFailure(message) {
   return isThreadsAuthFailure(message);
@@ -17074,7 +17139,7 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
         partial: partial2,
         errorDetail,
         lastCheckpoint: resumeState.last,
-        retryAfterMs: err instanceof ProviderError ? err.retryAfterMs : void 0
+        retryAfterMs: err instanceof ProviderError || err instanceof PublishPartialError ? err.retryAfterMs : void 0
       }),
       error: finalMessage
     };
@@ -17226,7 +17291,7 @@ function isRetryableError(message) {
   if (/401|unauthorized|invalid credentials|forbidden|403/.test(lower)) return false;
   return true;
 }
-var S32, VIDEO_PROCESSING_DEADLINE_MS, ContentRuleError, isVideoMedia, VIDEO_START_CALLS, INLINE_PUBLISH_MS, DRAFT_STATUS_SQL;
+var S32, VIDEO_PROCESSING_DEADLINE_MS, RETRY_DELAYS_MS, ContentRuleError, isVideoMedia, VIDEO_START_CALLS, INLINE_PUBLISH_MS, DRAFT_STATUS_SQL;
 var init_publish = __esm({
   ".svelte-kit/output/server/chunks/publish.js"() {
     "use strict";
@@ -17253,6 +17318,12 @@ var init_publish = __esm({
     __name(encodeTid, "encodeTid");
     __name(targetRecordKey, "targetRecordKey");
     VIDEO_PROCESSING_DEADLINE_MS = 27e5;
+    RETRY_DELAYS_MS = [
+      6e4,
+      18e4,
+      6e5,
+      18e5
+    ];
     __name(retryDelayMs, "retryDelayMs");
     __name(isThreadsPermissionFailure, "isThreadsPermissionFailure");
     __name(isAuthFailure, "isAuthFailure");
@@ -17379,13 +17450,21 @@ function humanizedCause(raw) {
   if (s2.includes("already scheduled")) return "Already scheduled \u2014 cancel or reschedule from Posts";
   if (s2.includes("scheduler") || s2.includes("redis") || s2.includes("queue")) return "Scheduler is delayed \u2014 scheduled posts will send on the next tick";
   if (s2.includes("timeout") || s2.includes("timed out")) return "Took too long to answer \u2014 try again";
+  if (/(?:\(503\)|\b503\b.*(?:service unavailable|<!doctype|<html))/.test(s2)) return "Platform is temporarily unavailable (503) \u2014 try again in a moment";
+  if (/(?:\(502\)|\b502\b.*(?:bad gateway|<!doctype|<html))/.test(s2)) return "Platform returned a gateway error (502) \u2014 try again in a moment";
+  if (/(?:\(504\)|\b504\b.*(?:gateway timeout|<!doctype|<html))/.test(s2)) return "Platform timed out (504) \u2014 try again in a moment";
   if (s2.includes("econnrefused") || s2.includes("fetch failed") || s2.includes("enotfound")) return "Could not reach the network \u2014 check connection and try again";
   if (s2.includes("instance host") || s2.includes("host not allowed")) return "That instance URL isn\u2019t allowed";
   return null;
 }
 function humanizeError(raw) {
   if (!raw) return "Something went wrong";
-  return humanizedCause(raw) ?? truncate(raw);
+  return humanizedCause(raw) ?? truncate(stripHtmlTail(raw));
+}
+function stripHtmlTail(raw) {
+  const htmlAt = raw.search(/<!doctype\s+html\b|<html[\s>]/i);
+  if (htmlAt === -1) return raw;
+  return raw.slice(0, htmlAt).replace(/[:\s-]+$/, "").trim() || "Platform returned an unexpected error page \u2014 try again";
 }
 function truncate(raw) {
   return raw.length > 180 ? raw.slice(0, 177) + "\u2026" : raw;
@@ -17403,6 +17482,7 @@ var init_human_error = __esm({
     };
     __name(humanizedCause, "humanizedCause");
     __name(humanizeError, "humanizeError");
+    __name(stripHtmlTail, "stripHtmlTail");
     __name(truncate, "truncate");
   }
 });
@@ -41652,7 +41732,7 @@ function is_prerendering(state2) {
   return !!state2.prerendering || state2.prerender_default === true;
 }
 function with_version_header(response) {
-  response.headers.set("x-sveltekit-version", "1795003602168");
+  response.headers.set("x-sveltekit-version", "1795508775522");
   return response;
 }
 function throw_devalue_error(event, error63) {
@@ -44390,7 +44470,7 @@ function server_data_serializer(event, state2) {
   let promise_id = 1;
   let max_nodes = -1;
   const iterator = create_async_iterator();
-  const global = "__sveltekit_fiwxjr";
+  const global = "__sveltekit_zvtn6";
   function get_replacer(index23) {
     return /* @__PURE__ */ __name(function replacer(thing) {
       if (typeof thing?.then === "function") {
@@ -45133,7 +45213,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       "crossorigin"
     ]);
   }
-  const global = "__sveltekit_fiwxjr";
+  const global = "__sveltekit_zvtn6";
   const { data, chunks } = data_serializer.get_data(csp);
   if (page_config.ssr && page_config.csr) body += `
 			${fetched.map((item) => serialize_data(item, resolve_opts.filterSerializedResponseHeaders, is_prerendering(state2))).join("\n			")}`;
@@ -45158,7 +45238,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       }
     }
     const blocks = [];
-    const properties = [`base: ${base_expression}`, `version: ${s("1795003602168")}`];
+    const properties = [`base: ${base_expression}`, `version: ${s("1795508775522")}`];
     if (assets) properties.push(`assets: ${s(assets)}`);
     if (client.uses_env_dynamic_public) properties.push(`env: ${load_env_eagerly ? "null" : uneval(rendered_env)}`);
     if (chunks) {
@@ -47769,7 +47849,7 @@ var init__ = __esm({
     component = /* @__PURE__ */ __name(async () => component_cache ??= (await Promise.resolve().then(() => (init_layout_svelte(), layout_svelte_exports))).default, "component");
     universal_id = "src/routes/+layout.ts";
     server_id = "src/routes/+layout.server.ts";
-    imports = ["_app/immutable/nodes/0.BbbjoCfR.js", "_app/immutable/chunks/XKyaHtl9.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/D7xHsHZT.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/CtleI417.js", "_app/immutable/chunks/BnAv-e6m.js", "_app/immutable/chunks/BnsnDa7U.js", "_app/immutable/chunks/od6B7d8m.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/DDbcasBn.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/RThujouB.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/dkqABqXI.js", "_app/immutable/chunks/BZdsXLkI.js"];
+    imports = ["_app/immutable/nodes/0.C1IvXvyx.js", "_app/immutable/chunks/XKyaHtl9.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/D7xHsHZT.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/CtleI417.js", "_app/immutable/chunks/BnAv-e6m.js", "_app/immutable/chunks/BnsnDa7U.js", "_app/immutable/chunks/od6B7d8m.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/DOW1MstR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/RThujouB.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/dkqABqXI.js", "_app/immutable/chunks/BZdsXLkI.js"];
     stylesheets = ["_app/immutable/assets/0.Bh_tLQBM.css"];
     fonts = [];
   }
@@ -48028,7 +48108,7 @@ var init__4 = __esm({
     "use strict";
     index5 = 3;
     component4 = /* @__PURE__ */ __name(async () => component_cache4 ??= (await Promise.resolve().then(() => (init_layout_svelte2(), layout_svelte_exports2))).default, "component");
-    imports4 = ["_app/immutable/nodes/3.CLGQHN3T.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/CeR0_Uk8.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/BZdsXLkI.js"];
+    imports4 = ["_app/immutable/nodes/3.BmDy4ERN.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/BZdsXLkI.js"];
     stylesheets4 = [];
     fonts4 = [];
   }
@@ -51952,7 +52032,7 @@ var init__6 = __esm({
     index7 = 5;
     component6 = /* @__PURE__ */ __name(async () => component_cache6 ??= (await Promise.resolve().then(() => (init_page_svelte2(), page_svelte_exports2))).default, "component");
     server_id3 = "src/routes/accounts/+page.server.ts";
-    imports6 = ["_app/immutable/nodes/5.BlmP7OBo.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/CtleI417.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/C8SF_c7R.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/od6B7d8m.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/D1F8ghUU.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/C5FuyNRT.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js"];
+    imports6 = ["_app/immutable/nodes/5.DooeRlG-.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/CtleI417.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/C8SF_c7R.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/od6B7d8m.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/D1F8ghUU.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/C5FuyNRT.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js"];
     stylesheets6 = [];
     fonts6 = [];
   }
@@ -100577,7 +100657,7 @@ var init__7 = __esm({
     index8 = 6;
     component7 = /* @__PURE__ */ __name(async () => component_cache7 ??= (await Promise.resolve().then(() => (init_page_svelte3(), page_svelte_exports3))).default, "component");
     server_id4 = "src/routes/compose/+page.server.ts";
-    imports7 = ["_app/immutable/nodes/6.B5Au-ePU.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/D7xHsHZT.js", "_app/immutable/chunks/Dh6kmDip.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/C8SF_c7R.js", "_app/immutable/chunks/DzP4v4eU.js", "_app/immutable/chunks/od6B7d8m.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/RThujouB.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/DDbcasBn.js", "_app/immutable/chunks/BTS5f2ql.js", "_app/immutable/chunks/D1F8ghUU.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/C5FuyNRT.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/B_pUxefk.js"];
+    imports7 = ["_app/immutable/nodes/6.XdGyVKeh.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/D7xHsHZT.js", "_app/immutable/chunks/Dh6kmDip.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/C8SF_c7R.js", "_app/immutable/chunks/DzP4v4eU.js", "_app/immutable/chunks/od6B7d8m.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/RThujouB.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/DOW1MstR.js", "_app/immutable/chunks/BTS5f2ql.js", "_app/immutable/chunks/D1F8ghUU.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/C5FuyNRT.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/B_pUxefk.js"];
     stylesheets7 = [];
     fonts7 = [];
   }
@@ -101376,7 +101456,7 @@ var init__10 = __esm({
     index11 = 9;
     component8 = /* @__PURE__ */ __name(async () => component_cache8 ??= (await Promise.resolve().then(() => (init_page_svelte4(), page_svelte_exports4))).default, "component");
     server_id7 = "src/routes/insights/+page.server.ts";
-    imports10 = ["_app/immutable/nodes/9.e2X33WCZ.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/BnsnDa7U.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports10 = ["_app/immutable/nodes/9.ZiRApogV.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/BnsnDa7U.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets10 = [];
     fonts10 = [];
   }
@@ -101545,7 +101625,7 @@ var init__12 = __esm({
     index13 = 11;
     component10 = /* @__PURE__ */ __name(async () => component_cache10 ??= (await Promise.resolve().then(() => (init_page_svelte6(), page_svelte_exports6))).default, "component");
     server_id9 = "src/routes/login/setup-2fa/+page.server.ts";
-    imports12 = ["_app/immutable/nodes/11.9MhSlIuD.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/BzgMV-4R.js"];
+    imports12 = ["_app/immutable/nodes/11.DQYanbKj.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DjjgCP-l.js"];
     stylesheets12 = [];
     fonts12 = [];
   }
@@ -103330,7 +103410,7 @@ var init__16 = __esm({
     index17 = 15;
     component13 = /* @__PURE__ */ __name(async () => component_cache13 ??= (await Promise.resolve().then(() => (init_page_svelte9(), page_svelte_exports9))).default, "component");
     server_id13 = "src/routes/posts/+page.server.ts";
-    imports16 = ["_app/immutable/nodes/15.BANZPZ_N.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/Dh6kmDip.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/CQRCtEnv.js", "_app/immutable/chunks/01CJJs-Z.js", "_app/immutable/chunks/CtleI417.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/BnAv-e6m.js", "_app/immutable/chunks/DDbcasBn.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/RThujouB.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/BTS5f2ql.js", "_app/immutable/chunks/ClAC6ixD.js", "_app/immutable/chunks/C5FuyNRT.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/CrHCOw8s.js"];
+    imports16 = ["_app/immutable/nodes/15.Bmf7D8PO.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/Dh6kmDip.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/CQRCtEnv.js", "_app/immutable/chunks/01CJJs-Z.js", "_app/immutable/chunks/CtleI417.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/BnAv-e6m.js", "_app/immutable/chunks/DOW1MstR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/RThujouB.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/BTS5f2ql.js", "_app/immutable/chunks/ClAC6ixD.js", "_app/immutable/chunks/C5FuyNRT.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/CrHCOw8s.js"];
     stylesheets16 = [];
     fonts16 = [];
   }
@@ -103580,7 +103660,7 @@ var init__17 = __esm({
     "use strict";
     index18 = 16;
     component14 = /* @__PURE__ */ __name(async () => component_cache14 ??= (await Promise.resolve().then(() => (init_page_svelte10(), page_svelte_exports10))).default, "component");
-    imports17 = ["_app/immutable/nodes/16.BeSflcaW.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CeR0_Uk8.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/01CJJs-Z.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/DzP4v4eU.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/D1F8ghUU.js", "_app/immutable/chunks/BgYBQX1k.js"];
+    imports17 = ["_app/immutable/nodes/16.DIODZZH1.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/01CJJs-Z.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/DzP4v4eU.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/D1F8ghUU.js", "_app/immutable/chunks/BgYBQX1k.js"];
     stylesheets17 = [];
     fonts17 = [];
   }
@@ -103822,7 +103902,7 @@ var init__18 = __esm({
     "use strict";
     index19 = 17;
     component15 = /* @__PURE__ */ __name(async () => component_cache15 ??= (await Promise.resolve().then(() => (init_page_svelte11(), page_svelte_exports11))).default, "component");
-    imports18 = ["_app/immutable/nodes/17.DNDZf18k.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CeR0_Uk8.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/D1F8ghUU.js"];
+    imports18 = ["_app/immutable/nodes/17.CELVnVcb.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/D1F8ghUU.js"];
     stylesheets18 = [];
     fonts18 = [];
   }
@@ -104220,7 +104300,7 @@ function UpdatesCard($$renderer, $$props) {
       description: "Install a new release, or go back to the one before, without leaving CogSend.",
       id: "instance",
       children: /* @__PURE__ */ __name(($$renderer3) => {
-        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.32.1")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
+        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.32.2")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
         $$renderer3.push(`<!--[-1-->Checking for updates\u2026`);
         $$renderer3.push(`<!--]--></p></div> `);
         $$renderer3.push(`<!--[0--><button type="button"${attr("disabled", releaseBusy, true)} class="shrink-0 rounded-full bg-stone-100 px-4 py-1.5 text-[12px] font-bold text-stone-700 transition-all hover:bg-stone-200 disabled:opacity-50">${escape_html("Check for updates")}</button>`);
@@ -104276,7 +104356,7 @@ var init__19 = __esm({
     "use strict";
     index20 = 18;
     component16 = /* @__PURE__ */ __name(async () => component_cache16 ??= (await Promise.resolve().then(() => (init_page_svelte12(), page_svelte_exports12))).default, "component");
-    imports19 = ["_app/immutable/nodes/18.DUS-lGTc.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CeR0_Uk8.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/dkqABqXI.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports19 = ["_app/immutable/nodes/18.Dwgccn3U.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/dkqABqXI.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets19 = [];
     fonts19 = [];
   }
@@ -104393,7 +104473,7 @@ var init__20 = __esm({
     "use strict";
     index21 = 19;
     component17 = /* @__PURE__ */ __name(async () => component_cache17 ??= (await Promise.resolve().then(() => (init_page_svelte13(), page_svelte_exports13))).default, "component");
-    imports20 = ["_app/immutable/nodes/19.DajP90UK.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CeR0_Uk8.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js"];
+    imports20 = ["_app/immutable/nodes/19.Csli4RIo.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js"];
     stylesheets20 = [];
     fonts20 = [];
   }
@@ -104625,7 +104705,7 @@ var init__21 = __esm({
     "use strict";
     index22 = 20;
     component18 = /* @__PURE__ */ __name(async () => component_cache18 ??= (await Promise.resolve().then(() => (init_page_svelte14(), page_svelte_exports14))).default, "component");
-    imports21 = ["_app/immutable/nodes/20.BJOsQwCW.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/BzgMV-4R.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CeR0_Uk8.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js"];
+    imports21 = ["_app/immutable/nodes/20.CCsLGA7m.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js"];
     stylesheets21 = [];
     fonts21 = [];
   }
@@ -108933,7 +109013,7 @@ var init_server_ts43 = __esm({
         return json({
           ok: true,
           service: "cogsend",
-          version: "1.32.1",
+          version: "1.32.2",
           time: (/* @__PURE__ */ new Date()).toISOString(),
           account: { created: Boolean(account) }
         });
@@ -120101,7 +120181,7 @@ function isFresh(cache2, now) {
   return age < (cache2.latest ? OK_TTL_MS : FAIL_TTL_MS);
 }
 async function checkForRelease(db, options2 = {}) {
-  const current = options2.current ?? "1.32.1";
+  const current = options2.current ?? "1.32.2";
   const now = options2.now ?? /* @__PURE__ */ new Date();
   const cached3 = parseCache(await readAppSetting(db, CACHE_KEY));
   const prereleases = await readOfferPrereleases(db);
@@ -120957,7 +121037,7 @@ var init_server_ts64 = __esm({
         const env3 = locals.bindings;
         const install = env3?.COGSEND_INSTALL === "button" ? "button" : "other";
         return ok({
-          version: "1.32.1",
+          version: "1.32.2",
           install,
           github: install === "button" ? githubUpdateTarget(env3?.COGSEND_REPO, env3?.COGSEND_BRANCH) : null,
           target,
@@ -121166,7 +121246,7 @@ function updaterContext(event, token, overrides = {}) {
     budget: event.locals.budget,
     host: event.url.host,
     runningVersionId: env3?.CF_VERSION_METADATA?.id ?? null,
-    currentVersion: "1.32.1"
+    currentVersion: "1.32.2"
   };
 }
 async function download(ctx, url4) {
@@ -121717,7 +121797,7 @@ var manifest2 = (() => {
     app_path: "_app",
     assets: /* @__PURE__ */ new Set(["apple-touch-icon.png", "robots.txt"]),
     mime_types: { ".png": "image/png", ".txt": "text/plain" },
-    client: { start: "_app/immutable/entry/start.Cph3vpD-.js", app: "_app/immutable/entry/app.DV_nrOS4.js", imports: ["_app/immutable/entry/start.Cph3vpD-.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/1s8-KDk8.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/app.DV_nrOS4.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
+    client: { start: "_app/immutable/entry/start.Cph3vpD-.js", app: "_app/immutable/entry/app.Dg5JJY0v.js", imports: ["_app/immutable/entry/start.Cph3vpD-.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/1s8-KDk8.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/app.Dg5JJY0v.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
     nodes: [
       __memo(() => Promise.resolve().then(() => (init__(), __exports))),
       __memo(() => Promise.resolve().then(() => (init__2(), __exports2))),
