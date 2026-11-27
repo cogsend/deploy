@@ -9220,6 +9220,30 @@ async function readAppSetting(db, key, options2 = {}) {
     return null;
   }
 }
+async function writeAppSettingStrict(db, key, value) {
+  const stored = value.trim();
+  const memo3 = memoFor(db);
+  try {
+    await db.insert(appSettings).values({
+      key,
+      value: stored,
+      updatedAt: /* @__PURE__ */ new Date()
+    }).onConflictDoUpdate({
+      target: appSettings.key,
+      set: {
+        value: stored,
+        updatedAt: /* @__PURE__ */ new Date()
+      }
+    });
+    memo3?.set(key, {
+      value: stored || null,
+      at: Date.now()
+    });
+  } catch (err) {
+    memo3?.delete(key);
+    throw err;
+  }
+}
 async function writeAppSetting(db, key, value) {
   const stored = value.trim();
   const memo3 = memoFor(db);
@@ -9307,6 +9331,7 @@ var init_app_settings = __esm({
     __name(memoFor, "memoFor");
     __name(freshEntry, "freshEntry");
     __name(readAppSetting, "readAppSetting");
+    __name(writeAppSettingStrict, "writeAppSettingStrict");
     __name(writeAppSetting, "writeAppSetting");
     __name(readStoredAppUrl, "readStoredAppUrl");
     __name(rememberAppUrl, "rememberAppUrl");
@@ -9408,9 +9433,9 @@ async function rotateTickToken(db) {
   const prefix = token.slice(0, DISPLAY_PREFIX_LEN);
   const createdAt = /* @__PURE__ */ new Date();
   const hash3 = await hashTickToken(token);
-  await writeAppSetting(db, HASH_KEY, hash3);
-  await writeAppSetting(db, PREFIX_KEY, prefix);
-  await writeAppSetting(db, CREATED_KEY, createdAt.toISOString());
+  await writeAppSettingStrict(db, HASH_KEY, hash3);
+  await writeAppSettingStrict(db, PREFIX_KEY, prefix);
+  await writeAppSettingStrict(db, CREATED_KEY, createdAt.toISOString());
   return {
     token,
     prefix,
@@ -9419,9 +9444,9 @@ async function rotateTickToken(db) {
 }
 async function revokeTickToken(db) {
   if (!(await readTickToken(db)).configured) return false;
-  await writeAppSetting(db, HASH_KEY, "");
-  await writeAppSetting(db, PREFIX_KEY, "");
-  await writeAppSetting(db, CREATED_KEY, "");
+  await writeAppSettingStrict(db, HASH_KEY, "");
+  await writeAppSettingStrict(db, PREFIX_KEY, "");
+  await writeAppSettingStrict(db, CREATED_KEY, "");
   return true;
 }
 async function verifyTickToken(db, raw) {
@@ -9479,7 +9504,7 @@ async function rotateApiKey(db, userId, scopes = ALL_SCOPES) {
   const now = /* @__PURE__ */ new Date();
   const id2 = newId();
   const finalScopes = normalizeApiScopes(scopes);
-  await db.insert(apiKeys).values({
+  const insertStmt = db.insert(apiKeys).values({
     id: id2,
     userId,
     keyHash: await hashApiKey(raw),
@@ -9489,7 +9514,13 @@ async function rotateApiKey(db, userId, scopes = ALL_SCOPES) {
     lastUsedAt: null,
     revokedAt: null
   });
-  await db.update(apiKeys).set({ revokedAt: now }).where(and(eq(apiKeys.userId, userId), isNull(apiKeys.revokedAt), ne(apiKeys.id, id2)));
+  const revokeStmt = db.update(apiKeys).set({ revokedAt: now }).where(and(eq(apiKeys.userId, userId), isNull(apiKeys.revokedAt), ne(apiKeys.id, id2)));
+  const batchable = db;
+  if (typeof batchable.batch === "function") await batchable.batch([insertStmt, revokeStmt]);
+  else {
+    await insertStmt;
+    await revokeStmt;
+  }
   return {
     raw,
     prefix: raw.slice(0, 12),
@@ -10082,7 +10113,22 @@ var init_auth = __esm({
 
 // .svelte-kit/output/server/chunks/links.js
 function cleanUrl(raw) {
-  return raw.replace(TRAILING_PUNCT_RE, "");
+  let s2 = raw;
+  for (; ; ) {
+    const trimmed = s2.replace(TRAILING_PUNCT_RE, "");
+    if (trimmed !== s2) {
+      s2 = trimmed;
+      continue;
+    }
+    if (s2.endsWith(")")) {
+      const opens = (s2.match(/\(/g) || []).length;
+      if ((s2.match(/\)/g) || []).length > opens) {
+        s2 = s2.slice(0, -1);
+        continue;
+      }
+    }
+    return s2;
+  }
 }
 function extractUrls(text3) {
   if (!text3) return [];
@@ -10114,7 +10160,7 @@ var init_links = __esm({
   ".svelte-kit/output/server/chunks/links.js"() {
     "use strict";
     URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
-    TRAILING_PUNCT_RE = /[.,);:!?'\]"'`]+$/;
+    TRAILING_PUNCT_RE = /[.,;:!?'\]"'`]+$/;
     __name(cleanUrl, "cleanUrl");
     __name(extractUrls, "extractUrls");
     __name(extractFirstUrl, "extractFirstUrl");
@@ -10553,8 +10599,24 @@ function validateLinkedinText(text3, maxChars = LINKEDIN_MAX_CHARS) {
     max: maxChars
   };
 }
+function threadsTextLength(text3) {
+  if (!text3) return 0;
+  let graphemes;
+  try {
+    const Seg = Intl.Segmenter;
+    if (Seg) {
+      const seg = new Seg(void 0, { granularity: "grapheme" });
+      graphemes = Array.from(seg.segment(text3), (s2) => s2.segment);
+    } else graphemes = [...text3];
+  } catch {
+    graphemes = [...text3];
+  }
+  let total = 0;
+  for (const g of graphemes) total += EMOJI_GRAPHEME_RE.test(g) ? utf8ByteLength(g) : 1;
+  return total;
+}
 function validateThreadsText(text3, maxChars = 500) {
-  const length = countGraphemes(text3);
+  const length = threadsTextLength(text3);
   if (length > maxChars) return tooLong(length, maxChars, "Threads max 500");
   return {
     ok: true,
@@ -10652,7 +10714,7 @@ function xLimitFor(meta3) {
 function storedXLimit(value) {
   return typeof value === "number" && value >= 280 && value <= 25e3 ? Math.floor(value) : 280;
 }
-var ZERNIO_API_BASE, ZERNIO_PENDING_MARKER, TO_ZERNIO, FROM_ZERNIO, TLD_SET, HTTP_LINK_RE, BARE_LINK_RE, MENTION_RE, TAG_RE, TRAILING_PUNCT_RE2, TAG_MAX_GRAPHEMES, overlaps, X_CASHTAG_MESSAGE, LINKEDIN_MAX_CHARS, INSTAGRAM_MAX_CHARS, X_LIGHT_RANGES, EMOJI, xSegmenter, X_LONG_POST_MAX, X_FOLD;
+var ZERNIO_API_BASE, ZERNIO_PENDING_MARKER, TO_ZERNIO, FROM_ZERNIO, TLD_SET, HTTP_LINK_RE, BARE_LINK_RE, MENTION_RE, TAG_RE, TRAILING_PUNCT_RE2, TAG_MAX_GRAPHEMES, overlaps, X_CASHTAG_MESSAGE, LINKEDIN_MAX_CHARS, INSTAGRAM_MAX_CHARS, EMOJI_GRAPHEME_RE, X_LIGHT_RANGES, EMOJI, xSegmenter, X_LONG_POST_MAX, X_FOLD;
 var init_x_limits = __esm({
   ".svelte-kit/output/server/chunks/x-limits.js"() {
     "use strict";
@@ -10705,6 +10767,8 @@ var init_x_limits = __esm({
     LINKEDIN_MAX_CHARS = 3e3;
     INSTAGRAM_MAX_CHARS = 2200;
     __name(validateLinkedinText, "validateLinkedinText");
+    EMOJI_GRAPHEME_RE = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+    __name(threadsTextLength, "threadsTextLength");
     __name(validateThreadsText, "validateThreadsText");
     __name(validateInstagramText, "validateInstagramText");
     X_LIGHT_RANGES = [
@@ -10811,7 +10875,9 @@ var init_threads_error = __esm({
 
 // .svelte-kit/output/server/chunks/media-limits.js
 function looksLikeMp4(bytes2) {
-  return bytes2.length >= 12 && bytes2[4] === 102 && bytes2[5] === 116 && bytes2[6] === 121 && bytes2[7] === 112;
+  if (bytes2.length < 12 || bytes2[4] !== 102 || bytes2[5] !== 116 || bytes2[6] !== 121 || bytes2[7] !== 112) return false;
+  const major = String.fromCharCode(bytes2[8], bytes2[9], bytes2[10], bytes2[11]);
+  return !NON_MP4_BRANDS.has(major);
 }
 function validateVideoUpload(input2) {
   if ((input2.mime || "").toLowerCase().split(";")[0].trim() !== "video/mp4") return {
@@ -10954,7 +11020,7 @@ function groupMediaBySegment(items) {
   }
   return map2;
 }
-var ALLOWED_IMAGE_MIMES, BLUESKY_MAX_IMAGE_BYTES, LINKEDIN_MAX_IMAGE_BYTES, X_MAX_IMAGE_BYTES, X_MAX_GIF_BYTES, THREADS_MAX_IMAGE_BYTES, INSTAGRAM_MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, PNG, JPEG, GIF87, GIF89, WEBP_RIFF, PLATFORM_LABEL, INSTAGRAM_MIN_ASPECT, INSTAGRAM_MAX_ASPECT;
+var ALLOWED_IMAGE_MIMES, BLUESKY_MAX_IMAGE_BYTES, LINKEDIN_MAX_IMAGE_BYTES, X_MAX_IMAGE_BYTES, X_MAX_GIF_BYTES, THREADS_MAX_IMAGE_BYTES, INSTAGRAM_MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, NON_MP4_BRANDS, PNG, JPEG, GIF87, GIF89, WEBP_RIFF, PLATFORM_LABEL, INSTAGRAM_MIN_ASPECT, INSTAGRAM_MAX_ASPECT;
 var init_media_limits = __esm({
   ".svelte-kit/output/server/chunks/media-limits.js"() {
     "use strict";
@@ -10971,6 +11037,21 @@ var init_media_limits = __esm({
     THREADS_MAX_IMAGE_BYTES = 8e6;
     INSTAGRAM_MAX_IMAGE_BYTES = 8e6;
     MAX_VIDEO_BYTES = 3e8;
+    NON_MP4_BRANDS = /* @__PURE__ */ new Set([
+      "qt  ",
+      "avif",
+      "avis",
+      "heic",
+      "heix",
+      "hevc",
+      "hevx",
+      "mif1",
+      "msf1",
+      "3gp4",
+      "3gp5",
+      "3gp6",
+      "3g2a"
+    ]);
     __name(looksLikeMp4, "looksLikeMp4");
     __name(validateVideoUpload, "validateVideoUpload");
     PNG = [
@@ -11910,10 +11991,12 @@ async function signingKey(secret) {
   return hmacHex(secret, "subkey:media-url:v1");
 }
 async function signPublicMediaUrl(secret, appUrl, storageKey, nowMs = Date.now(), variant) {
+  const base = appUrl.trim().replace(/\/$/, "");
+  if (!base) throw new Error("Public media URL requires APP_URL or MEDIA_PUBLIC_BASE_URL \u2014 open the app in a browser once or set APP_URL");
   const exp = nowMs + PUBLIC_MEDIA_TTL_MS;
   const sig = await hmacHex(await signingKey(secret), messageFor(storageKey, exp, variant));
   const v = variant ? `&v=${variant}` : "";
-  return `${appUrl.replace(/\/$/, "")}/api/media/public/${encodeURIComponent(storageKey)}?exp=${exp}${v}&sig=${sig}`;
+  return `${base}/api/media/public/${encodeURIComponent(storageKey)}?exp=${exp}${v}&sig=${sig}`;
 }
 async function verifyPublicMediaSig(secret, storageKey, exp, sig, nowMs = Date.now(), variant) {
   if (!Number.isInteger(exp) || exp <= nowMs) return {
@@ -12416,6 +12499,13 @@ async function connectUrl(opts) {
     prefix: "connect"
   });
   if (!data.authUrl) throw new ProviderError("Zernio connect returned no authorization URL");
+  let parsed;
+  try {
+    parsed = new URL(data.authUrl);
+  } catch {
+    throw new ProviderError("Zernio connect returned an invalid authorization URL");
+  }
+  if (parsed.protocol !== "https:") throw new ProviderError("Zernio connect returned a non-HTTPS authorization URL");
   return data.authUrl;
 }
 function unwrapPost(data) {
@@ -12470,6 +12560,8 @@ var init_zernio = __esm({
       /** `processing`: where to pick up, and how soon to look again. */
       pending;
       retryAfterMs;
+      /** Drop any previously parked pending video state when this error is retried. */
+      dropPending;
       constructor(message, opts = {}) {
         super(message);
         this.name = "ProviderError";
@@ -12479,6 +12571,7 @@ var init_zernio = __esm({
         this.metaPatch = opts.metaPatch;
         this.pending = opts.pending;
         this.retryAfterMs = opts.retryAfterMs;
+        this.dropPending = opts.dropPending;
         this.retryable = opts.code === "rate_limited" || opts.code === "network" || opts.code === "upstream" || opts.code === "processing";
       }
     };
@@ -12741,7 +12834,15 @@ function isBlockedHostname(host) {
   if (h === "kubernetes.default.svc" || h.includes(".svc.cluster.local")) return true;
   if (h.endsWith(".internal") || h.endsWith(".cluster.local")) return true;
   if (h.endsWith(".localdomain") || h.endsWith(".lan") || h.endsWith(".home")) return true;
-  if (h.endsWith(".nip.io") || h.endsWith(".sslip.io") || h.endsWith(".xip.io")) return true;
+  if ([
+    "nip.io",
+    "sslip.io",
+    "xip.io",
+    "localtest.me",
+    "lvh.me",
+    "vcap.me",
+    "traefik.me"
+  ].some((d) => h === d || h.endsWith(`.${d}`))) return true;
   return false;
 }
 function hostnameEmbedsPrivateIpv4(host) {
@@ -12778,7 +12879,7 @@ function assertPublicHttpUrl(raw) {
   return u;
 }
 function decodeHtmlEntities(s2) {
-  return s2.replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&#(\d+);/g, (_, n) => {
+  return s2.replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&#(\d+);/g, (_, n) => {
     try {
       return String.fromCodePoint(Math.min(1114111, parseInt(n, 10)));
     } catch {
@@ -12790,29 +12891,161 @@ function decodeHtmlEntities(s2) {
     } catch {
       return "";
     }
-  });
+  }).replace(/&amp;/gi, "&");
 }
-function metaContent(html, attr2, key) {
-  const esc2 = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const patterns = [new RegExp(`<meta[^>]*${attr2}\\s*=\\s*["']${esc2}["'][^>]*content\\s*=\\s*(["'])((?:(?!\\1).)*)\\1`, "is"), new RegExp(`<meta[^>]*content\\s*=\\s*(["'])((?:(?!\\1).)*)\\1[^>]*${attr2}\\s*=\\s*["']${esc2}["']`, "is")];
-  for (const re of patterns) {
-    const m = re.exec(html);
-    if (m?.[2]) return decodeHtmlEntities(m[2].trim());
+function isAsciiSpace(code) {
+  return code === 32 || code === 9 || code === 10 || code === 13 || code === 12;
+}
+function isAttrNameChar(code) {
+  return code >= 65 && code <= 90 || code >= 97 && code <= 122 || code >= 48 && code <= 57 || code === 45 || code === 95 || code === 58;
+}
+function scanMetaTags(html) {
+  const property = /* @__PURE__ */ new Map();
+  const name = /* @__PURE__ */ new Map();
+  const lower = html.toLowerCase();
+  const len = html.length;
+  let pos = 0;
+  let tags = 0;
+  while (pos < len && tags < MAX_META_TAGS) {
+    const lt2 = lower.indexOf("<", pos);
+    if (lt2 === -1) break;
+    if (lower.startsWith("<!--", lt2)) {
+      const end = lower.indexOf("-->", lt2 + 4);
+      if (end === -1) break;
+      pos = end + 3;
+      continue;
+    }
+    if (lower.startsWith("<script", lt2) && (isAsciiSpace(lower.charCodeAt(lt2 + 7)) || lower.charCodeAt(lt2 + 7) === 62)) {
+      const end = lower.indexOf("<\/script", lt2 + 7);
+      if (end === -1) break;
+      pos = end + 8;
+      continue;
+    }
+    if (lower.startsWith("<style", lt2) && (isAsciiSpace(lower.charCodeAt(lt2 + 6)) || lower.charCodeAt(lt2 + 6) === 62)) {
+      const end = lower.indexOf("</style", lt2 + 6);
+      if (end === -1) break;
+      pos = end + 7;
+      continue;
+    }
+    if (!lower.startsWith("<meta", lt2)) {
+      pos = lt2 + 1;
+      continue;
+    }
+    const after = lt2 + 5;
+    if (after >= len) break;
+    const nextCode = lower.charCodeAt(after);
+    if (!isAsciiSpace(nextCode) && nextCode !== 47 && nextCode !== 62) {
+      pos = after;
+      continue;
+    }
+    tags++;
+    const tagLimit = Math.min(len, after + MAX_TAG_LENGTH);
+    let i = after;
+    let attrs = 0;
+    let propKey = "";
+    let nameKey = "";
+    let contentVal = "";
+    let hasContent = false;
+    let unclosed = false;
+    while (i < tagLimit && attrs < MAX_ATTRS_PER_TAG) {
+      while (i < tagLimit && (isAsciiSpace(html.charCodeAt(i)) || html.charCodeAt(i) === 47)) i++;
+      if (i >= tagLimit || html.charCodeAt(i) === 62) {
+        if (i < tagLimit && html.charCodeAt(i) === 62) i++;
+        break;
+      }
+      const nameStart = i;
+      while (i < tagLimit && isAttrNameChar(html.charCodeAt(i))) i++;
+      if (i === nameStart) {
+        i++;
+        continue;
+      }
+      const attrName = lower.slice(nameStart, i);
+      attrs++;
+      while (i < tagLimit && isAsciiSpace(html.charCodeAt(i))) i++;
+      if (i >= tagLimit || html.charCodeAt(i) !== 61) continue;
+      i++;
+      while (i < tagLimit && isAsciiSpace(html.charCodeAt(i))) i++;
+      if (i >= tagLimit) break;
+      const quote = html.charCodeAt(i);
+      let val;
+      if (quote === 34 || quote === 39) {
+        i++;
+        const valStart = i;
+        const close = html.indexOf(quote === 34 ? '"' : "'", valStart);
+        if (close === -1 || close >= tagLimit) {
+          unclosed = true;
+          break;
+        }
+        val = html.slice(valStart, close);
+        i = close + 1;
+      } else {
+        const valStart = i;
+        while (i < tagLimit && !isAsciiSpace(html.charCodeAt(i)) && html.charCodeAt(i) !== 62) i++;
+        val = html.slice(valStart, i);
+      }
+      if (attrName === "property") propKey = val.trim().toLowerCase();
+      else if (attrName === "name") nameKey = val.trim().toLowerCase();
+      else if (attrName === "content") {
+        contentVal = val.trim();
+        hasContent = true;
+      }
+    }
+    if (hasContent && contentVal) {
+      const decoded = decodeHtmlEntities(contentVal);
+      if (propKey && !property.has(propKey)) property.set(propKey, decoded);
+      if (nameKey && !name.has(nameKey)) name.set(nameKey, decoded);
+    }
+    if (unclosed) {
+      const nextGt = html.indexOf(">", after);
+      pos = nextGt !== -1 && nextGt < tagLimit ? nextGt + 1 : after;
+    } else pos = Math.max(i, after);
   }
-  return null;
+  return {
+    property,
+    name
+  };
+}
+function extractTitle(html) {
+  const lower = html.toLowerCase();
+  let pos = 0;
+  while (pos < lower.length) {
+    const start = lower.indexOf("<title", pos);
+    if (start === -1) return "";
+    const after = start + 6;
+    const nextCode = lower.charCodeAt(after);
+    if (nextCode !== 62 && !isAsciiSpace(nextCode)) {
+      pos = after;
+      continue;
+    }
+    const gt2 = lower.indexOf(">", after);
+    if (gt2 === -1 || gt2 - start > 512) return "";
+    const end = lower.indexOf("</title>", gt2 + 1);
+    if (end === -1 || end - (gt2 + 1) > 500) return "";
+    const raw = html.slice(gt2 + 1, end);
+    if (raw.includes("<")) return "";
+    return raw.trim();
+  }
+  return "";
 }
 function metaScope(html) {
-  const end = html.search(/<\/head\s*>|<body[\s>]/i);
+  const lower = html.toLowerCase();
+  const headEnd = lower.indexOf("</head");
+  const bodyStart = lower.indexOf("<body");
+  const end = headEnd !== -1 && bodyStart !== -1 ? Math.min(headEnd, bodyStart) : headEnd !== -1 ? headEnd : bodyStart;
   if (end === -1) return html;
   const head2 = html.slice(0, end);
-  return /<meta[^>]+(?:property|name)\s*=\s*["']?(?:og|twitter):/i.test(head2) ? head2 : html;
+  const scanned = scanMetaTags(head2);
+  for (const key of scanned.property.keys()) if (key.startsWith("og:") || key.startsWith("twitter:")) return head2;
+  for (const key of scanned.name.keys()) if (key.startsWith("og:") || key.startsWith("twitter:")) return head2;
+  return html;
 }
 function parseOpenGraphHtml(page2, baseUrl) {
   const html = metaScope(page2);
-  const title = metaContent(html, "property", "og:title") || metaContent(html, "name", "twitter:title") || /<title[^>]*>([^<]{1,500})<\/title>/i.exec(html)?.[1]?.trim() || "";
-  const description = metaContent(html, "property", "og:description") || metaContent(html, "name", "twitter:description") || metaContent(html, "name", "description") || "";
-  const siteName = metaContent(html, "property", "og:site_name") || metaContent(html, "name", "twitter:site");
-  let image = metaContent(html, "property", "og:image") || metaContent(html, "property", "og:image:url") || metaContent(html, "name", "twitter:image") || null;
+  const { property, name } = scanMetaTags(html);
+  const title = property.get("og:title") || name.get("twitter:title") || decodeHtmlEntities(extractTitle(html)) || "";
+  const description = property.get("og:description") || name.get("twitter:description") || name.get("description") || "";
+  const siteName = property.get("og:site_name") || name.get("twitter:site") || null;
+  let image = property.get("og:image") || property.get("og:image:url") || name.get("twitter:image") || null;
   if (image) try {
     image = new URL(image, baseUrl).toString();
     const iu = new URL(image);
@@ -12823,8 +13056,8 @@ function parseOpenGraphHtml(page2, baseUrl) {
   }
   return {
     url: baseUrl,
-    title: decodeHtmlEntities(title).slice(0, 300),
-    description: decodeHtmlEntities(description).slice(0, 1e3),
+    title: title.slice(0, 300),
+    description: description.slice(0, 1e3),
     image,
     siteName: siteName?.slice(0, 200) ?? null
   };
@@ -13056,7 +13289,7 @@ async function fetchXPostCard(url4, fetchImpl) {
 function fetchLinkCard(url4, fetchImpl) {
   return parseXPostUrl(url4) ? fetchXPostCard(url4, fetchImpl) : fetchOpenGraph(url4, fetchImpl);
 }
-var OG_HTML_MAX_BYTES, OG_IMAGE_MAX_BYTES, OG_FETCH_TIMEOUT_MS, OG_MAX_REDIRECTS, OEMBED_ENDPOINT, OEMBED_MAX_BYTES, OEMBED_TIMEOUT_MS, TEXT_MAX_CHARS;
+var OG_HTML_MAX_BYTES, OG_IMAGE_MAX_BYTES, OG_FETCH_TIMEOUT_MS, OG_MAX_REDIRECTS, MAX_META_TAGS, MAX_TAG_LENGTH, MAX_ATTRS_PER_TAG, OEMBED_ENDPOINT, OEMBED_MAX_BYTES, OEMBED_TIMEOUT_MS, TEXT_MAX_CHARS;
 var init_x_post_preview = __esm({
   ".svelte-kit/output/server/chunks/x-post-preview.js"() {
     "use strict";
@@ -13077,7 +13310,13 @@ var init_x_post_preview = __esm({
     OG_MAX_REDIRECTS = 3;
     __name(assertPublicHttpUrl, "assertPublicHttpUrl");
     __name(decodeHtmlEntities, "decodeHtmlEntities");
-    __name(metaContent, "metaContent");
+    MAX_META_TAGS = 250;
+    MAX_TAG_LENGTH = 8192;
+    MAX_ATTRS_PER_TAG = 32;
+    __name(isAsciiSpace, "isAsciiSpace");
+    __name(isAttrNameChar, "isAttrNameChar");
+    __name(scanMetaTags, "scanMetaTags");
+    __name(extractTitle, "extractTitle");
     __name(metaScope, "metaScope");
     __name(parseOpenGraphHtml, "parseOpenGraphHtml");
     __name(readCappedBody, "readCappedBody");
@@ -13645,9 +13884,10 @@ function mayHavePublished$1(err) {
   const { subcode } = parseMetaError(err.detail ?? "");
   return subcode === void 0 || !MEDIA_FETCH_SUBCODES.has(subcode);
 }
-function isRetriedPhotoFailure(status) {
-  const code = status.match(/\b2207\d{3}\b/)?.[0];
-  return code !== void 0 && RETRIED_PHOTO_CODES.has(Number(code));
+function isRetriedMediaFailure(status) {
+  const code = status.match(/\b(?:2207\d{3}|4279004|4279009)\b/)?.[0];
+  if (code !== void 0 && RETRIED_MEDIA_CODES.has(Number(code))) return true;
+  return /media download has failed|could not be fetched|media could not be fetched/i.test(status);
 }
 function isJpeg(m) {
   return (m.mime || "").toLowerCase() === "image/jpeg";
@@ -14139,7 +14379,7 @@ async function mastodonError(prefix, res) {
     retryAfter: res.headers.get("retry-after")
   });
 }
-async function uploadMedia(instanceUrl, token, media, fetchImpl, attachmentLabel) {
+async function uploadMedia(instanceUrl, token, media, fetchImpl, attachmentLabel, budget) {
   const bytes2 = loadMediaBytes(media);
   const form = new FormData();
   form.append("file", new Blob([bytes2], { type: media.mime }), filenameForMime(media.mime));
@@ -14152,13 +14392,15 @@ async function uploadMedia(instanceUrl, token, media, fetchImpl, attachmentLabel
   if (!res.ok) throw await mastodonError(attachmentLabel ? `Mastodon media upload (${attachmentLabel})` : "Mastodon media upload", res);
   const data = await res.json();
   if (res.status !== 202) return data.id;
-  await waitForMastodonMedia(instanceUrl, token, data.id, fetchImpl);
+  await waitForMastodonMedia(instanceUrl, token, data.id, fetchImpl, budget);
   return data.id;
 }
 async function waitForMastodonMedia(instanceUrl, token, mediaId, fetchImpl, opts = {}) {
   const attempts = opts.attempts ?? MEDIA_PROCESS_POLL_ATTEMPTS;
   const delayMs = opts.delayMs ?? MEDIA_PROCESS_POLL_MS;
   for (let attempt = 0; attempt < attempts; attempt++) {
+    if (opts.callsLeft && opts.callsLeft() <= 4) break;
+    if (opts.timeLeft && opts.timeLeft() < delayMs + 2e3) break;
     await sleep$3(delayMs);
     const poll = await fetchImpl(`${instanceUrl}/api/v1/media/${encodeURIComponent(mediaId)}`, { headers: { Authorization: `Bearer ${token}` } });
     if (poll.status === 200) return;
@@ -14361,7 +14603,7 @@ async function mastodonInstanceLimits(instanceUrl, fetchImpl = providerFetch, al
 }
 function altParam(m) {
   const alt = m.alt?.trim();
-  return alt ? { alt_text: alt.slice(0, ALT_LIMITS.threads) } : {};
+  return alt ? { alt_text: [...alt].slice(0, ALT_LIMITS.threads).join("") } : {};
 }
 function sleep$2(ms) {
   return new Promise((r2) => setTimeout(r2, ms));
@@ -14417,6 +14659,16 @@ function threadsUpstreamError(prefix, status, body) {
     code: "auth",
     detail
   });
+  if (status === 429 || code !== void 0 && META_RATE_CODES.has(code)) return new ProviderError(message, {
+    status,
+    code: "rate_limited",
+    detail
+  });
+  if (status >= 500 || code !== void 0 && META_TRANSIENT_CODES.includes(code)) return new ProviderError(message, {
+    status,
+    code: "upstream",
+    detail
+  });
   const base = providerErrorForStatus(prefix, status, body);
   if (detail) return new ProviderError(message, {
     status: base.status,
@@ -14426,7 +14678,9 @@ function threadsUpstreamError(prefix, status, body) {
   return base;
 }
 function mayHavePublished(err) {
-  if (err.code || isThreadsMediaFetchFailure(err.message)) return false;
+  if (isThreadsMediaFetchFailure(err.message)) return false;
+  if (err.code === "upstream") return true;
+  if (err.code) return false;
   const code = parseThreadsMetaMarker(err.message)?.code;
   return (err.status ?? 0) >= 500 || code !== void 0 && META_TRANSIENT_CODES.includes(code);
 }
@@ -14663,7 +14917,7 @@ function xPostUrl(postId, username) {
   return `https://x.com/i/status/${encodeURIComponent(postId)}`;
 }
 function isLongPostRefusal(status, body) {
-  if (status === 403) return !/duplicate/i.test(body);
+  if (status === 403) return !NON_PLAN_403.test(body);
   return status === 400 && /too long/i.test(body);
 }
 function longPostRefused(status, detail) {
@@ -14868,7 +15122,7 @@ function processingState(payload2) {
     error: info.error ?? void 0
   };
 }
-async function uploadOneMedia(token, m, fetchImpl) {
+async function uploadOneMedia(token, m, fetchImpl, budget) {
   const bytes2 = await loadBytes(m);
   const mediaType = (m.mime || "image/jpeg").toLowerCase().split(";")[0].trim();
   const mediaCategory = isGif(m) ? "tweet_gif" : "tweet_image";
@@ -14910,7 +15164,10 @@ async function uploadOneMedia(token, m, fetchImpl) {
   for (let attempt = 0; attempt < X_MEDIA_POLL_ATTEMPTS; attempt++) {
     if (!proc.state || proc.state === "succeeded") break;
     if (proc.state === "failed") throw new Error(`X media processing failed${proc.error?.message ? `: ${proc.error.message}` : ""}`);
-    await sleep$1(Math.min((proc.checkAfterSecs ?? 1) * 1e3, X_MEDIA_POLL_MAX_WAIT_MS));
+    const waitMs = Math.min((proc.checkAfterSecs ?? 1) * 1e3, X_MEDIA_POLL_MAX_WAIT_MS);
+    if (budget?.callsLeft && budget.callsLeft() <= 4) break;
+    if (budget?.timeLeft && budget.timeLeft() < waitMs + 2e3) break;
+    await sleep$1(waitMs);
     const stRes = await fetchImpl(`${X_API}/2/media/upload?command=STATUS&media_id=${encodeURIComponent(mediaId)}`, { headers: { Authorization: `Bearer ${token}` } });
     if (!stRes.ok) throw Object.assign(/* @__PURE__ */ new Error(`X media status failed (${stRes.status}): ${(await stRes.text()).slice(0, 300)}`), { status: stRes.status });
     proc = processingState(await stRes.json().catch(() => ({})));
@@ -14921,24 +15178,20 @@ async function uploadOneMedia(token, m, fetchImpl) {
 }
 async function setAltText(token, mediaId, altText, fetchImpl) {
   if (!altText?.trim()) return;
-  const alt = altText.trim().slice(0, ALT_LIMITS.x);
-  for (const shape of [{
-    media_id: mediaId,
-    alt_text: { text: alt }
-  }, {
-    id: mediaId,
-    alt_text: { text: alt }
-  }]) try {
-    if ((await fetchImpl(`${X_API}/2/media/metadata`, {
+  const alt = [...altText.trim()].slice(0, ALT_LIMITS.x).join("");
+  try {
+    await fetchImpl(`${X_API}/2/media/metadata`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify(shape)
-    })).ok) break;
+      body: JSON.stringify({
+        id: mediaId,
+        metadata: { alt_text: { text: alt } }
+      })
+    });
   } catch {
-    break;
   }
 }
 function xVideoState(value) {
@@ -15181,7 +15434,11 @@ function zernioProviderFor(platform2, opts = {}) {
         remoteUrl: null
       }), "forgetPost");
       for (let poll = 0; poll < maxPolls; poll++) {
-        if (poll > 0) await sleep(pollIntervalMs);
+        if (poll > 0) {
+          if (publishOpts?.callsLeft && publishOpts.callsLeft() <= 4) break;
+          if (publishOpts?.timeLeft && publishOpts.timeLeft() < pollIntervalMs + 2e3) break;
+          await sleep(pollIntervalMs);
+        }
         let post;
         try {
           post = await getPost({
@@ -15233,7 +15490,7 @@ function providerFor(conn) {
 function estimateKeyFor(conn) {
   return isZernioConnection(conn.metaJson) ? "zernio" : conn.platform;
 }
-var MISSING_VIDEO_MESSAGE, DEFAULT_PDS, ACCESS_JWT_SKEW_MS, VIDEO_SERVICE, VIDEO_SERVICE_DID, VIDEO_JOB_POLLS, VIDEO_JOB_POLL_MS, MENTION_LOOKUP_MS, MENTION_CALL_MARGIN, blueskyProvider, GRAPH, SCOPES, PROFILE_FIELDS, POSTING_ACCOUNT_TYPES, REFRESH_SKEW_MS$3, PHOTO_POLLS, PHOTO_POLL_MS, REEL_POLLS, REEL_POLL_MS, POLL_RESERVE, DAILY_LIMIT_RETRY_MS, AUTH_CODES, RATE_CODES, TRANSIENT_CODES, MEDIA_FETCH_SUBCODES, DAILY_LIMIT_SUBCODE, RETRIED_PHOTO_CODES, instagramProvider, PERSONAL_ACCOUNT_MESSAGE, LINKEDIN_MAX_CHARS2, LINKEDIN_VIDEO_MIMES, LINKEDIN_VERSION, REFRESH_SKEW_MS$2, LINKEDIN_MAX_ALT_TEXT, VIDEO_RESERVE_CALLS, VIDEO_STATUS_POLLS$1, VIDEO_STATUS_POLL_MS$1, linkedinProvider, MAX_INSTANCE_REDIRECTS, MEDIA_PROCESS_POLL_ATTEMPTS, MEDIA_PROCESS_POLL_MS, MIME_EXTENSIONS, VIDEO_STATUS_POLLS, VIDEO_STATUS_POLL_MS, mastodonProvider, THREADS_IMAGE_MIMES, THREADS_API_VERSION, REFRESH_SKEW_MS$1, CONTAINER_STATUS_ATTEMPTS, CONTAINER_STATUS_POLL_MS, CAROUSEL_CHILD_ROUNDS, CAROUSEL_CHILD_CALL_BUDGET, CAROUSEL_STATUS_CONCURRENCY, CAROUSEL_PARENT_POLL_ATTEMPTS, MEDIA_FETCH_RETRY_DELAYS_MS, CAROUSEL_FETCH_RETRY_DELAYS_MS, CAROUSEL_NO_RETRY_ABOVE, THREADS_SEGMENT_DELAY_MS, PERMALINK_ATTEMPTS, PERMALINK_RETRY_DELAYS_MS, META_TRANSIENT_CODES, META_PERMISSION_TEXT, THREADS_PROFILE_FIELDS, threadsProvider, X_IMAGE_MIMES, X_UPLOAD_CHUNK_BYTES, X_MEDIA_POLL_ATTEMPTS, X_MEDIA_POLL_MAX_WAIT_MS, REFRESH_SKEW_MS, X_API, X_AUTHORIZE_URL, X_SCOPES, isVideo, X_VIDEO_RESERVE_CALLS, xProvider, providers$1, providers;
+var MISSING_VIDEO_MESSAGE, DEFAULT_PDS, ACCESS_JWT_SKEW_MS, VIDEO_SERVICE, VIDEO_SERVICE_DID, VIDEO_JOB_POLLS, VIDEO_JOB_POLL_MS, MENTION_LOOKUP_MS, MENTION_CALL_MARGIN, blueskyProvider, GRAPH, SCOPES, PROFILE_FIELDS, POSTING_ACCOUNT_TYPES, REFRESH_SKEW_MS$3, PHOTO_POLLS, PHOTO_POLL_MS, REEL_POLLS, REEL_POLL_MS, POLL_RESERVE, DAILY_LIMIT_RETRY_MS, AUTH_CODES, RATE_CODES, TRANSIENT_CODES, MEDIA_FETCH_SUBCODES, DAILY_LIMIT_SUBCODE, RETRIED_MEDIA_CODES, instagramProvider, PERSONAL_ACCOUNT_MESSAGE, LINKEDIN_MAX_CHARS2, LINKEDIN_VIDEO_MIMES, LINKEDIN_VERSION, REFRESH_SKEW_MS$2, LINKEDIN_MAX_ALT_TEXT, VIDEO_RESERVE_CALLS, VIDEO_STATUS_POLLS$1, VIDEO_STATUS_POLL_MS$1, linkedinProvider, MAX_INSTANCE_REDIRECTS, MEDIA_PROCESS_POLL_ATTEMPTS, MEDIA_PROCESS_POLL_MS, MIME_EXTENSIONS, VIDEO_STATUS_POLLS, VIDEO_STATUS_POLL_MS, mastodonProvider, THREADS_IMAGE_MIMES, THREADS_API_VERSION, REFRESH_SKEW_MS$1, CONTAINER_STATUS_ATTEMPTS, CONTAINER_STATUS_POLL_MS, CAROUSEL_CHILD_ROUNDS, CAROUSEL_CHILD_CALL_BUDGET, CAROUSEL_STATUS_CONCURRENCY, CAROUSEL_PARENT_POLL_ATTEMPTS, MEDIA_FETCH_RETRY_DELAYS_MS, CAROUSEL_FETCH_RETRY_DELAYS_MS, CAROUSEL_NO_RETRY_ABOVE, THREADS_SEGMENT_DELAY_MS, PERMALINK_ATTEMPTS, PERMALINK_RETRY_DELAYS_MS, META_TRANSIENT_CODES, META_RATE_CODES, META_PERMISSION_TEXT, THREADS_PROFILE_FIELDS, threadsProvider, X_IMAGE_MIMES, X_UPLOAD_CHUNK_BYTES, X_MEDIA_POLL_ATTEMPTS, X_MEDIA_POLL_MAX_WAIT_MS, REFRESH_SKEW_MS, X_API, X_AUTHORIZE_URL, X_SCOPES, NON_PLAN_403, isVideo, X_VIDEO_RESERVE_CALLS, xProvider, providers$1, providers;
 var init_providers = __esm({
   ".svelte-kit/output/server/chunks/providers.js"() {
     "use strict";
@@ -15403,14 +15660,16 @@ var init_providers = __esm({
     MEDIA_FETCH_SUBCODES = /* @__PURE__ */ new Set([
       2207003,
       2207027,
-      2207052
+      2207052,
+      4279004,
+      4279009
     ]);
     DAILY_LIMIT_SUBCODE = 2207042;
-    RETRIED_PHOTO_CODES = /* @__PURE__ */ new Set([...MEDIA_FETCH_SUBCODES, 2207001]);
+    RETRIED_MEDIA_CODES = /* @__PURE__ */ new Set([...MEDIA_FETCH_SUBCODES, 2207001]);
     __name(parseMetaError, "parseMetaError");
     __name(instagramUpstreamError, "instagramUpstreamError");
     __name(mayHavePublished$1, "mayHavePublished$1");
-    __name(isRetriedPhotoFailure, "isRetriedPhotoFailure");
+    __name(isRetriedMediaFailure, "isRetriedMediaFailure");
     __name(isJpeg, "isJpeg");
     instagramProvider = {
       id: "instagram",
@@ -15512,7 +15771,7 @@ var init_providers = __esm({
             for (const id2 of waiting) {
               const state2 = await containerState(id2);
               if (state2?.state === "failed") throw new ProviderError(`Instagram could not take a photo: ${state2.status}`, {
-                code: isRetriedPhotoFailure(state2.status) ? "upstream" : "forbidden",
+                code: isRetriedMediaFailure(state2.status) ? "upstream" : "forbidden",
                 detail: state2.status
               });
               if (state2?.state !== "ready") still.push(id2);
@@ -15525,7 +15784,7 @@ var init_providers = __esm({
         function photoParams(m, url4) {
           const params = { image_url: url4 };
           const alt = m.alt?.trim();
-          if (alt) params.alt_text = alt.slice(0, ALT_LIMITS.instagram);
+          if (alt) params.alt_text = [...alt].slice(0, ALT_LIMITS.instagram).join("");
           return params;
         }
         __name(photoParams, "photoParams");
@@ -15564,9 +15823,11 @@ var init_providers = __esm({
                 expired = true;
                 return containerId2;
               }
+              const retryable = isRetriedMediaFailure(state2.status);
               throw new ProviderError(`Instagram could not take the video: ${state2.status}`, {
-                code: "forbidden",
-                detail: state2.status
+                code: retryable ? "upstream" : "forbidden",
+                detail: state2.status,
+                dropPending: retryable
               });
             }
             return null;
@@ -15966,7 +16227,10 @@ var init_providers = __esm({
                 const m = images[idx];
                 if (isVideoAttachment(m)) throw new Error("Videos cannot mix with images on the same post");
                 const label = images.length > 1 ? `image ${idx + 1}/${images.length}` : void 0;
-                mediaIds.push(await uploadMedia(instanceUrl, creds.accessToken, m, guarded, label));
+                mediaIds.push(await uploadMedia(instanceUrl, creds.accessToken, m, guarded, label, {
+                  callsLeft: opts?.callsLeft,
+                  timeLeft: opts?.timeLeft
+                }));
               }
             }
             const pollOptions = i === 0 ? seg.options?.poll ?? content.options?.poll : void 0;
@@ -16040,6 +16304,12 @@ var init_providers = __esm({
     PERMALINK_ATTEMPTS = 3;
     PERMALINK_RETRY_DELAYS_MS = [400, 1200];
     META_TRANSIENT_CODES = [1, 2];
+    META_RATE_CODES = /* @__PURE__ */ new Set([
+      4,
+      17,
+      32,
+      613
+    ]);
     __name(altParam, "altParam");
     __name(sleep$2, "sleep$2");
     __name(threadsUserId, "threadsUserId");
@@ -16181,6 +16451,7 @@ var init_providers = __esm({
         __name(readContainerStatus, "readContainerStatus");
         async function waitForContainer(containerId, attempts = CONTAINER_STATUS_ATTEMPTS) {
           for (let attempt = 0; attempt < attempts; attempt++) {
+            if (attempt > 0 && opts?.callsLeft && opts.callsLeft() <= 6) break;
             const state2 = await readContainerStatus(containerId);
             if (!state2) return;
             if (state2.state === "ready") return;
@@ -16188,7 +16459,11 @@ var init_providers = __esm({
               code: "upstream",
               detail: state2.detail
             });
-            if (attempt + 1 < attempts) await sleep$2(CONTAINER_STATUS_POLL_MS);
+            if (attempt + 1 < attempts) {
+              if (opts?.callsLeft && opts.callsLeft() <= 6) break;
+              if (opts?.timeLeft && opts.timeLeft() < 5e3) break;
+              await sleep$2(CONTAINER_STATUS_POLL_MS);
+            }
           }
         }
         __name(waitForContainer, "waitForContainer");
@@ -16197,6 +16472,7 @@ var init_providers = __esm({
           let calls = 0;
           for (let round = 0; round <= CAROUSEL_CHILD_ROUNDS; round++) {
             if (calls + ids.length > CAROUSEL_CHILD_CALL_BUDGET) break;
+            if (opts?.callsLeft && opts.callsLeft() <= ids.length + 6) break;
             const states = [];
             for (let i = 0; i < ids.length; i += CAROUSEL_STATUS_CONCURRENCY) states.push(...await Promise.all(ids.slice(i, i + CAROUSEL_STATUS_CONCURRENCY).map(readContainerStatus)));
             calls += ids.length;
@@ -16230,7 +16506,10 @@ var init_providers = __esm({
               retryNextRound = true;
             }
             if (!retryNextRound) return ids;
-            if (round < CAROUSEL_CHILD_ROUNDS) await sleep$2(CONTAINER_STATUS_POLL_MS);
+            if (round < CAROUSEL_CHILD_ROUNDS) {
+              if (opts?.timeLeft && opts.timeLeft() < 5e3) break;
+              await sleep$2(CONTAINER_STATUS_POLL_MS);
+            }
           }
           throw new ProviderError("Threads carousel images are still processing \u2014 retry", { code: "upstream" });
         }
@@ -16322,9 +16601,11 @@ var init_providers = __esm({
                 expired = true;
                 return id2;
               }
+              const retryable = isThreadsMediaFetchFailure(state2.detail);
               throw new ProviderError(`Threads media container ${state2.status.toLowerCase()}: ${state2.detail}`, {
-                code: "forbidden",
-                detail: state2.detail
+                code: retryable ? "upstream" : "forbidden",
+                detail: state2.detail,
+                dropPending: retryable
               });
             }
             return null;
@@ -16481,6 +16762,7 @@ var init_providers = __esm({
     __name(xUserId, "xUserId");
     __name(xUsername, "xUsername");
     __name(xPostUrl, "xPostUrl");
+    NON_PLAN_403 = /duplicate|reply|suspended|locked|read-only|scope|oauth|not authorized|spam|violat|blocked|muted|community/i;
     __name(isLongPostRefusal, "isLongPostRefusal");
     __name(longPostRefused, "longPostRefused");
     __name(isGif, "isGif");
@@ -16569,7 +16851,10 @@ var init_providers = __esm({
             if (!text3 && segMedia.length === 0) throw new Error("Segment needs text or media");
             const mediaIds = [];
             if (video) mediaIds.push(await uploadVideo(token, video, i, fetchImpl, opts));
-            else for (const m of segMedia) mediaIds.push(await uploadOneMedia(token, m, fetchImpl));
+            else for (const m of segMedia) mediaIds.push(await uploadOneMedia(token, m, fetchImpl, {
+              callsLeft: opts?.callsLeft,
+              timeLeft: opts?.timeLeft
+            }));
             const body = {};
             if (text3) body.text = text3;
             if (mediaIds.length) body.media = { media_ids: mediaIds };
@@ -16780,7 +17065,7 @@ async function buildNormalizedPost(db, draftId, platform2) {
     });
     return {
       text: segmentsOpt[0] || "",
-      media: mediaForSegment(0).length ? mediaForSegment(0) : void 0,
+      media: thread[0]?.media,
       thread,
       options: postOptions
     };
@@ -16795,10 +17080,9 @@ async function buildNormalizedPost(db, draftId, platform2) {
         options: postOptions
       };
     });
-    const firstMedia = mediaForSegment(resolved[0].segmentIndex);
     return {
       text: resolved[0].text,
-      media: firstMedia.length ? firstMedia : void 0,
+      media: thread[0]?.media,
       thread,
       options: postOptions
     };
@@ -16812,18 +17096,27 @@ async function buildNormalizedPost(db, draftId, platform2) {
   };
 }
 async function hydrateMedia(content, store) {
-  const fill = /* @__PURE__ */ __name(async (post) => {
-    const media = post.media ? await Promise.all(post.media.map(async (m) => {
+  const cache2 = /* @__PURE__ */ new Map();
+  const fillAttachment = /* @__PURE__ */ __name(async (m) => {
+    if (isVideoMedia(m) || m.bytes || !m.storageKey) return m;
+    const cached3 = cache2.get(m.storageKey);
+    if (cached3) {
+      const loaded = await cached3;
+      return {
+        ...m,
+        bytes: loaded.bytes,
+        width: m.width ?? loaded.width,
+        height: m.height ?? loaded.height
+      };
+    }
+    const pending2 = (async () => {
       let next = m;
-      if (isVideoMedia(next)) return next;
-      if (!next.bytes && next.storageKey) {
-        const bytes2 = await store.get(next.storageKey);
-        if (bytes2) next = {
-          ...next,
-          bytes: bytes2
-        };
-      }
-      if ((!next.width || !next.height) && next.bytes && !(next.mime || "").toLowerCase().startsWith("video/")) try {
+      const bytes2 = await store.get(m.storageKey);
+      if (bytes2) next = {
+        ...next,
+        bytes: bytes2
+      };
+      if ((!next.width || !next.height) && next.bytes) try {
         const dims = decodeImageDimensions(next.bytes);
         if (dims) next = {
           ...next,
@@ -16833,15 +17126,31 @@ async function hydrateMedia(content, store) {
       } catch {
       }
       return next;
-    })) : void 0;
-    const thread = post.thread ? await Promise.all(post.thread.map(fill)) : void 0;
+    })();
+    cache2.set(m.storageKey, pending2);
+    return pending2;
+  }, "fillAttachment");
+  const fillPost = /* @__PURE__ */ __name(async (post) => {
+    const media = post.media ? await Promise.all(post.media.map(fillAttachment)) : void 0;
+    let thread;
+    if (post.thread) {
+      thread = [];
+      for (const seg of post.thread) thread.push(await fillPost(seg));
+    }
     return {
       ...post,
       media,
       thread
     };
-  }, "fill");
-  return fill(content);
+  }, "fillPost");
+  return fillPost(content);
+}
+function segmentFingerprints(content) {
+  return (content.thread?.length ? content.thread : [content]).map((seg) => JSON.stringify([(seg.text ?? "").trim(), (seg.media ?? []).map((m) => [
+    m.storageKey ?? "",
+    m.alt ?? "",
+    m.mime ?? ""
+  ])]));
 }
 function publicMediaUrlFor(env3, storageKey, variant) {
   const base = httpsBaseUrl(env3.MEDIA_PUBLIC_BASE_URL);
@@ -16939,7 +17248,7 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
           errorMessage: reason,
           jobId: null,
           updatedAt: now
-        }).where(and(eq(publishTargets.id, targetId), isNull(publishTargets.remotePostId), eq(publishTargets.status, "pending"))).returning({ id: publishTargets.id })).length) {
+        }).where(and(eq(publishTargets.id, targetId), isNull(publishTargets.remotePostId), or(eq(publishTargets.status, "pending"), and(eq(publishTargets.status, "scheduled"), lte(publishTargets.scheduledFor, now))))).returning({ id: publishTargets.id })).length) {
           await refreshDraftStatus(db, target.draftId);
           return {
             status: "failed",
@@ -16968,7 +17277,7 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
     status: "publishing",
     attemptCount: claimedGeneration,
     updatedAt: now
-  }).where(and(eq(publishTargets.id, targetId), eq(publishTargets.attemptCount, target.attemptCount), or(eq(publishTargets.status, "pending"), and(eq(publishTargets.status, "scheduled"), lte(publishTargets.scheduledFor, now)), and(eq(publishTargets.status, "publishing"), isNull(publishTargets.remotePostId), lte(publishTargets.updatedAt, staleBefore), lt(publishTargets.attemptCount, 5))))).returning({ id: publishTargets.id })).length) {
+  }).where(and(eq(publishTargets.id, targetId), eq(publishTargets.attemptCount, target.attemptCount), ...options2.expectedJobId ? [eq(publishTargets.jobId, options2.expectedJobId)] : [], or(eq(publishTargets.status, "pending"), and(eq(publishTargets.status, "scheduled"), lte(publishTargets.scheduledFor, now)), and(eq(publishTargets.status, "publishing"), isNull(publishTargets.remotePostId), lte(publishTargets.updatedAt, staleBefore), lt(publishTargets.attemptCount, 5))))).returning({ id: publishTargets.id })).length) {
     const latest = await first(db.select().from(publishTargets).where(eq(publishTargets.id, targetId)));
     if (latest?.status === "published" || latest?.remotePostId) return {
       status: "published",
@@ -17006,7 +17315,8 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
   }, "renewLease");
   const resumeState = {
     last: null,
-    from: null
+    from: null,
+    hashes: null
   };
   const checkpoint = /* @__PURE__ */ __name(async (state2) => {
     resumeState.last = state2;
@@ -17016,9 +17326,15 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
         segmentIds: state2.segmentIds,
         segmentCids: state2.segmentCids,
         remoteUrl: state2.remoteUrl ?? null,
+        ...resumeState.hashes ? { segmentHashes: resumeState.hashes } : {},
         checkpoint: true
       }) }).where(eq(publishAttempts.id, attemptId));
     } catch {
+      throw new PublishPartialError("Could not save thread progress \u2014 will retry shortly", {
+        segmentIds: state2.segmentIds,
+        segmentCids: state2.segmentCids,
+        remoteUrl: state2.remoteUrl ?? null
+      });
     }
   }, "checkpoint");
   try {
@@ -17035,25 +17351,49 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
     const baseFetch = options2.fetchImpl ?? providerFetch;
     const fetchImpl = options2.budget ? countingFetch(baseFetch, options2.budget) : baseFetch;
     let workingCreds = creds;
+    let currentCiphertext = conn.credentialsEncrypted;
     if (provider.refreshIfNeeded) {
-      workingCreds = await refreshWithStoredRetry(db, env3, conn.id, conn.credentialsEncrypted, creds, (c) => provider.refreshIfNeeded(c, fetchImpl));
-      if (JSON.stringify(workingCreds) !== JSON.stringify(creds)) await db.update(connections).set({
-        credentialsEncrypted: await encryptJson(workingCreds, env3.APP_ENCRYPTION_KEY),
-        updatedAt: /* @__PURE__ */ new Date()
-      }).where(eq(connections.id, conn.id));
+      const refreshed = await refreshWithStoredRetry(db, env3, conn.id, currentCiphertext, creds, (c) => provider.refreshIfNeeded(c, fetchImpl));
+      workingCreds = refreshed.creds;
+      currentCiphertext = refreshed.baseCiphertext;
+      if (JSON.stringify(workingCreds) !== JSON.stringify(refreshed.baseCreds)) {
+        const nextCiphertext = await encryptJson(workingCreds, env3.APP_ENCRYPTION_KEY);
+        if ((await db.update(connections).set({
+          credentialsEncrypted: nextCiphertext,
+          updatedAt: /* @__PURE__ */ new Date()
+        }).where(and(eq(connections.id, conn.id), eq(connections.credentialsEncrypted, currentCiphertext))).returning({ id: connections.id })).length) currentCiphertext = nextCiphertext;
+      }
     }
     if (provider.alignCredentials) {
       const aligned = await provider.alignCredentials(workingCreds, meta3, fetchImpl);
       if (aligned) {
         workingCreds = aligned;
-        await db.update(connections).set({
-          credentialsEncrypted: await encryptJson(aligned, env3.APP_ENCRYPTION_KEY),
+        const nextCiphertext = await encryptJson(aligned, env3.APP_ENCRYPTION_KEY);
+        if ((await db.update(connections).set({
+          credentialsEncrypted: nextCiphertext,
           status: "active",
           updatedAt: /* @__PURE__ */ new Date()
-        }).where(eq(connections.id, conn.id));
+        }).where(and(eq(connections.id, conn.id), eq(connections.credentialsEncrypted, currentCiphertext))).returning({ id: connections.id })).length) currentCiphertext = nextCiphertext;
       }
     }
-    resumeState.from = await lastPartialResume(db, targetId);
+    const currentHashes = segmentFingerprints(content);
+    resumeState.hashes = currentHashes;
+    const rawResume = await lastPartialResume(db, targetId);
+    if (rawResume) {
+      const postedCount = rawResume.segmentIds.length;
+      const shortened = postedCount > 0 && Array.isArray(rawResume.segmentHashes) && currentHashes.length <= postedCount && currentHashes.length < rawResume.segmentHashes.length;
+      const postedEdited = postedCount > 0 && Array.isArray(rawResume.segmentHashes) && rawResume.segmentIds.some((_, i) => rawResume.segmentHashes[i] !== currentHashes[i]);
+      if (shortened || postedEdited) resumeState.from = rawResume.pending ? {
+        segmentIds: [],
+        pending: rawResume.pending
+      } : null;
+      else resumeState.from = {
+        segmentIds: rawResume.segmentIds,
+        segmentCids: rawResume.segmentCids,
+        remoteUrl: rawResume.remoteUrl,
+        ...rawResume.pending ? { pending: rawResume.pending } : {}
+      };
+    }
     const resumeFrom = resumeState.from;
     await renewLease();
     const heartbeat = setInterval(() => {
@@ -17139,7 +17479,9 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
         partial: partial2,
         errorDetail,
         lastCheckpoint: resumeState.last,
-        retryAfterMs: err instanceof ProviderError || err instanceof PublishPartialError ? err.retryAfterMs : void 0
+        retryAfterMs: err instanceof ProviderError || err instanceof PublishPartialError ? err.retryAfterMs : void 0,
+        dropPending: err instanceof ProviderError ? Boolean(err.dropPending) : false,
+        segmentHashes: resumeState.hashes
       }),
       error: finalMessage
     };
@@ -17169,22 +17511,33 @@ function parkedVideo(err, prior, nowMs) {
 }
 async function refreshWithStoredRetry(db, env3, connectionId, readCiphertext, creds, refresh) {
   try {
-    return await refresh(creds);
+    return {
+      creds: await refresh(creds),
+      baseCreds: creds,
+      baseCiphertext: readCiphertext
+    };
   } catch (err) {
     if (classifyProviderError(err).code !== "auth") throw err;
     const latest = await first(db.select({ credentialsEncrypted: connections.credentialsEncrypted }).from(connections).where(eq(connections.id, connectionId)));
     if (!latest?.credentialsEncrypted || latest.credentialsEncrypted === readCiphertext) throw err;
-    return refresh(await decryptJson(latest.credentialsEncrypted, env3.APP_ENCRYPTION_KEY));
+    const latestCreds = await decryptJson(latest.credentialsEncrypted, env3.APP_ENCRYPTION_KEY);
+    return {
+      creds: await refresh(latestCreds),
+      baseCreds: latestCreds,
+      baseCiphertext: latest.credentialsEncrypted
+    };
   }
 }
 async function lastPartialResume(db, targetId) {
   const attempts = await db.select().from(publishAttempts).where(eq(publishAttempts.publishTargetId, targetId)).orderBy(desc(publishAttempts.startedAt)).limit(20);
   for (const attempt of attempts) {
     const summary = parseJson(attempt.responseSummary, {});
+    const segmentHashes = Array.isArray(summary.segmentHashes) ? summary.segmentHashes : void 0;
     const pending2 = validPending(summary.pending);
     if (pending2) return {
       segmentIds: Array.isArray(summary.segmentIds) ? summary.segmentIds : [],
       segmentCids: summary.segmentCids,
+      segmentHashes,
       remoteUrl: summary.remoteUrl ?? null,
       pending: pending2
     };
@@ -17193,6 +17546,7 @@ async function lastPartialResume(db, targetId) {
       return {
         segmentIds: summary.segmentIds,
         segmentCids: summary.segmentCids,
+        segmentHashes,
         remoteUrl: summary.remoteUrl ?? null
       };
     }
@@ -17233,13 +17587,14 @@ async function markFailed(db, targetId, draftId, attemptId, message, claimedGene
   }).where(and(eq(publishTargets.id, targetId), eq(publishTargets.status, "publishing"), eq(publishTargets.attemptCount, claimedGeneration))).returning({ id: publishTargets.id });
   if (attemptId) {
     const summary = {};
-    const carried = opts.partial ?? opts.lastCheckpoint ?? (park || opts.resume?.pending ? opts.resume ?? null : null);
+    const carried = opts.partial ?? opts.lastCheckpoint ?? (park || opts.resume?.pending || opts.resume?.segmentIds?.length ? opts.resume ?? null : null);
     if (carried) {
       summary.segmentIds = carried.segmentIds;
       summary.segmentCids = carried.segmentCids;
       summary.remoteUrl = carried.remoteUrl ?? null;
+      if (opts.segmentHashes) summary.segmentHashes = opts.segmentHashes;
     } else if (park) summary.segmentIds = [];
-    const pending2 = park?.pending ?? (nextStatus === "scheduled" && opts.resume?.pending && opts.resume.pending.segment >= (summary.segmentIds?.length ?? 0) ? opts.resume.pending : null);
+    const pending2 = park?.pending ?? (!opts.dropPending && nextStatus === "scheduled" && opts.resume?.pending && opts.resume.pending.segment >= (summary.segmentIds?.length ?? 0) ? opts.resume.pending : null);
     if (pending2) summary.pending = pending2;
     if (opts.errorDetail) summary.errorDetail = opts.errorDetail;
     await db.update(publishAttempts).set({
@@ -17337,6 +17692,7 @@ var init_publish = __esm({
     __name(buildNormalizedPost, "buildNormalizedPost");
     isVideoMedia = /* @__PURE__ */ __name((m) => (m.mime ?? "").toLowerCase().startsWith("video/"), "isVideoMedia");
     __name(hydrateMedia, "hydrateMedia");
+    __name(segmentFingerprints, "segmentFingerprints");
     __name(publicMediaUrlFor, "publicMediaUrlFor");
     __name(httpsBaseUrl, "httpsBaseUrl");
     __name(publishCallEstimate, "publishCallEstimate");
@@ -17572,6 +17928,36 @@ async function assertAuthGateOpen(db, env3, userId, kind, opts = {}) {
   }
   if (row.failedAttempts >= max) throw Object.assign(/* @__PURE__ */ new Error("Too many attempts \u2014 try again in 15 minutes"), { status: 401 });
 }
+async function reserveAuthGateAttempt(db, env3, userId, kind, opts = {}) {
+  const max = opts.max ?? 8;
+  const tokenHash = await gateTokenHash(env3, kind, userId, opts.scope);
+  const now = /* @__PURE__ */ new Date();
+  const nowMs = now.getTime();
+  const expiry = gateExpires(now);
+  const count2 = (await db.insert(mfaChallenges).values({
+    id: newId(),
+    userId,
+    tokenHash,
+    kind,
+    remember: false,
+    failedAttempts: 1,
+    expiresAt: expiry,
+    createdAt: now
+  }).onConflictDoUpdate({
+    target: mfaChallenges.tokenHash,
+    set: {
+      failedAttempts: sql`CASE WHEN ${mfaChallenges.expiresAt} < ${nowMs} THEN 1 ELSE ${mfaChallenges.failedAttempts} + 1 END`,
+      expiresAt: sql`CASE
+						WHEN ${mfaChallenges.expiresAt} < ${nowMs} THEN ${expiry.getTime()}
+						WHEN ${mfaChallenges.failedAttempts} >= ${max} THEN ${mfaChallenges.expiresAt}
+						WHEN ${mfaChallenges.failedAttempts} + 1 >= ${max} THEN ${expiry.getTime()}
+						ELSE ${mfaChallenges.expiresAt}
+					END`
+    }
+  }).returning({ failedAttempts: mfaChallenges.failedAttempts }))[0]?.failedAttempts ?? 1;
+  if (count2 > max) throw Object.assign(/* @__PURE__ */ new Error("Too many attempts \u2014 try again in 15 minutes"), { status: 401 });
+  return { locked: count2 >= max };
+}
 async function recordAuthGateFailure(db, env3, userId, kind, opts = {}) {
   const max = opts.max ?? 8;
   const tokenHash = await gateTokenHash(env3, kind, userId, opts.scope);
@@ -17633,13 +18019,33 @@ async function recordPasswordFailure(db, env3, userId, ip, opts = {}) {
   });
   return { locked: own2.locked || knownEmail && all.locked };
 }
+async function reservePasswordAttempt(db, env3, userId, ip, opts = {}) {
+  const knownEmail = opts.knownEmail ?? true;
+  const skipGlobal = opts.skipGlobal ?? false;
+  const scope = clientAddressBucket(ip);
+  if (!knownEmail && !scope) {
+    await assertPasswordGateOpen(db, env3, userId, ip);
+    return { locked: false };
+  }
+  const own2 = await reserveAuthGateAttempt(db, env3, userId, "password", { scope });
+  if (skipGlobal) return own2;
+  if (!knownEmail) {
+    await recordAuthGateFailure(db, env3, userId, "password-all", {
+      max: 40,
+      scope: "unknown-email"
+    });
+    return own2;
+  }
+  const all = await reserveAuthGateAttempt(db, env3, userId, "password-all", { max: 40 });
+  return { locked: own2.locked || all.locked };
+}
 async function clearPasswordGate(db, env3, userId, ip) {
   await clearAuthGate(db, env3, userId, "password", { scope: clientAddressBucket(ip) });
   await clearAuthGate(db, env3, userId, "password-all");
 }
 async function checkAccountPassword(db, env3, user, password, ip) {
-  await assertPasswordGateOpen(db, env3, user.id, ip);
-  if (!await verifyPassword(password, user.passwordHash)) return (await recordPasswordFailure(db, env3, user.id, ip)).locked ? "locked" : "wrong";
+  const attempt = await reservePasswordAttempt(db, env3, user.id, ip, { skipGlobal: true });
+  if (!await verifyPassword(password, user.passwordHash)) return attempt.locked ? "locked" : "wrong";
   await clearPasswordGate(db, env3, user.id, ip);
   return "ok";
 }
@@ -17655,11 +18061,13 @@ var init_auth_gate = __esm({
     __name(gateExpires, "gateExpires");
     __name(gateTokenHash, "gateTokenHash");
     __name(assertAuthGateOpen, "assertAuthGateOpen");
+    __name(reserveAuthGateAttempt, "reserveAuthGateAttempt");
     __name(recordAuthGateFailure, "recordAuthGateFailure");
     __name(clearAuthGate, "clearAuthGate");
     __name(clientAddressBucket, "clientAddressBucket");
     __name(assertPasswordGateOpen, "assertPasswordGateOpen");
     __name(recordPasswordFailure, "recordPasswordFailure");
+    __name(reservePasswordAttempt, "reservePasswordAttempt");
     __name(clearPasswordGate, "clearPasswordGate");
     __name(checkAccountPassword, "checkAccountPassword");
   }
@@ -18503,13 +18911,11 @@ async function startEnrollChallenge(db, env3, userId, remember) {
     remember
   });
 }
-async function bumpFailure(db, challengeId, current) {
-  const next = current + 1;
-  if (next >= 8) {
+async function bumpFailure(db, challengeId) {
+  if (((await db.update(mfaChallenges).set({ failedAttempts: sql`${mfaChallenges.failedAttempts} + 1` }).where(eq(mfaChallenges.id, challengeId)).returning({ failedAttempts: mfaChallenges.failedAttempts }))[0]?.failedAttempts ?? 8) >= 8) {
     await db.delete(mfaChallenges).where(eq(mfaChallenges.id, challengeId));
     return { locked: true };
   }
-  await db.update(mfaChallenges).set({ failedAttempts: next }).where(eq(mfaChallenges.id, challengeId));
   return { locked: false };
 }
 async function resolveEnrollToken(db, env3, opts) {
@@ -18555,12 +18961,10 @@ async function enrollConfirm(db, env3, rawToken, code) {
   if (!challenge.secretEnc || !challenge.backupCodesEnc) throw Object.assign(/* @__PURE__ */ new Error("Start setup first"), { status: 400 });
   const user = await first(db.select().from(users).where(eq(users.id, challenge.userId)));
   if (!user) throw Object.assign(/* @__PURE__ */ new Error("Unauthorized"), { status: 401 });
-  await assertAuthGateOpen(db, env3, user.id, "totp-gate");
+  const gate = await reserveAuthGateAttempt(db, env3, user.id, "totp-gate");
   const checked = await verifyTotp(secretFromBase32(await decryptSecret(challenge.secretEnc, env3.APP_ENCRYPTION_KEY)), code);
   if (!checked.ok) {
-    const fail2 = await bumpFailure(db, challenge.id, challenge.failedAttempts);
-    const gate = await recordAuthGateFailure(db, env3, user.id, "totp-gate");
-    if (fail2.locked || gate.locked) throw Object.assign(/* @__PURE__ */ new Error("Too many attempts \u2014 sign in again"), { status: 401 });
+    if ((await bumpFailure(db, challenge.id)).locked || gate.locked) throw Object.assign(/* @__PURE__ */ new Error("Too many attempts \u2014 sign in again"), { status: 401 });
     throw Object.assign(/* @__PURE__ */ new Error("Invalid code"), { status: 400 });
   }
   await clearAuthGate(db, env3, user.id, "totp-gate");
@@ -18627,7 +19031,7 @@ async function verifyMfa(db, env3, rawToken, code) {
   if (!challenge || challenge.kind !== "login") throw Object.assign(/* @__PURE__ */ new Error("Verification expired \u2014 sign in again"), { status: 401 });
   const user = await first(db.select().from(users).where(eq(users.id, challenge.userId)));
   if (!user?.totpEnabled || !user.totpSecretEnc) throw Object.assign(/* @__PURE__ */ new Error("Unauthorized"), { status: 401 });
-  await assertAuthGateOpen(db, env3, user.id, "totp-gate");
+  const gate = await reserveAuthGateAttempt(db, env3, user.id, "totp-gate");
   const check2 = await checkUserCode(db, env3, user, code);
   if (check2.ok) {
     await db.delete(mfaChallenges).where(eq(mfaChallenges.id, challenge.id));
@@ -18642,9 +19046,7 @@ async function verifyMfa(db, env3, rawToken, code) {
       usedBackup: check2.usedBackup
     };
   }
-  const fail2 = await bumpFailure(db, challenge.id, challenge.failedAttempts);
-  const gate = await recordAuthGateFailure(db, env3, user.id, "totp-gate");
-  if (fail2.locked || gate.locked) throw Object.assign(/* @__PURE__ */ new Error("Too many attempts \u2014 sign in again"), { status: 401 });
+  if ((await bumpFailure(db, challenge.id)).locked || gate.locked) throw Object.assign(/* @__PURE__ */ new Error("Too many attempts \u2014 sign in again"), { status: 401 });
   throw Object.assign(/* @__PURE__ */ new Error("Invalid code"), { status: 400 });
 }
 async function purgeExpiredMfaChallenges(db, now = /* @__PURE__ */ new Date()) {
@@ -18661,7 +19063,7 @@ async function totpStatus(db, userId) {
 }
 async function rotateStart(db, env3, user, currentCode) {
   if (!user.totpEnabled || !user.mfaVerified) throw Object.assign(/* @__PURE__ */ new Error("Unauthorized"), { status: 401 });
-  await assertAuthGateOpen(db, env3, user.id, "rotate-gate");
+  const gate = await reserveAuthGateAttempt(db, env3, user.id, "rotate-gate");
   const row = await first(db.select().from(users).where(eq(users.id, user.id)));
   if (!row?.totpSecretEnc) throw Object.assign(/* @__PURE__ */ new Error("Unauthorized"), { status: 401 });
   let currentOk;
@@ -18683,7 +19085,7 @@ async function rotateStart(db, env3, user, currentCode) {
     updatedAt: /* @__PURE__ */ new Date()
   }).where(and(eq(users.id, user.id), or(isNull(users.totpLastStep), lt(users.totpLastStep, currentOk.step)))).returning({ id: users.id })).length) currentOk = { ok: false };
   if (!currentOk.ok && !backupOk) {
-    if ((await recordAuthGateFailure(db, env3, user.id, "rotate-gate")).locked) throw Object.assign(/* @__PURE__ */ new Error("Too many attempts \u2014 try again in 15 minutes"), { status: 401 });
+    if (gate.locked) throw Object.assign(/* @__PURE__ */ new Error("Too many attempts \u2014 try again in 15 minutes"), { status: 401 });
     throw Object.assign(/* @__PURE__ */ new Error("Invalid code"), { status: 400 });
   }
   await clearAuthGate(db, env3, user.id, "rotate-gate");
@@ -18819,7 +19221,8 @@ async function maybeSendFailureDigest(db, env3, opts = {}) {
     reason: "throttled"
   };
   const cutoff = last2 ?? /* @__PURE__ */ new Date(0);
-  const failures = await db.select({
+  const failureWhere = and(eq(publishTargets.status, "failed"), isNull(publishTargets.remotePostId), gt(publishTargets.updatedAt, cutoff));
+  const [failures, countRows] = await Promise.all([db.select({
     targetId: publishTargets.id,
     errorMessage: publishTargets.errorMessage,
     updatedAt: publishTargets.updatedAt,
@@ -18827,8 +19230,9 @@ async function maybeSendFailureDigest(db, env3, opts = {}) {
     handle: connections.handle,
     draftTitle: drafts.title,
     baseBody: drafts.baseBody
-  }).from(publishTargets).innerJoin(drafts, eq(publishTargets.draftId, drafts.id)).leftJoin(connections, eq(publishTargets.connectionId, connections.id)).where(and(eq(publishTargets.status, "failed"), isNull(publishTargets.remotePostId), gt(publishTargets.updatedAt, cutoff))).orderBy(desc(publishTargets.updatedAt)).limit(21);
-  if (!failures.length) return {
+  }).from(publishTargets).innerJoin(drafts, eq(publishTargets.draftId, drafts.id)).leftJoin(connections, eq(publishTargets.connectionId, connections.id)).where(failureWhere).orderBy(desc(publishTargets.updatedAt)).limit(20), db.select({ total: sql`count(*)` }).from(publishTargets).innerJoin(drafts, eq(publishTargets.draftId, drafts.id)).where(failureWhere)]);
+  const totalCount = Number(countRows[0]?.total ?? failures.length);
+  if (!failures.length || totalCount === 0) return {
     sent: false,
     failedCount: 0,
     reason: "none"
@@ -18839,11 +19243,11 @@ async function maybeSendFailureDigest(db, env3, opts = {}) {
   }).onConflictDoNothing();
   if (!(await db.update(notificationState).set({ lastFailureDigestAt: now }).where(and(eq(notificationState.id, "failure-digest"), or(isNull(notificationState.lastFailureDigestAt), lte(notificationState.lastFailureDigestAt, cutoff)))).returning({ id: notificationState.id })).length) return {
     sent: false,
-    failedCount: failures.length,
+    failedCount: totalCount,
     reason: "claimed"
   };
   const shown = failures.slice(0, 20);
-  const extra = failures.length - shown.length;
+  const extra = Math.max(0, totalCount - shown.length);
   const lines = shown.map((f) => {
     return {
       where: [f.platform ? platformName(f.platform) : "Account", displayHandle(f.handle)].filter(Boolean).join(" \xB7 "),
@@ -18851,9 +19255,9 @@ async function maybeSendFailureDigest(db, env3, opts = {}) {
       error: humanizeError(f.errorMessage)
     };
   });
-  const subject = `CogSend: ${failures.length} post${failures.length === 1 ? "" : "s"} failed to publish`;
+  const subject = `CogSend: ${totalCount} post${totalCount === 1 ? "" : "s"} failed to publish`;
   const text3 = [
-    `${failures.length} post${failures.length === 1 ? "" : "s"} failed to publish:`,
+    `${totalCount} post${totalCount === 1 ? "" : "s"} failed to publish:`,
     "",
     ...lines.map((l) => `- ${l.where} \u2014 "${l.body}"
   ${l.error}`),
@@ -18862,7 +19266,7 @@ async function maybeSendFailureDigest(db, env3, opts = {}) {
     `Open Posts: ${env3.APP_URL.replace(/\/$/, "")}/posts?tab=failed`
   ].join("\n");
   const htmlLines = lines.map((l) => `<li><strong>${escapeHtml(l.where)}</strong><br>\u201C${escapeHtml(l.body)}\u201D<br><span style="color:#b91c1c">${escapeHtml(l.error)}</span></li>`).join("");
-  const html = `<p>${failures.length} post${failures.length === 1 ? "" : "s"} failed to publish:</p><ul>${htmlLines}</ul>${extra > 0 ? `<p>\u2026and ${extra} more.</p>` : ""}<p><a href="${env3.APP_URL.replace(/\/$/, "")}/posts?tab=failed">Open Posts</a></p>`;
+  const html = `<p>${totalCount} post${totalCount === 1 ? "" : "s"} failed to publish:</p><ul>${htmlLines}</ul>${extra > 0 ? `<p>\u2026and ${extra} more.</p>` : ""}<p><a href="${env3.APP_URL.replace(/\/$/, "")}/posts?tab=failed">Open Posts</a></p>`;
   const send = opts.fetchImpl ?? fetch;
   try {
     const res = await send("https://api.resend.com/emails", {
@@ -18930,8 +19334,17 @@ async function runJanitorsIfDue(db, now = /* @__PURE__ */ new Date()) {
   await purgeDisconnectedConnections(db);
   await purgeExpiredMfaChallenges(db, now);
   await purgeExpiredSessions(db);
+  await purgeOldPublishAttempts(db, now);
   await writeAppSetting(db, JANITOR_SETTING, String(now.getTime()));
   return true;
+}
+async function purgeOldPublishAttempts(db, now) {
+  const cutoff = /* @__PURE__ */ new Date(now.getTime() - ATTEMPT_RETENTION_MS);
+  await db.delete(publishAttempts).where(and(lt(publishAttempts.startedAt, cutoff), inArray(publishAttempts.publishTargetId, db.select({ id: publishTargets.id }).from(publishTargets).where(inArray(publishTargets.status, [
+    "published",
+    "failed",
+    "cancelled"
+  ])))));
 }
 async function refreshMastodonLimits(db, env3, opts = {}) {
   const now = opts.now ?? /* @__PURE__ */ new Date();
@@ -18963,7 +19376,12 @@ async function refreshMastodonLimits(db, env3, opts = {}) {
 }
 async function runSchedulerTick(db, env3, opts) {
   await writeHeartbeat(db);
-  const janitorsRan = await runJanitorsIfDue(db);
+  let janitorsRan = false;
+  try {
+    janitorsRan = await runJanitorsIfDue(db);
+  } catch (err) {
+    console.error("[scheduler] janitors failed", err);
+  }
   await recoverStalePublishing(db);
   const due = await claimDueTargets(db);
   const results = [];
@@ -18979,7 +19397,10 @@ async function runSchedulerTick(db, env3, opts) {
         updatedAt: now
       }).where(and(eq(publishTargets.id, t.id), isNull(publishTargets.remotePostId), inArray(publishTargets.status, ["scheduled", "pending"]), or(isNull(publishTargets.jobId), lte(publishTargets.updatedAt, staleBefore)))).returning({ id: publishTargets.id })).length) continue;
       try {
-        await opts.queue.send({ targetId: t.id });
+        await opts.queue.send({
+          targetId: t.id,
+          jobId
+        });
       } catch (err) {
         await db.update(publishTargets).set({
           jobId: null,
@@ -19045,14 +19466,15 @@ async function runSchedulerTick(db, env3, opts) {
     digest
   };
 }
-async function consumePublishJob(db, env3, store, targetId, fetchImpl, budget) {
+async function consumePublishJob(db, env3, store, targetId, fetchImpl, budget, jobId) {
   return publishTarget(db, env3, store, targetId, {
     fetchImpl,
     budget,
-    mustTry: true
+    mustTry: true,
+    expectedJobId: jobId
   });
 }
-var HEARTBEAT_ID, DIGEST_ID, STALLED_PUBLISH_MESSAGE, JANITOR_SETTING, MASTODON_LIMITS_PER_RUN;
+var HEARTBEAT_ID, DIGEST_ID, STALLED_PUBLISH_MESSAGE, JANITOR_SETTING, ATTEMPT_RETENTION_MS, MASTODON_LIMITS_PER_RUN;
 var init_scheduler = __esm({
   ".svelte-kit/output/server/chunks/scheduler.js"() {
     "use strict";
@@ -19081,6 +19503,8 @@ var init_scheduler = __esm({
     __name(claimDueTargets, "claimDueTargets");
     JANITOR_SETTING = "janitor_at";
     __name(runJanitorsIfDue, "runJanitorsIfDue");
+    ATTEMPT_RETENTION_MS = 2592e6;
+    __name(purgeOldPublishAttempts, "purgeOldPublishAttempts");
     MASTODON_LIMITS_PER_RUN = 3;
     __name(refreshMastodonLimits, "refreshMastodonLimits");
     __name(runSchedulerTick, "runSchedulerTick");
@@ -40206,6 +40630,11 @@ __export(hooks_server_exports, {
 import { env, waitUntil } from "cloudflare:workers";
 async function execStatements(d1, sql2) {
   const statements = sql2.split(";").map((s2) => s2.trim()).filter((s2) => s2.length > 0);
+  if (!statements.length) return;
+  if (typeof d1.batch === "function" && statements.length > 1) {
+    await d1.batch(statements.map((statement) => d1.prepare(statement)));
+    return;
+  }
   for (const statement of statements) await d1.prepare(statement).run();
 }
 async function tableColumns(d1, table) {
@@ -40429,6 +40858,7 @@ function isPublicPath(path3) {
 function withPageSecurity(path3, response, secure) {
   const next = response;
   for (const [name, value] of Object.entries(securityHeadersFor(path3, secure))) next.headers.set(name, value);
+  if (!next.headers.has("cache-control")) next.headers.set("cache-control", "no-store");
   return next;
 }
 function deny(path3, status, body, secure, location2) {
@@ -40869,7 +41299,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS draft_shares_draft_uq ON draft_shares (draft_i
     __name(withPageSecurity, "withPageSecurity");
     __name(deny, "deny");
     handle = /* @__PURE__ */ __name(async ({ event, resolve: resolve3 }) => {
-      const path3 = event.url.pathname;
+      let path3;
+      try {
+        path3 = decodeURIComponent(event.url.pathname);
+      } catch {
+        return new Response("Bad Request", { status: 400 });
+      }
       const secureRequest = event.url.protocol === "https:";
       if (event.request.method === "OPTIONS" && path3.startsWith("/api/") && path3 !== "/api/mcp") return new Response(null, { status: 204 });
       if (isCrossSiteForgery(event.request, event.url.origin)) {
@@ -40955,7 +41390,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS draft_shares_draft_uq ON draft_shares (draft_i
           }
         }
       }
-      if (appEnv.appUrlSource === "request" && event.locals.authMethod === "session") waitUntil(rememberAppUrl(db, appEnv.APP_URL));
+      if (appEnv.appUrlSource === "request" && (event.locals.authMethod === "session" || event.locals.authMethod === "bearer" && !storedAppUrl)) waitUntil(rememberAppUrl(db, appEnv.APP_URL));
       const bucket = rateLimitBucket(path3);
       if (bucket !== null) {
         const address = rateLimitKey(event.request.headers);
@@ -41732,7 +42167,7 @@ function is_prerendering(state2) {
   return !!state2.prerendering || state2.prerender_default === true;
 }
 function with_version_header(response) {
-  response.headers.set("x-sveltekit-version", "1795508775522");
+  response.headers.set("x-sveltekit-version", "1795797456837");
   return response;
 }
 function throw_devalue_error(event, error63) {
@@ -44470,7 +44905,7 @@ function server_data_serializer(event, state2) {
   let promise_id = 1;
   let max_nodes = -1;
   const iterator = create_async_iterator();
-  const global = "__sveltekit_zvtn6";
+  const global = "__sveltekit_1q19acd";
   function get_replacer(index23) {
     return /* @__PURE__ */ __name(function replacer(thing) {
       if (typeof thing?.then === "function") {
@@ -45213,7 +45648,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       "crossorigin"
     ]);
   }
-  const global = "__sveltekit_zvtn6";
+  const global = "__sveltekit_1q19acd";
   const { data, chunks } = data_serializer.get_data(csp);
   if (page_config.ssr && page_config.csr) body += `
 			${fetched.map((item) => serialize_data(item, resolve_opts.filterSerializedResponseHeaders, is_prerendering(state2))).join("\n			")}`;
@@ -45238,7 +45673,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       }
     }
     const blocks = [];
-    const properties = [`base: ${base_expression}`, `version: ${s("1795508775522")}`];
+    const properties = [`base: ${base_expression}`, `version: ${s("1795797456837")}`];
     if (assets) properties.push(`assets: ${s(assets)}`);
     if (client.uses_env_dynamic_public) properties.push(`env: ${load_env_eagerly ? "null" : uneval(rendered_env)}`);
     if (chunks) {
@@ -47461,6 +47896,20 @@ var init_post_state = __esm({
   }
 });
 
+// .svelte-kit/output/server/chunks/session-expired.js
+function sessionExpiredIfUnauthorized(res) {
+  if (res.status !== 401) return false;
+  goto("/login", { refreshAll: true });
+  return true;
+}
+var init_session_expired = __esm({
+  ".svelte-kit/output/server/chunks/session-expired.js"() {
+    "use strict";
+    init_navigation();
+    __name(sessionExpiredIfUnauthorized, "sessionExpiredIfUnauthorized");
+  }
+});
+
 // .svelte-kit/output/server/chunks/publish-tracker.svelte.js
 function Triangle_exclamation_point($$renderer, $$props) {
   let { $$slots, $$events, ...props } = $$props;
@@ -47506,6 +47955,10 @@ async function cancelWaitingExcept(draftId, keep, fallback2 = []) {
           ids: chunk.map((w) => w.targetId)
         })
       });
+      if (sessionExpiredIfUnauthorized(res)) return {
+        cancelled,
+        kept: [...kept, ...waiting.slice(i).map((w) => w.connectionId)]
+      };
       const data = await res.json().catch(() => ({}));
       if (res.ok && Array.isArray(data.results)) results = data.results;
     } catch {
@@ -47526,6 +47979,7 @@ var init_publish_tracker_svelte = __esm({
     init_post_state();
     init_server3();
     init_Icon();
+    init_session_expired();
     __iconData2 = {
       "name": "triangle-exclamation-point",
       "size": 24,
@@ -47849,7 +48303,7 @@ var init__ = __esm({
     component = /* @__PURE__ */ __name(async () => component_cache ??= (await Promise.resolve().then(() => (init_layout_svelte(), layout_svelte_exports))).default, "component");
     universal_id = "src/routes/+layout.ts";
     server_id = "src/routes/+layout.server.ts";
-    imports = ["_app/immutable/nodes/0.C1IvXvyx.js", "_app/immutable/chunks/XKyaHtl9.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/D7xHsHZT.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/CtleI417.js", "_app/immutable/chunks/BnAv-e6m.js", "_app/immutable/chunks/BnsnDa7U.js", "_app/immutable/chunks/od6B7d8m.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/DOW1MstR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/RThujouB.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/dkqABqXI.js", "_app/immutable/chunks/BZdsXLkI.js"];
+    imports = ["_app/immutable/nodes/0.BtabviO6.js", "_app/immutable/chunks/XKyaHtl9.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/Bl3ii_hU.js", "_app/immutable/chunks/BZ4B6paO.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/CN6UHcL8.js", "_app/immutable/chunks/0jUQV6jK.js", "_app/immutable/chunks/D7Wqzk4u.js", "_app/immutable/chunks/DABUUD5c.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/B50Juuqi.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/CsAg9jbP.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/BMMFG4JD.js", "_app/immutable/chunks/Coz5GS6R.js", "_app/immutable/chunks/DBwiQ7RM.js", "_app/immutable/chunks/BZdsXLkI.js"];
     stylesheets = ["_app/immutable/assets/0.Bh_tLQBM.css"];
     fonts = [];
   }
@@ -47889,7 +48343,7 @@ var init__2 = __esm({
     "use strict";
     index3 = 1;
     component2 = /* @__PURE__ */ __name(async () => component_cache2 ??= (await Promise.resolve().then(() => (init_error_svelte(), error_svelte_exports))).default, "component");
-    imports2 = ["_app/immutable/nodes/1.Cq7ITLj9.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/w6cIr1dZ.js"];
+    imports2 = ["_app/immutable/nodes/1.Cg4n4uac.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/Bl3ii_hU.js"];
     stylesheets2 = [];
     fonts2 = [];
   }
@@ -47935,23 +48389,9 @@ var init__3 = __esm({
     "use strict";
     index4 = 2;
     component3 = /* @__PURE__ */ __name(async () => component_cache3 ??= (await Promise.resolve().then(() => (init_error_svelte2(), error_svelte_exports2))).default, "component");
-    imports3 = ["_app/immutable/nodes/2.C7Wpb0-d.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/w6cIr1dZ.js"];
+    imports3 = ["_app/immutable/nodes/2.B2iGmrll.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/Bl3ii_hU.js"];
     stylesheets3 = [];
     fonts3 = [];
-  }
-});
-
-// .svelte-kit/output/server/chunks/session-expired.js
-function sessionExpiredIfUnauthorized(res) {
-  if (res.status !== 401) return false;
-  goto("/login", { refreshAll: true });
-  return true;
-}
-var init_session_expired = __esm({
-  ".svelte-kit/output/server/chunks/session-expired.js"() {
-    "use strict";
-    init_navigation();
-    __name(sessionExpiredIfUnauthorized, "sessionExpiredIfUnauthorized");
   }
 });
 
@@ -48108,7 +48548,7 @@ var init__4 = __esm({
     "use strict";
     index5 = 3;
     component4 = /* @__PURE__ */ __name(async () => component_cache4 ??= (await Promise.resolve().then(() => (init_layout_svelte2(), layout_svelte_exports2))).default, "component");
-    imports4 = ["_app/immutable/nodes/3.BmDy4ERN.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/BZdsXLkI.js"];
+    imports4 = ["_app/immutable/nodes/3.CDp5VEOA.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/Bl3ii_hU.js", "_app/immutable/chunks/D-tq7O2h.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/BZdsXLkI.js"];
     stylesheets4 = [];
     fonts4 = [];
   }
@@ -51173,7 +51613,7 @@ var init__5 = __esm({
     index6 = 4;
     component5 = /* @__PURE__ */ __name(async () => component_cache5 ??= (await Promise.resolve().then(() => (init_page_svelte(), page_svelte_exports))).default, "component");
     server_id2 = "src/routes/+page.server.ts";
-    imports5 = ["_app/immutable/nodes/4.DWy8rKnr.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/CQRCtEnv.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports5 = ["_app/immutable/nodes/4.D8V-NfGN.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/BC3ucDpT.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets5 = [];
     fonts5 = [];
   }
@@ -52032,7 +52472,7 @@ var init__6 = __esm({
     index7 = 5;
     component6 = /* @__PURE__ */ __name(async () => component_cache6 ??= (await Promise.resolve().then(() => (init_page_svelte2(), page_svelte_exports2))).default, "component");
     server_id3 = "src/routes/accounts/+page.server.ts";
-    imports6 = ["_app/immutable/nodes/5.DooeRlG-.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/CtleI417.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/C8SF_c7R.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/od6B7d8m.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/D1F8ghUU.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/C5FuyNRT.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js"];
+    imports6 = ["_app/immutable/nodes/5.YBPTNv33.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/Bl3ii_hU.js", "_app/immutable/chunks/CN6UHcL8.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/zI1zuiIl.js", "_app/immutable/chunks/Coz5GS6R.js", "_app/immutable/chunks/DABUUD5c.js", "_app/immutable/chunks/DJgU4eu9.js", "_app/immutable/chunks/7s9ar84N.js", "_app/immutable/chunks/DA1_P9hs.js", "_app/immutable/chunks/BMMFG4JD.js", "_app/immutable/chunks/D90WG6ZF.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/CkJba6Aj.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js"];
     stylesheets6 = [];
     fonts6 = [];
   }
@@ -98515,7 +98955,7 @@ function Editor($$renderer, $$props) {
     for (const variant of seededDraft?.variants || []) if (variant.platform === "mastodon" && variant.optionsJson) {
       const visibility = variant.optionsJson.visibility;
       if (visibility === "public" || visibility === "unlisted" || visibility === "private" || visibility === "direct") seededVisibility = visibility;
-      if (variant.optionsJson.spoilerText) seededCw = variant.optionsJson.spoilerText;
+      if (typeof variant.optionsJson.spoilerText === "string" && variant.optionsJson.spoilerText) seededCw = variant.optionsJson.spoilerText;
       if (variant.optionsJson.poll) seededPoll = parsePollConfig(variant.optionsJson.poll);
     }
     function storedThreadsTopic(variants) {
@@ -98580,8 +99020,10 @@ function Editor($$renderer, $$props) {
     let libraryFor = null;
     let libraryBusy = false;
     let dirty = false;
+    let loadingDraftId = null;
     let loadFailedId = null;
     let mediaSync = Promise.resolve();
+    let mediaLayoutFailed = false;
     let saveFailed = false;
     let storedVariants = new Set((seededDraft?.variants || []).map((v) => v.platform));
     let savedSnapshot = null;
@@ -98654,6 +99096,7 @@ function Editor($$renderer, $$props) {
     function countForPlatform(text3, platform2) {
       if (platform2 === "bluesky") return blueskyTextLength(text3, { links: blueskyLinks() });
       if (platform2 === "mastodon") return mastodonWeightedLength(mastodonCountedText(text3, mastoCW));
+      if (platform2 === "threads") return threadsTextLength(text3);
       if (platform2 === "x") return xWeightedLength(text3);
       return countGraphemes(text3);
     }
@@ -98700,7 +99143,7 @@ function Editor($$renderer, $$props) {
           max: PLATFORM_LIMITS.linkedin
         },
         threads: {
-          len: maxThreadSegmentLength(threadsText, countGraphemes),
+          len: maxThreadSegmentLength(threadsText, threadsTextLength),
           max: PLATFORM_LIMITS.threads
         },
         instagram: {
@@ -98763,12 +99206,12 @@ function Editor($$renderer, $$props) {
       instagramMax: counters().instagram.max,
       xLen: counters().x.len,
       xMax: counters().x.max
-    }) || threadsLinksOver() || linkedinMediaOver() || blueskyBytesOver() > 0 && (selectedPlatforms().has("bluesky") || isPlatformCustomized(overrides, "bluesky")));
+    }) || threadsLinksOver() || linkedinMediaOver() || blueskyBytesOver() > 0 && selectedPlatforms().has("bluesky"));
     const overLimitMessage = derived2(() => {
       const perPost = {
         bluesky: /* @__PURE__ */ __name((s2) => countForPlatform(s2, "bluesky"), "bluesky"),
         mastodon: /* @__PURE__ */ __name((s2) => countForPlatform(s2, "mastodon"), "mastodon"),
-        threads: countGraphemes,
+        threads: threadsTextLength,
         x: xWeightedLength
       };
       for (const p of PLATFORM_ORDER) {
@@ -98781,6 +99224,7 @@ function Editor($$renderer, $$props) {
         if (count2 && posts.length > 1 && i >= 0) return `${platformName(p)}: post ${i + 1} is ${count2(posts[i]) - max} over the limit`;
         return `${platformName(p)}: ${len - max} over the limit`;
       }
+      if (blueskyBytesOver() > 0 && selectedPlatforms().has("bluesky")) return `Bluesky: ${blueskyBytesOver()} UTF-8 bytes over the 3,000-byte limit`;
       return "A post is over the character limit";
     });
     function getPlatformStatus(platform2) {
@@ -98894,6 +99338,7 @@ function Editor($$renderer, $$props) {
       pendingPublish = null;
       dirty = false;
       saveFailed = false;
+      mediaLayoutFailed = false;
       savedSnapshot = null;
       loadFailedId = null;
       storedVariants = /* @__PURE__ */ new Set();
@@ -99020,7 +99465,7 @@ function Editor($$renderer, $$props) {
     }
     __name(persistAll, "persistAll");
     async function doPersist(allowEmpty = false, opts = {}) {
-      if (loadFailedId) return null;
+      if (loadFailedId || loadingDraftId) return null;
       if (publishedLock) return draftId;
       if (sendingNow()) return null;
       if (!draftId && !baseBody.trim() && !allowEmpty) return null;
@@ -99084,19 +99529,29 @@ function Editor($$renderer, $$props) {
     __name(persistClean, "persistClean");
     async function persistForAction() {
       await mediaSync;
+      if (mediaLayoutFailed) {
+        showToast("Couldn\u2019t save the image layout \u2014 check the images and try again", "error");
+        return null;
+      }
       if (draftId && !dirty && !saving && Object.keys(altPending).length === 0) return draftId;
       await flushAltPending();
       return persistClean();
     }
     __name(persistForAction, "persistForAction");
     function firstPublishProblem(connectionIds2) {
+      if (connectionIds2.length > 10) return `Select at most 10 accounts per post (${connectionIds2.length} selected)`;
       const to = /* @__PURE__ */ __name((platform2) => connectionIds2.some((id2) => platformOf(id2) === platform2), "to");
       if (threadsLinksOver() && to("threads")) return `Threads allows max 5 links per post (${threadsLinkCount()} in one post)`;
       if (xCashtagsOver() && to("x")) return X_CASHTAG_MESSAGE;
       if (instagramTextProblem() && to("instagram")) return instagramTextProblem();
       if (linkedinMediaOver() && to("linkedin")) return linkedinMediaProblem() ?? "LinkedIn cannot take this media";
       if (instagramMediaProblem() && to("instagram")) return instagramMediaProblem();
-      const sizeProblem = mediaSizeProblem(connectionIds2.map(platformOf).filter((p) => p !== void 0), media);
+      const targetPlatforms = connectionIds2.map(platformOf).filter((p) => p !== void 0);
+      for (const p of targetPlatforms) {
+        const typeProblem = imageTypeProblem(p, media);
+        if (typeProblem) return typeProblem;
+      }
+      const sizeProblem = mediaSizeProblem(targetPlatforms, media);
       if (sizeProblem) return sizeProblem;
       if (videoJobs.length) return "Wait for the video to finish uploading";
       if (videoProblem()) return videoProblem();
@@ -99264,7 +99719,7 @@ function Editor($$renderer, $$props) {
     });
     const UPLOAD_SAVE_FAILED = "Could not save the post before uploading \u2014 check your connection and try again";
     async function attachFilesToSegment(segmentIndex, files) {
-      if (editLocked()) return;
+      if (editLocked() || loadingDraftId) return;
       const picked = files.filter((f) => isMediaFile(f.type));
       if (!picked.length) {
         showToast("Only images (PNG, JPEG, WebP, GIF) and videos are supported", "warn");
@@ -99484,6 +99939,7 @@ function Editor($$renderer, $$props) {
     }
     __name(attachFromLibrary, "attachFromLibrary");
     async function attachVideo(segmentIndex, file2) {
+      if (editLocked() || loadingDraftId) return;
       const job = {
         id: crypto.randomUUID(),
         segmentIndex,
@@ -99734,7 +100190,7 @@ function Editor($$renderer, $$props) {
     }
     __name(busyWaitMessage, "busyWaitMessage");
     async function confirmDiscard() {
-      if (discarding) return;
+      if (discarding || loadingDraftId) return;
       if (saving || publishing) {
         showToast(busyWaitMessage() ?? "Wait a moment", "warn");
         return;
@@ -99854,7 +100310,7 @@ function Editor($$renderer, $$props) {
         showToast("A video is still converting or uploading. Wait for it, or cancel it first.", "warn");
         return;
       }
-      if (editLocked()) return;
+      if (editLocked() || loadingDraftId) return;
       if (!dirty && Object.keys(altPending).length === 0) return;
       persistAll(false, { navigate: false });
       flushAltPending();
@@ -100657,7 +101113,7 @@ var init__7 = __esm({
     index8 = 6;
     component7 = /* @__PURE__ */ __name(async () => component_cache7 ??= (await Promise.resolve().then(() => (init_page_svelte3(), page_svelte_exports3))).default, "component");
     server_id4 = "src/routes/compose/+page.server.ts";
-    imports7 = ["_app/immutable/nodes/6.XdGyVKeh.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/D7xHsHZT.js", "_app/immutable/chunks/Dh6kmDip.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/C8SF_c7R.js", "_app/immutable/chunks/DzP4v4eU.js", "_app/immutable/chunks/od6B7d8m.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/RThujouB.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/DOW1MstR.js", "_app/immutable/chunks/BTS5f2ql.js", "_app/immutable/chunks/D1F8ghUU.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/C5FuyNRT.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/B_pUxefk.js"];
+    imports7 = ["_app/immutable/nodes/6.AKWKNhjS.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/Bl3ii_hU.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/BZ4B6paO.js", "_app/immutable/chunks/DVloBCnC.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BMMFG4JD.js", "_app/immutable/chunks/Coz5GS6R.js", "_app/immutable/chunks/zI1zuiIl.js", "_app/immutable/chunks/CSclIm4J.js", "_app/immutable/chunks/DABUUD5c.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/7s9ar84N.js", "_app/immutable/chunks/CsAg9jbP.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/B50Juuqi.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/DYAmxjyl.js", "_app/immutable/chunks/DA1_P9hs.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/CkJba6Aj.js", "_app/immutable/chunks/D90WG6ZF.js", "_app/immutable/chunks/DJgU4eu9.js"];
     stylesheets7 = [];
     fonts7 = [];
   }
@@ -100887,9 +101343,9 @@ function boundsFor(keys, timeZone, weekly, winStart, winEnd) {
 }
 function insightFrames(nowMs, days, timeZone) {
   const weekly = bucketKind(days) === "week";
-  const { span: span2, currentKeys, previousKeys } = windowKeys(nowMs, days, timeZone);
-  const sinceMs = nowMs - span2 * DAY_MS2;
-  const previousSinceMs = sinceMs - span2 * DAY_MS2;
+  const { currentKeys, previousKeys } = windowKeys(nowMs, days, timeZone);
+  const sinceMs = localDayStartMs(currentKeys[0], timeZone);
+  const previousSinceMs = localDayStartMs(previousKeys[0], timeZone);
   const labelsOf = /* @__PURE__ */ __name((keys) => Array.from({ length: weekly ? keys.length / 7 : keys.length }, (_, i) => labelFor(keys[weekly ? i * 7 : i] ?? keys[0])), "labelsOf");
   return {
     sinceMs,
@@ -101456,7 +101912,7 @@ var init__10 = __esm({
     index11 = 9;
     component8 = /* @__PURE__ */ __name(async () => component_cache8 ??= (await Promise.resolve().then(() => (init_page_svelte4(), page_svelte_exports4))).default, "component");
     server_id7 = "src/routes/insights/+page.server.ts";
-    imports10 = ["_app/immutable/nodes/9.ZiRApogV.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/BnsnDa7U.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports10 = ["_app/immutable/nodes/9.DrKBX2-k.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/Bl3ii_hU.js", "_app/immutable/chunks/D7Wqzk4u.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/Coz5GS6R.js", "_app/immutable/chunks/D90WG6ZF.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets10 = [];
     fonts10 = [];
   }
@@ -101558,7 +102014,7 @@ var init__11 = __esm({
     index12 = 10;
     component9 = /* @__PURE__ */ __name(async () => component_cache9 ??= (await Promise.resolve().then(() => (init_page_svelte5(), page_svelte_exports5))).default, "component");
     server_id8 = "src/routes/login/+page.server.ts";
-    imports11 = ["_app/immutable/nodes/10.CJ51fcuI.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/BOHjVxIc.js"];
+    imports11 = ["_app/immutable/nodes/10.B321XAce.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/BOHjVxIc.js"];
     stylesheets11 = [];
     fonts11 = [];
   }
@@ -101625,7 +102081,7 @@ var init__12 = __esm({
     index13 = 11;
     component10 = /* @__PURE__ */ __name(async () => component_cache10 ??= (await Promise.resolve().then(() => (init_page_svelte6(), page_svelte_exports6))).default, "component");
     server_id9 = "src/routes/login/setup-2fa/+page.server.ts";
-    imports12 = ["_app/immutable/nodes/11.DQYanbKj.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DjjgCP-l.js"];
+    imports12 = ["_app/immutable/nodes/11.DMnXjWWT.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DjjgCP-l.js"];
     stylesheets12 = [];
     fonts12 = [];
   }
@@ -101693,7 +102149,7 @@ var init__13 = __esm({
     index14 = 12;
     component11 = /* @__PURE__ */ __name(async () => component_cache11 ??= (await Promise.resolve().then(() => (init_page_svelte7(), page_svelte_exports7))).default, "component");
     server_id10 = "src/routes/login/verify/+page.server.ts";
-    imports13 = ["_app/immutable/nodes/12.BbBYi3kn.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/BOHjVxIc.js"];
+    imports13 = ["_app/immutable/nodes/12.zJxhw5AM.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/BOHjVxIc.js"];
     stylesheets13 = [];
     fonts13 = [];
   }
@@ -102030,7 +102486,7 @@ var init__15 = __esm({
     index16 = 14;
     component12 = /* @__PURE__ */ __name(async () => component_cache12 ??= (await Promise.resolve().then(() => (init_page_svelte8(), page_svelte_exports8))).default, "component");
     server_id12 = "src/routes/p/[token]/+page.server.ts";
-    imports15 = ["_app/immutable/nodes/14.Bz2upU1m.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/BTS5f2ql.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/RThujouB.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/ClAC6ixD.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports15 = ["_app/immutable/nodes/14.DciGlpCr.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DYAmxjyl.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/Coz5GS6R.js", "_app/immutable/chunks/CsAg9jbP.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/7s9ar84N.js", "_app/immutable/chunks/BEwQ-FpL.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets15 = [];
     fonts15 = [];
   }
@@ -102474,11 +102930,14 @@ function _page9($$renderer, $$props) {
       rescheduleAt = scheduleFromDHM(days, hours, minutes, /* @__PURE__ */ new Date());
     }
     __name(applyRelativeReschedule, "applyRelativeReschedule");
+    let loadSeq = 0;
     async function load14(opts = {}) {
+      const seq = ++loadSeq;
       if (drafts2.length === 0 && targets.length === 0) loading = true;
       if (!opts.keepError) error63 = null;
       try {
         const [draftsRes, queueRes] = await Promise.all([fetch("/api/drafts?view=summary"), fetch("/api/queue")]);
+        if (seq !== loadSeq) return;
         if (sessionExpiredIfUnauthorized(draftsRes) || sessionExpiredIfUnauthorized(queueRes)) {
           loadFailed = true;
           return;
@@ -102487,11 +102946,13 @@ function _page9($$renderer, $$props) {
         const failed = [];
         if (draftsRes.ok) {
           const payload2 = await draftsRes.json().catch(() => ({}));
+          if (seq !== loadSeq) return;
           drafts2 = payload2.drafts || [];
           draftsNext = payload2.next ?? null;
         } else failed.push("drafts");
         if (queueRes.ok) {
           const payload2 = await queueRes.json().catch(() => ({}));
+          if (seq !== loadSeq) return;
           targets = payload2.targets || [];
           firstWaitingTotals = payload2.waitingTotals ?? {};
           const fresh = firstQueueCursors(payload2.next);
@@ -102505,10 +102966,11 @@ function _page9($$renderer, $$props) {
           error63 = humanizeError("Could not load posts");
         }
       } catch (e) {
+        if (seq !== loadSeq) return;
         loadFailed = true;
         error63 = humanizeError(e instanceof Error ? e.message : "Could not load posts");
       } finally {
-        loading = false;
+        if (seq === loadSeq) loading = false;
       }
     }
     __name(load14, "load");
@@ -102843,36 +103305,43 @@ function _page9($$renderer, $$props) {
     __name(quotableX, "quotableX");
     async function bulkTargets(op, ids, fallback2, draftId, extra) {
       setCardError(draftId, null);
-      let res;
-      try {
-        res = await fetch("/api/targets/bulk", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            op,
-            ids,
-            ...extra
-          })
-        });
-      } catch {
-        setCardError(draftId, humanizeError("fetch failed"));
-        return false;
+      const succeeded = [];
+      let firstError = null;
+      for (let i = 0; i < ids.length; i += 10) {
+        const chunk = ids.slice(i, i + 10);
+        let res;
+        try {
+          res = await fetch("/api/targets/bulk", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              op,
+              ids: chunk,
+              ...extra
+            })
+          });
+        } catch {
+          firstError ??= humanizeError("fetch failed");
+          break;
+        }
+        if (sessionExpiredIfUnauthorized(res)) return false;
+        const payload2 = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          firstError ??= humanizeError(payload2.error || fallback2);
+          break;
+        }
+        const results = payload2.results ?? [];
+        for (const r2 of results) if (r2.ok && r2.id) succeeded.push(r2.id);
+        else if (!r2.ok && !firstError) firstError = humanizeError(r2.error || fallback2);
       }
-      if (sessionExpiredIfUnauthorized(res)) return false;
-      const payload2 = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setCardError(draftId, humanizeError(payload2.error || fallback2));
-        return false;
+      const touched = new Set(succeeded.length ? succeeded : firstError ? [] : ids);
+      if (touched.size) {
+        olderTargets = olderTargets.filter((t) => !touched.has(t.id));
+        searchTargets = searchTargets.filter((t) => !touched.has(t.id));
       }
-      const failed = (payload2.results ?? []).filter((r2) => !r2.ok);
-      if (failed.length) {
-        setCardError(draftId, humanizeError(failed[0]?.error || fallback2));
+      if (firstError) {
+        setCardError(draftId, firstError);
         return false;
-      }
-      if (op === "cancel") {
-        const gone = new Set(ids);
-        olderTargets = olderTargets.filter((t) => !gone.has(t.id));
-        searchTargets = searchTargets.filter((t) => !gone.has(t.id));
       }
       return true;
     }
@@ -103410,7 +103879,7 @@ var init__16 = __esm({
     index17 = 15;
     component13 = /* @__PURE__ */ __name(async () => component_cache13 ??= (await Promise.resolve().then(() => (init_page_svelte9(), page_svelte_exports9))).default, "component");
     server_id13 = "src/routes/posts/+page.server.ts";
-    imports16 = ["_app/immutable/nodes/15.Bmf7D8PO.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/Dh6kmDip.js", "_app/immutable/chunks/x2sejOuv.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/Dd2Gdvce.js", "_app/immutable/chunks/CQRCtEnv.js", "_app/immutable/chunks/01CJJs-Z.js", "_app/immutable/chunks/CtleI417.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/BnAv-e6m.js", "_app/immutable/chunks/DOW1MstR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/RThujouB.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/BTS5f2ql.js", "_app/immutable/chunks/ClAC6ixD.js", "_app/immutable/chunks/C5FuyNRT.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/CrHCOw8s.js"];
+    imports16 = ["_app/immutable/nodes/15.BfmxaNHD.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/Bl3ii_hU.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/DVloBCnC.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/Coz5GS6R.js", "_app/immutable/chunks/BC3ucDpT.js", "_app/immutable/chunks/D27vmsWp.js", "_app/immutable/chunks/CN6UHcL8.js", "_app/immutable/chunks/BMMFG4JD.js", "_app/immutable/chunks/0jUQV6jK.js", "_app/immutable/chunks/B50Juuqi.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/CsAg9jbP.js", "_app/immutable/chunks/DJgU4eu9.js", "_app/immutable/chunks/7s9ar84N.js", "_app/immutable/chunks/DYAmxjyl.js", "_app/immutable/chunks/BEwQ-FpL.js", "_app/immutable/chunks/CkJba6Aj.js", "_app/immutable/chunks/DfK8EbmR.js"];
     stylesheets16 = [];
     fonts16 = [];
   }
@@ -103660,7 +104129,7 @@ var init__17 = __esm({
     "use strict";
     index18 = 16;
     component14 = /* @__PURE__ */ __name(async () => component_cache14 ??= (await Promise.resolve().then(() => (init_page_svelte10(), page_svelte_exports10))).default, "component");
-    imports17 = ["_app/immutable/nodes/16.DIODZZH1.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/01CJJs-Z.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/DzP4v4eU.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/D1F8ghUU.js", "_app/immutable/chunks/BgYBQX1k.js"];
+    imports17 = ["_app/immutable/nodes/16.BIfJ90pM.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BntezbhX.js", "_app/immutable/chunks/D-tq7O2h.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/D27vmsWp.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/CSclIm4J.js", "_app/immutable/chunks/DJgU4eu9.js", "_app/immutable/chunks/7s9ar84N.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DA1_P9hs.js", "_app/immutable/chunks/BMMFG4JD.js"];
     stylesheets17 = [];
     fonts17 = [];
   }
@@ -103902,7 +104371,7 @@ var init__18 = __esm({
     "use strict";
     index19 = 17;
     component15 = /* @__PURE__ */ __name(async () => component_cache15 ??= (await Promise.resolve().then(() => (init_page_svelte11(), page_svelte_exports11))).default, "component");
-    imports18 = ["_app/immutable/nodes/17.CELVnVcb.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/BgYBQX1k.js", "_app/immutable/chunks/Dqq3XDBp.js", "_app/immutable/chunks/D1F8ghUU.js"];
+    imports18 = ["_app/immutable/nodes/17.8WAFYL1N.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DJgU4eu9.js", "_app/immutable/chunks/7s9ar84N.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BntezbhX.js", "_app/immutable/chunks/D-tq7O2h.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/chunks/Bl3ii_hU.js", "_app/immutable/chunks/BMMFG4JD.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/DA1_P9hs.js"];
     stylesheets18 = [];
     fonts18 = [];
   }
@@ -104300,7 +104769,7 @@ function UpdatesCard($$renderer, $$props) {
       description: "Install a new release, or go back to the one before, without leaving CogSend.",
       id: "instance",
       children: /* @__PURE__ */ __name(($$renderer3) => {
-        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.32.2")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
+        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.32.3")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
         $$renderer3.push(`<!--[-1-->Checking for updates\u2026`);
         $$renderer3.push(`<!--]--></p></div> `);
         $$renderer3.push(`<!--[0--><button type="button"${attr("disabled", releaseBusy, true)} class="shrink-0 rounded-full bg-stone-100 px-4 py-1.5 text-[12px] font-bold text-stone-700 transition-all hover:bg-stone-200 disabled:opacity-50">${escape_html("Check for updates")}</button>`);
@@ -104356,7 +104825,7 @@ var init__19 = __esm({
     "use strict";
     index20 = 18;
     component16 = /* @__PURE__ */ __name(async () => component_cache16 ??= (await Promise.resolve().then(() => (init_page_svelte12(), page_svelte_exports12))).default, "component");
-    imports19 = ["_app/immutable/nodes/18.Dwgccn3U.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/dkqABqXI.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports19 = ["_app/immutable/nodes/18.BlTHeKbl.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BntezbhX.js", "_app/immutable/chunks/D-tq7O2h.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DBwiQ7RM.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets19 = [];
     fonts19 = [];
   }
@@ -104473,7 +104942,7 @@ var init__20 = __esm({
     "use strict";
     index21 = 19;
     component17 = /* @__PURE__ */ __name(async () => component_cache17 ??= (await Promise.resolve().then(() => (init_page_svelte13(), page_svelte_exports13))).default, "component");
-    imports20 = ["_app/immutable/nodes/19.Csli4RIo.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/DsuyzSaA.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CY8Zu225.js"];
+    imports20 = ["_app/immutable/nodes/19.CmVOetDs.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/D90WG6ZF.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/BntezbhX.js", "_app/immutable/chunks/D-tq7O2h.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js"];
     stylesheets20 = [];
     fonts20 = [];
   }
@@ -104536,6 +105005,7 @@ function SchedulerCard($$renderer, $$props) {
   $$renderer.component(($$renderer2) => {
     const notice = useSettingsNotice();
     let tickHealth = null;
+    let healthFailed = false;
     let schedulerMessage2 = null;
     let tickToken = null;
     let tickTokenRevealed = null;
@@ -104548,7 +105018,7 @@ function SchedulerCard($$renderer, $$props) {
     const tickUrl = derived2(() => `${origin2}/api/internal/tick`);
     const tickStatusLine = derived2(() => {
       const h = tickHealth;
-      if (!h) return "Checking\u2026";
+      if (!h) return healthFailed ? "Could not load scheduler status" : "Checking\u2026";
       if (h.stuckPublishing) return `${h.stuckPublishing} post${h.stuckPublishing === 1 ? "" : "s"} stuck publishing`;
       const detail = h.overdue > 0 ? ` \xB7 ${h.overdue} post${h.overdue === 1 ? "" : "s"} due now` : "";
       if (!h.lastTickAt) return `No tick yet${detail}`;
@@ -104569,6 +105039,7 @@ function SchedulerCard($$renderer, $$props) {
       if (health?.ok) {
         const h = await health.json();
         if (gen !== loadGen) return;
+        healthFailed = false;
         schedulerMessage2 = h.message ?? null;
         tickHealth = {
           ok: Boolean(h.ok),
@@ -104578,7 +105049,7 @@ function SchedulerCard($$renderer, $$props) {
           stuckPublishing: h.stuckPublishing ?? 0,
           deployCron: h.deployCron ?? null
         };
-      }
+      } else healthFailed = true;
       if (token?.ok) {
         const t = await token.json();
         if (gen !== loadGen) return;
@@ -104705,7 +105176,7 @@ var init__21 = __esm({
     "use strict";
     index22 = 20;
     component18 = /* @__PURE__ */ __name(async () => component_cache18 ??= (await Promise.resolve().then(() => (init_page_svelte14(), page_svelte_exports14))).default, "component");
-    imports21 = ["_app/immutable/nodes/20.CCsLGA7m.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/w6cIr1dZ.js", "_app/immutable/chunks/B_pUxefk.js", "_app/immutable/chunks/rKt3i4gP.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/Ckz6KOul.js", "_app/immutable/chunks/CR9EsPB-.js", "_app/immutable/chunks/CrHCOw8s.js", "_app/immutable/chunks/c0sNYjpe.js"];
+    imports21 = ["_app/immutable/nodes/20.7OipdaLm.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/Bl3ii_hU.js", "_app/immutable/chunks/DJgU4eu9.js", "_app/immutable/chunks/7s9ar84N.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BntezbhX.js", "_app/immutable/chunks/D-tq7O2h.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/DUPXzT9s.js"];
     stylesheets21 = [];
     fonts21 = [];
   }
@@ -104925,12 +105396,8 @@ var init_server_ts2 = __esm({
         if (!currentPassword) return fail("Enter your current password", 400);
         const row = await getAdminUser(locals.db);
         if (!row) return fail("This instance has no account yet", 409);
-        await assertPasswordGateOpen(locals.db, locals.env, row.id, rateLimitKey(request2.headers));
-        if (!await verifyPassword(currentPassword, row.passwordHash)) {
-          const gate = await recordPasswordFailure(locals.db, locals.env, row.id, rateLimitKey(request2.headers));
-          return fail(gate.locked ? "Too many attempts \u2014 try again later" : "Current password is incorrect", 401);
-        }
-        await clearPasswordGate(locals.db, locals.env, row.id, rateLimitKey(request2.headers));
+        const passwordState = await checkAccountPassword(locals.db, locals.env, row, currentPassword, rateLimitKey(request2.headers));
+        if (passwordState !== "ok") return fail(passwordState === "locked" ? "Too many attempts \u2014 try again later" : "Current password is incorrect", 401);
         const wantEmail = Object.hasOwn(payload2, "email");
         const wantPassword = Object.hasOwn(payload2, "newPassword");
         const email3 = normalizeEmail(String(payload2.email ?? ""));
@@ -105099,10 +105566,10 @@ var init_server_ts4 = __esm({
         if (!admin) return fail("This instance has no account yet", 409);
         const knownEmail = email3.trim().toLowerCase() === admin.email.trim().toLowerCase();
         const ip = rateLimitKey(request2.headers);
-        await assertPasswordGateOpen(locals.db, locals.env, admin.id, ip);
+        const attempt = await reservePasswordAttempt(locals.db, locals.env, admin.id, ip, { knownEmail });
         const passwordOk = await verifyPassword(password, admin.passwordHash);
         if (!knownEmail || !passwordOk) {
-          if ((await recordPasswordFailure(locals.db, locals.env, admin.id, ip, { knownEmail })).locked) return fail("Too many attempts \u2014 try again in 15 minutes", 401);
+          if (attempt.locked) return fail("Too many attempts \u2014 try again in 15 minutes", 401);
           return fail("Invalid credentials", 401);
         }
         await clearPasswordGate(locals.db, locals.env, admin.id, ip);
@@ -105147,7 +105614,11 @@ var init_server_ts5 = __esm({
       const raw = cookies.get(SESSION_COOKIE);
       const session = await getSessionUser(locals.db, locals.env, raw);
       await destroySession(locals.db, locals.env, raw);
-      if (session) await locals.db.delete(mfaChallenges).where(eq(mfaChallenges.userId, session.user.id));
+      if (session) await locals.db.delete(mfaChallenges).where(and(eq(mfaChallenges.userId, session.user.id), inArray(mfaChallenges.kind, [
+        "login",
+        "enroll",
+        "rotate"
+      ])));
       clearSessionCookie(cookies, locals.env, url4.host);
       clearMfaCookie(cookies, locals.env, url4.host);
       return ok({ ok: true });
@@ -107060,7 +107531,14 @@ var init_server_ts29 = __esm({
             }, locals.env.APP_ENCRYPTION_KEY) } : {},
             updatedAt: /* @__PURE__ */ new Date()
           }).where(owned);
-        } else if (conn.platform === "mastodon" && creds.instanceUrl && creds.accessToken) {
+        } else if (conn.platform === "mastodon") {
+          if (!creds.instanceUrl || !creds.accessToken) {
+            await locals.db.update(connections).set({
+              status: "expired",
+              updatedAt: /* @__PURE__ */ new Date()
+            }).where(owned);
+            return fail("Mastodon credentials incomplete \u2014 reconnect", 401);
+          }
           const res = await mastodonVerifyCredentials(creds.instanceUrl, creds.accessToken, void 0, isLocalAppUrl(locals.env.APP_URL));
           await res.body?.cancel().catch(() => {
           });
@@ -107082,7 +107560,7 @@ var init_server_ts29 = __esm({
             }) } : {},
             updatedAt: /* @__PURE__ */ new Date()
           }).where(owned);
-        }
+        } else return fail(`Unsupported platform: ${conn.platform}`, 400);
         return ok({
           ok: true,
           status: "active"
@@ -107170,7 +107648,7 @@ function cleanAltText(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
-  return trimmed.slice(0, MAX_ALT_LENGTH);
+  return [...trimmed].slice(0, MAX_ALT_LENGTH).join("");
 }
 async function rejectIfNotEditable(db, draftId) {
   const targets = await db.select().from(publishTargets).where(eq(publishTargets.draftId, draftId));
@@ -107191,8 +107669,21 @@ async function ownDraft(locals, id2, userId) {
   return first(locals.db.select().from(drafts).where(and(eq(drafts.id, id2), eq(drafts.userId, userId))));
 }
 async function segmentProblem(locals, draft, segmentIndex) {
-  const variants = await locals.db.select({ body: draftVariants.body }).from(draftVariants).where(eq(draftVariants.draftId, draft.id));
-  const cards = Math.max(splitThreadSegments(draft.baseBody ?? "").length, ...variants.map((v) => splitThreadSegments(v.body ?? "").length));
+  const variantCards = (await locals.db.select({
+    body: draftVariants.body,
+    optionsJson: draftVariants.optionsJson
+  }).from(draftVariants).where(eq(draftVariants.draftId, draft.id))).map((v) => {
+    const fromBody = splitThreadSegments(v.body ?? "").length;
+    if (!v.optionsJson) return fromBody;
+    try {
+      const opts = JSON.parse(v.optionsJson);
+      const fromOpt = Array.isArray(opts?.threadSegments) ? opts.threadSegments.length : 0;
+      return Math.max(fromBody, fromOpt);
+    } catch {
+      return fromBody;
+    }
+  });
+  const cards = Math.max(splitThreadSegments(draft.baseBody ?? "").length, ...variantCards);
   if (segmentIndex < cards) return null;
   return `segmentIndex ${segmentIndex} is past the last segment (${cards - 1})`;
 }
@@ -107212,6 +107703,9 @@ async function cardRoomProblem(locals, draft, segmentIndex, adding) {
   if (problem) return fail(problem, 400);
   const existing = await locals.db.select().from(draftMedia).where(eq(draftMedia.draftId, draft.id));
   if (existing.length + 1 > 32) return fail(`Max 32 files per draft`, 413);
+  if (!adding.video && adding.size) {
+    if (existing.filter((m) => !isVideoRow(m)).reduce((sum, m) => sum + (m.size ?? 0), 0) + adding.size > 48e6) return fail("Draft image total exceeds 48MB", 413);
+  }
   if (adding.storesFile && await overUserFileCap(locals.db, draft.userId, 1)) return fail(`Max ${MAX_FILES_PER_USER} files per account`, 413);
   const onSegment = existing.filter((m) => (m.segmentIndex ?? 0) === segmentIndex);
   if (onSegment.length >= 4) return fail(`Max 4 images per post`);
@@ -107705,7 +108199,8 @@ function validateVariantOptions(options2) {
   if (options2 === void 0) return null;
   if (!options2 || typeof options2 !== "object" || Array.isArray(options2)) return "options must be an object";
   const value = options2;
-  if (value.visibility !== void 0 && !VISIBILITIES.has(String(value.visibility))) return "Invalid visibility";
+  if (value.visibility !== void 0 && (typeof value.visibility !== "string" || !VISIBILITIES.has(value.visibility))) return "Invalid visibility";
+  if (value.spoilerText !== void 0 && value.spoilerText !== null && (typeof value.spoilerText !== "string" || value.spoilerText.length > 1e4)) return "Invalid spoilerText";
   if (value.poll !== void 0 && value.poll !== null) {
     const poll = validatePollConfig(value.poll);
     if (!poll.ok) return poll.error;
@@ -107900,8 +108395,8 @@ async function deleteDraft(ctx, userId, draftId) {
   const liveTargets = await ctx.db.select().from(publishTargets).where(eq(publishTargets.draftId, draftId));
   if (draftHasInFlightPublish(liveTargets)) invalid("Publishing in progress \u2014 try again shortly", 409);
   const files = await ctx.db.select().from(draftMedia).where(eq(draftMedia.draftId, draftId));
-  await deleteMediaObjects(ctx.media, await keysUsedOnlyBy(ctx.db, files.map((file2) => file2.storageKey), { draftId }));
-  await ctx.db.delete(drafts).where(eq(drafts.id, draftId));
+  const orphanKeys = await keysUsedOnlyBy(ctx.db, files.map((file2) => file2.storageKey), { draftId });
+  if ((await ctx.db.delete(drafts).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId))).returning({ id: drafts.id })).length) await deleteMediaObjects(ctx.media, orphanKeys);
   return { ok: true };
 }
 function listQueue(ctx, userId, limit) {
@@ -108104,6 +108599,24 @@ __export(server_ts_exports33, {
   PATCH: () => PATCH4,
   POST: () => POST20
 });
+async function readCappedFormData(request2, maxBytes) {
+  const declared = request2.headers.get("content-length");
+  if (declared !== null) {
+    const n = Number(declared);
+    if (Number.isFinite(n) && n > maxBytes) throw Object.assign(/* @__PURE__ */ new Error("Upload too large"), { status: 413 });
+  }
+  if (!request2.body) return request2.formData();
+  let seen = 0;
+  const limiter = new TransformStream({ transform(chunk, controller) {
+    seen += chunk.byteLength;
+    if (seen > maxBytes) {
+      controller.error(Object.assign(/* @__PURE__ */ new Error("Upload too large"), { status: 413 }));
+      return;
+    }
+    controller.enqueue(chunk);
+  } });
+  return new Response(request2.body.pipeThrough(limiter), { headers: { "content-type": request2.headers.get("content-type") ?? "" } }).formData();
+}
 async function saveJpegVariant(locals, key, file2, maxBytes) {
   if (!file2 || file2.size > maxBytes) return false;
   const bytes2 = new Uint8Array(await file2.arrayBuffer());
@@ -108133,8 +108646,9 @@ var init_server_ts33 = __esm({
     init_require();
     init_serialize();
     init_drizzle_orm();
-    MAX_UPLOAD_BYTES = 1e8;
-    MAX_FORM_VIDEO_BYTES = 95e6;
+    MAX_UPLOAD_BYTES = 4e7;
+    MAX_FORM_VIDEO_BYTES = 32e6;
+    __name(readCappedFormData, "readCappedFormData");
     __name(saveJpegVariant, "saveJpegVariant");
     POST20 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
@@ -108146,7 +108660,7 @@ var init_server_ts33 = __esm({
         if (!draft) return fail("Not found", 404);
         const busy = await rejectIfNotEditable(locals.db, params.id);
         if (busy) return busy;
-        const form = await request2.formData();
+        const form = await readCappedFormData(request2, MAX_UPLOAD_BYTES);
         const segmentIndex = parseSegmentIndex(form.get("segmentIndex"));
         const problem = await segmentProblem(locals, draft, segmentIndex);
         if (problem) return fail(problem, 400);
@@ -108171,9 +108685,10 @@ var init_server_ts33 = __esm({
         for (const f of files) {
           const isVideo2 = (f.type || "").toLowerCase().startsWith("video/");
           const cap = isVideo2 ? MAX_FORM_VIDEO_BYTES : 16e6;
-          if (f.size > cap) return fail(isVideo2 ? "Video must be 95MB or smaller here; larger ones go up in parts (POST /api/drafts/:id/media/uploads)" : "Image must be 16MB or smaller");
+          if (f.size > cap) return fail(isVideo2 ? "Video must be 32MB or smaller here; larger ones go up in parts (POST /api/drafts/:id/media/uploads)" : "Image must be 16MB or smaller");
         }
         if (existing.length + files.length > 32) return fail(`Max 32 files per draft`, 413);
+        if (existing.filter((m) => !(m.mime || "").toLowerCase().startsWith("video/")).reduce((sum, m) => sum + (m.size ?? 0), 0) + files.filter((f) => !(f.type || "").toLowerCase().startsWith("video/")).reduce((sum, f) => sum + f.size, 0) > 48e6) return fail("Draft image total exceeds 48MB", 413);
         if (await overUserFileCap(locals.db, user.id, files.length)) return fail(`Max ${MAX_FILES_PER_USER} files per account`, 413);
         const remaining = 4 - existingOnSegment;
         if (remaining <= 0) return fail(`Max 4 images per post`);
@@ -108246,7 +108761,9 @@ var init_server_ts33 = __esm({
         if (busy) return busy;
         let body;
         try {
-          body = await request2.json();
+          const parsed = await request2.json();
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return fail("Invalid JSON", 400);
+          body = parsed;
         } catch {
           return fail("Invalid JSON");
         }
@@ -108528,7 +109045,8 @@ var init_server_ts35 = __esm({
         const video = (source.mime || "").toLowerCase().startsWith("video/");
         const problem = await cardRoomProblem(locals, draft, segmentIndex, {
           video,
-          storesFile: false
+          storesFile: false,
+          size: source.size
         });
         if (problem) return problem;
         const stored = /* @__PURE__ */ __name(async () => !locals.media.size || await locals.media.size(source.storageKey) !== null, "stored");
@@ -109013,7 +109531,7 @@ var init_server_ts43 = __esm({
         return json({
           ok: true,
           service: "cogsend",
-          version: "1.32.2",
+          version: "1.32.3",
           time: (/* @__PURE__ */ new Date()).toISOString(),
           account: { created: Boolean(account) }
         });
@@ -109073,7 +109591,8 @@ var init_server_ts45 = __esm({
         if (!body || typeof body !== "object") return fail("Invalid JSON body", 400);
         const targetId = String(body.targetId || "");
         if (!targetId) return fail("targetId required");
-        const result = await consumePublishJob(locals.db, locals.env, locals.media, targetId, void 0, locals.budget);
+        const jobId = typeof body.jobId === "string" && body.jobId ? body.jobId : void 0;
+        const result = await consumePublishJob(locals.db, locals.env, locals.media, targetId, void 0, locals.budget, jobId);
         return ok(result);
       } catch (err) {
         return handleError(err);
@@ -109157,7 +109676,13 @@ var init_server_ts47 = __esm({
           return fail("Invalid JSON body", 400);
         }
         if (!body || typeof body !== "object" || Array.isArray(body)) return fail("Invalid JSON body", 400);
-        if ("scopes" in body && !Array.isArray(body.scopes)) return fail("scopes must be an array", 400);
+        if ("scopes" in body) {
+          const rawScopes = body.scopes;
+          if (!Array.isArray(rawScopes)) return fail("scopes must be an array", 400);
+          if (rawScopes.length === 0) return fail("scopes must not be empty", 400);
+          const valid2 = /* @__PURE__ */ new Set(["read", "write"]);
+          if (rawScopes.some((s2) => typeof s2 !== "string" || !valid2.has(s2))) return fail("Invalid scope (use read or write)", 400);
+        }
         const requestedScopes = body.scopes;
         const { raw, prefix, createdAt, scopes } = await rotateApiKey(locals.db, user.id, requestedScopes);
         return ok({
@@ -120181,7 +120706,7 @@ function isFresh(cache2, now) {
   return age < (cache2.latest ? OK_TTL_MS : FAIL_TTL_MS);
 }
 async function checkForRelease(db, options2 = {}) {
-  const current = options2.current ?? "1.32.2";
+  const current = options2.current ?? "1.32.3";
   const now = options2.now ?? /* @__PURE__ */ new Date();
   const cached3 = parseCache(await readAppSetting(db, CACHE_KEY));
   const prereleases = await readOfferPrereleases(db);
@@ -120638,7 +121163,8 @@ var init_server_ts60 = __esm({
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
-        const body = await request2.json().catch(() => ({}));
+        const body = await request2.json().catch(() => null);
+        if (!body || typeof body !== "object" || Array.isArray(body)) return fail("Invalid JSON body", 400);
         const op = body.op;
         if (op !== "cancel" && op !== "retry" && op !== "reschedule") return fail("op must be cancel, retry, or reschedule", 400);
         if (connectionIdsOverflow(body.ids)) return fail("Too many targets (max 10)", 400);
@@ -121037,7 +121563,7 @@ var init_server_ts64 = __esm({
         const env3 = locals.bindings;
         const install = env3?.COGSEND_INSTALL === "button" ? "button" : "other";
         return ok({
-          version: "1.32.2",
+          version: "1.32.3",
           install,
           github: install === "button" ? githubUpdateTarget(env3?.COGSEND_REPO, env3?.COGSEND_BRANCH) : null,
           target,
@@ -121213,7 +121739,9 @@ function cloudflareApi(token, { fetchImpl = fetch, budget } = {}) {
       strategy: "percentage",
       versions,
       annotations: { "workers/message": message }
-    } }), "deploy")
+    } }), "deploy"),
+    /** Apply non-versioned script settings such as `observability`. */
+    patchScriptSettings: /* @__PURE__ */ __name((accountId, name, settings) => call("PATCH", `${script(accountId, name)}/script-settings`, { json: settings }), "patchScriptSettings")
   };
 }
 function r2PackStore(bucket) {
@@ -121246,7 +121774,7 @@ function updaterContext(event, token, overrides = {}) {
     budget: event.locals.budget,
     host: event.url.host,
     runningVersionId: env3?.CF_VERSION_METADATA?.id ?? null,
-    currentVersion: "1.32.2"
+    currentVersion: "1.32.3"
   };
 }
 async function download(ctx, url4) {
@@ -121365,6 +121893,21 @@ function prepared(job, manifest3) {
     phase: job.phase
   };
 }
+function isServingVersion(versions, id2) {
+  return versions.length === 1 && versions[0].version_id === id2 && versions[0].percentage === 100;
+}
+function isServingStagedSplit(versions, previousId, stagedId) {
+  if (!stagedId || versions.length !== 2) return false;
+  return versions.some((v) => v.version_id === previousId && v.percentage === 100) && versions.some((v) => v.version_id === stagedId && v.percentage === 0);
+}
+async function assertJobMatchesLive(ctx, job, opts = {}) {
+  const [current] = await ctx.api.deployments(job.accountId, job.scriptName);
+  const serving = current?.versions ?? [];
+  if (!(isServingVersion(serving, job.previousVersionId) || opts.allowStaged && isServingStagedSplit(serving, job.previousVersionId, job.newVersionId))) {
+    await dropJob(ctx, job);
+    throw new UpdateError("This Worker was deployed again while the update was in progress: reload the page and start over", 409);
+  }
+}
 async function stepPrepare(ctx, input2) {
   const tag = String(input2.tag ?? "").trim();
   if (!TAG.test(tag)) throw new UpdateError("That is not a release tag", 400);
@@ -121372,10 +121915,28 @@ async function stepPrepare(ctx, input2) {
   const now = ctx.now?.() ?? Date.now();
   const existing = await readJob(ctx.db);
   if (existing && !jobExpired(existing, now)) {
-    if (existing.tag === tag) return prepared(existing, await stagedManifest(ctx, existing));
+    if (existing.tag === tag) {
+      await assertJobMatchesLive(ctx, existing, { allowStaged: existing.phase === "staged" });
+      const manifest4 = await stagedManifest(ctx, existing);
+      const blockers2 = updateBlockers(manifest4, ctx.currentVersion, existing.bindings);
+      if (blockers2.length) {
+        await dropJob(ctx, existing);
+        throw new UpdateError(blockers2.join(". "));
+      }
+      return prepared(existing, manifest4);
+    }
     throw new UpdateError(`An update to ${existing.tag} is in progress: finish or abort it first`);
   }
-  if (existing) await dropJob(ctx, existing);
+  if (existing) {
+    if (existing.phase === "staged") {
+      const [current2] = await ctx.api.deployments(existing.accountId, existing.scriptName);
+      if (isServingStagedSplit(current2?.versions ?? [], existing.previousVersionId, existing.newVersionId)) await ctx.api.deploy(existing.accountId, existing.scriptName, [{
+        version_id: existing.previousVersionId,
+        percentage: 100
+      }], `CogSend ${existing.version}: expired staged update cleared`);
+    }
+    await dropJob(ctx, existing);
+  }
   const version4 = tag.slice(1);
   const base = `${RELEASE_DOWNLOAD_BASE}/${tag}/cogsend-${version4}`;
   const [manifestBuffer, sigBuffer] = await Promise.all([download(ctx, `${base}.manifest.json`), download(ctx, `${base}.manifest.sig`)]);
@@ -121518,6 +122079,7 @@ async function stepStage(ctx) {
   const job = await requireJob(ctx);
   if (!job.newVersionId) throw new UpdateError("The new version is not uploaded yet");
   if (job.phase !== "staged") {
+    await assertJobMatchesLive(ctx, job);
     await ctx.api.deploy(job.accountId, job.scriptName, [{
       version_id: job.previousVersionId,
       percentage: 100
@@ -121538,11 +122100,8 @@ async function stepPromote(ctx, input2) {
   const job = await requireJob(ctx);
   if (!job.newVersionId) throw new UpdateError("The new version is not uploaded yet");
   if (job.phase !== "staged" && !input2.skipStage) throw new UpdateError("Check the new version before sending traffic to it");
+  await assertJobMatchesLive(ctx, job, { allowStaged: job.phase === "staged" });
   const manifest3 = await stagedManifest(ctx, job);
-  await ctx.api.deploy(job.accountId, job.scriptName, [{
-    version_id: job.newVersionId,
-    percentage: 100
-  }], `CogSend ${job.version}, installed from Settings`);
   await writePrevious(ctx.db, {
     versionId: job.previousVersionId,
     installedVersionId: job.newVersionId,
@@ -121551,6 +122110,16 @@ async function stepPromote(ctx, input2) {
     schemaChange: manifest3.schemaChange,
     at: ctx.now?.() ?? Date.now()
   });
+  try {
+    await ctx.api.deploy(job.accountId, job.scriptName, [{
+      version_id: job.newVersionId,
+      percentage: 100
+    }], `CogSend ${job.version}, installed from Settings`);
+  } catch (err) {
+    await clearPrevious(ctx.db).catch(() => void 0);
+    throw err;
+  }
+  if (manifest3.worker.observability && ctx.api.patchScriptSettings) await ctx.api.patchScriptSettings(job.accountId, job.scriptName, { observability: manifest3.worker.observability }).catch(() => void 0);
   await dropJob(ctx, job);
   await clearUnlockedToken(ctx.db);
   return { version: job.version };
@@ -121559,9 +122128,10 @@ async function stepRollback(ctx) {
   const previous = await readPrevious(ctx.db);
   if (!previous) throw new UpdateError("There is no earlier version to return to");
   const target = await requireTarget(ctx);
+  const job = await readJob(ctx.db);
   const [current] = await ctx.api.deployments(target.accountId, target.scriptName);
-  const serving = current?.versions?.length === 1 ? current.versions[0].version_id : null;
-  if (!previous.installedVersionId || serving !== previous.installedVersionId) {
+  const serving = current?.versions ?? [];
+  if (!(Boolean(previous.installedVersionId) && (isServingVersion(serving, previous.installedVersionId) || isServingStagedSplit(serving, previous.installedVersionId, job?.newVersionId)))) {
     await clearPrevious(ctx.db);
     throw new UpdateError(`This Worker was deployed again after the update to ${previous.replacedBy}, so Roll back no longer applies. Pick a version under Workers & Pages \u2192 your Worker \u2192 Deployments instead.`, 409);
   }
@@ -121569,6 +122139,7 @@ async function stepRollback(ctx) {
     version_id: previous.versionId,
     percentage: 100
   }], `CogSend: rolled back to ${previous.version} from Settings`);
+  if (job) await dropJob(ctx, job);
   await clearPrevious(ctx.db);
   await clearUnlockedToken(ctx.db);
   return { version: previous.version };
@@ -121577,10 +122148,13 @@ async function stepAbort(ctx) {
   await clearUnlockedToken(ctx.db);
   const job = await readJob(ctx.db);
   if (!job) return { aborted: false };
-  if (job.phase === "staged") await ctx.api.deploy(job.accountId, job.scriptName, [{
-    version_id: job.previousVersionId,
-    percentage: 100
-  }], `CogSend ${job.version}: update cancelled`);
+  if (job.phase === "staged") {
+    const [current] = await ctx.api.deployments(job.accountId, job.scriptName);
+    if (isServingStagedSplit(current?.versions ?? [], job.previousVersionId, job.newVersionId)) await ctx.api.deploy(job.accountId, job.scriptName, [{
+      version_id: job.previousVersionId,
+      percentage: 100
+    }], `CogSend ${job.version}: update cancelled`);
+  }
   await dropJob(ctx, job);
   return { aborted: true };
 }
@@ -121643,6 +122217,9 @@ var init_server_ts67 = __esm({
     __name(servesThisRequest, "servesThisRequest");
     __name(stepTarget, "stepTarget");
     __name(prepared, "prepared");
+    __name(isServingVersion, "isServingVersion");
+    __name(isServingStagedSplit, "isServingStagedSplit");
+    __name(assertJobMatchesLive, "assertJobMatchesLive");
     __name(stepPrepare, "stepPrepare");
     __name(stepAssets, "stepAssets");
     __name(stepVersion, "stepVersion");
@@ -121797,7 +122374,7 @@ var manifest2 = (() => {
     app_path: "_app",
     assets: /* @__PURE__ */ new Set(["apple-touch-icon.png", "robots.txt"]),
     mime_types: { ".png": "image/png", ".txt": "text/plain" },
-    client: { start: "_app/immutable/entry/start.Cph3vpD-.js", app: "_app/immutable/entry/app.Dg5JJY0v.js", imports: ["_app/immutable/entry/start.Cph3vpD-.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/1s8-KDk8.js", "_app/immutable/chunks/c0sNYjpe.js", "_app/immutable/chunks/DFW3z4me.js", "_app/immutable/chunks/CY8Zu225.js", "_app/immutable/entry/app.Dg5JJY0v.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
+    client: { start: "_app/immutable/entry/start.ZMvhBeUo.js", app: "_app/immutable/entry/app.DNHNpL6Q.js", imports: ["_app/immutable/entry/start.ZMvhBeUo.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/BXUE3d3l.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/entry/app.DNHNpL6Q.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
     nodes: [
       __memo(() => Promise.resolve().then(() => (init__(), __exports))),
       __memo(() => Promise.resolve().then(() => (init__2(), __exports2))),
