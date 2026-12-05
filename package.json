@@ -1,22 +1,22 @@
 {
 	"name": "cogsend",
-	"version": "1.32.3",
+	"version": "1.33.0",
 	"private": true,
 	"type": "module",
-	"description": "CogSend 1.32.3, prebuilt for the Deploy to Cloudflare button.",
+	"description": "CogSend 1.33.0, prebuilt for the Deploy to Cloudflare button.",
 	"license": "MIT",
 	"homepage": "https://cogsend.com",
 	"scripts": {
 		"deploy": "node deploy.mjs"
 	},
 	"devDependencies": {
-		"wrangler": "4.163.0"
+		"wrangler": "4.171.0"
 	},
 	"allowScripts": {
 		"esbuild@0.28.2": true,
 		"fsevents@2.3.2": true,
 		"fsevents@2.3.3": true,
-		"workerd@1.20261116.1": true
+		"workerd@1.20261201.1": true
 	},
 	"engines": {
 		"node": "^22.17.0 || ^24.0.0 || >=26.0.0"

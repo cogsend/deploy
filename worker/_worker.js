@@ -3313,11 +3313,11 @@ var init_sql = __esm({
     };
     __name(sql, "sql");
     ((sql2) => {
-      function empty() {
+      function empty2() {
         return new SQL([]);
       }
-      __name(empty, "empty");
-      sql2.empty = empty;
+      __name(empty2, "empty");
+      sql2.empty = empty2;
       function fromList(list) {
         return new SQL(list);
       }
@@ -24435,15 +24435,15 @@ var init_memoizer = __esm({
     __name(bucketFor, "bucketFor");
     open = [];
     memo = {
-      alloc(_inst, payload2, empty) {
+      alloc(_inst, payload2, empty2) {
         const bucket = handoff;
         if (!bucket)
-          return empty;
+          return empty2;
         handoff = void 0;
-        const entry = { value: empty, issues: null };
+        const entry = { value: empty2, issues: null };
         bucket.set(payload2.value, entry);
         open.push(entry);
-        return empty;
+        return empty2;
       },
       guard(inst) {
         var _a3;
@@ -32749,9 +32749,9 @@ function compileValidator(schema, parser) {
 function compile(schema, options2) {
   try {
     const parser = compileFn(schema);
-    const clone2 = withParser(schema, parser);
-    clone2._zod.bag.validator = compileValidator(schema, parser);
-    return clone2;
+    const clone3 = withParser(schema, parser);
+    clone3._zod.bag.validator = compileValidator(schema, parser);
+    return clone3;
   } catch (err) {
     if (options2?.strict)
       throw err;
@@ -32762,7 +32762,7 @@ function withParser(schema, parser) {
   if (isRecursiveSchema(schema)) {
     throw new ZodCompileUnsupportedError("a schema whose subtree contains a reference cycle");
   }
-  const clone2 = clone(schema);
+  const clone3 = clone(schema);
   const liveRun = schema._zod.run;
   const originalRun = liveRun.__originalRun ?? liveRun;
   const wrapped = /* @__PURE__ */ __name((payload2, ctx) => {
@@ -32782,12 +32782,12 @@ function withParser(schema, parser) {
     return originalRun(payload2, ctx);
   }, "wrapped");
   wrapped.__originalRun = originalRun;
-  clone2._zod.bag.fallbackRun = originalRun;
-  clone2._zod.bag.validator = parser;
-  clone2._zod.run = wrapped;
+  clone3._zod.bag.fallbackRun = originalRun;
+  clone3._zod.bag.validator = parser;
+  clone3._zod.run = wrapped;
   if (!liveRun.__originalRun)
-    installCompiledUserMethods(clone2, schema, parser);
-  return clone2;
+    installCompiledUserMethods(clone3, schema, parser);
+  return clone3;
 }
 function installCompiledUserMethods(target, source, parser) {
   const targetAny = target;
@@ -42167,7 +42167,7 @@ function is_prerendering(state2) {
   return !!state2.prerendering || state2.prerender_default === true;
 }
 function with_version_header(response) {
-  response.headers.set("x-sveltekit-version", "1795797456837");
+  response.headers.set("x-sveltekit-version", "1796497998976");
   return response;
 }
 function throw_devalue_error(event, error63) {
@@ -43335,6 +43335,52 @@ function lifecycle_outside_component(name) {
 function set_context_after_init() {
   throw new Error(`https://svelte.dev/e/set_context_after_init`);
 }
+function snapshot(value, skip_warning = false, no_tojson = false) {
+  return clone2(value, /* @__PURE__ */ new Map(), "", empty, null, no_tojson);
+}
+function clone2(value, cloned, path3, paths, original = null, no_tojson = false) {
+  if (typeof value === "object" && value !== null) {
+    var unwrapped = cloned.get(value);
+    if (unwrapped !== void 0) return unwrapped;
+    if (value instanceof Map) return new Map(value);
+    if (value instanceof Set) return new Set(value);
+    if (is_array(value)) {
+      var copy = Array(value.length);
+      cloned.set(value, copy);
+      if (original !== null) cloned.set(original, copy);
+      for (var i = 0; i < value.length; i += 1) {
+        var element2 = value[i];
+        if (i in value) copy[i] = clone2(element2, cloned, path3, paths, null, no_tojson);
+      }
+      return copy;
+    }
+    if (get_prototype_of(value) === object_prototype) {
+      copy = {};
+      cloned.set(value, copy);
+      if (original !== null) cloned.set(original, copy);
+      for (var key of Object.keys(value)) copy[key] = clone2(value[key], cloned, path3, paths, null, no_tojson);
+      return copy;
+    }
+    if (value instanceof Date) {
+      value.getTime();
+      return structuredClone(value);
+    }
+    if (typeof value.toJSON === "function" && !no_tojson) return clone2(
+      /** @type {T & { toJSON(): any } } */
+      value.toJSON(),
+      cloned,
+      path3,
+      paths,
+      value
+    );
+  }
+  if (value instanceof EventTarget) return value;
+  try {
+    return structuredClone(value);
+  } catch (e) {
+    return value;
+  }
+}
 function get_parent_context(context3) {
   let parent = context3.p;
   while (parent !== null && parent.c === null) parent = parent.p;
@@ -43581,7 +43627,7 @@ function derived2(fn) {
     return updated_value;
   };
 }
-var UNINITIALIZED, ATTR_REGEX, CONTENT_REGEX, is_array, has_own_property, noop2, replacements, whitespace, STALE_REACTION, async_mode_flag, BLOCK_OPEN, BLOCK_CLOSE, EMPTY_COMMENT, VOID_ELEMENT_NAMES, DOM_BOOLEAN_ATTRIBUTES, RAW_TEXT_ELEMENTS, REGEX_VALID_TAG_NAME, ssr_context, current_render, context, als2, als_import, text_encoder3, crypto2, obfuscated_import, RenderResult, Renderer, SSRState, INVALID_ATTR_NAME_CHAR_REGEX;
+var UNINITIALIZED, ATTR_REGEX, CONTENT_REGEX, is_array, object_prototype, get_prototype_of, has_own_property, noop2, replacements, whitespace, STALE_REACTION, async_mode_flag, empty, BLOCK_OPEN, BLOCK_CLOSE, EMPTY_COMMENT, VOID_ELEMENT_NAMES, DOM_BOOLEAN_ATTRIBUTES, RAW_TEXT_ELEMENTS, REGEX_VALID_TAG_NAME, ssr_context, current_render, context, als2, als_import, text_encoder3, crypto2, obfuscated_import, RenderResult, Renderer, SSRState, INVALID_ATTR_NAME_CHAR_REGEX;
 var init_server3 = __esm({
   ".svelte-kit/output/server/chunks/server.js"() {
     "use strict";
@@ -43594,7 +43640,9 @@ var init_server3 = __esm({
     is_array = Array.isArray;
     Array.prototype.indexOf;
     Array.prototype.includes;
+    object_prototype = Object.prototype;
     Array.prototype;
+    get_prototype_of = Object.getPrototypeOf;
     has_own_property = Object.prototype.hasOwnProperty;
     noop2 = /* @__PURE__ */ __name(() => {
     }, "noop");
@@ -43621,6 +43669,9 @@ var init_server3 = __esm({
     __name(lifecycle_outside_component, "lifecycle_outside_component");
     __name(set_context_after_init, "set_context_after_init");
     async_mode_flag = false;
+    empty = [];
+    __name(snapshot, "snapshot");
+    __name(clone2, "clone");
     __name(get_parent_context, "get_parent_context");
     __name(get_or_init_context_map, "get_or_init_context_map");
     BLOCK_OPEN = `<!--[-->`;
@@ -44905,7 +44956,7 @@ function server_data_serializer(event, state2) {
   let promise_id = 1;
   let max_nodes = -1;
   const iterator = create_async_iterator();
-  const global = "__sveltekit_1q19acd";
+  const global = "__sveltekit_xqwbkm";
   function get_replacer(index23) {
     return /* @__PURE__ */ __name(function replacer(thing) {
       if (typeof thing?.then === "function") {
@@ -45648,7 +45699,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       "crossorigin"
     ]);
   }
-  const global = "__sveltekit_1q19acd";
+  const global = "__sveltekit_xqwbkm";
   const { data, chunks } = data_serializer.get_data(csp);
   if (page_config.ssr && page_config.csr) body += `
 			${fetched.map((item) => serialize_data(item, resolve_opts.filterSerializedResponseHeaders, is_prerendering(state2))).join("\n			")}`;
@@ -45673,7 +45724,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       }
     }
     const blocks = [];
-    const properties = [`base: ${base_expression}`, `version: ${s("1795797456837")}`];
+    const properties = [`base: ${base_expression}`, `version: ${s("1796497998976")}`];
     if (assets) properties.push(`assets: ${s(assets)}`);
     if (client.uses_env_dynamic_public) properties.push(`env: ${load_env_eagerly ? "null" : uneval(rendered_env)}`);
     if (chunks) {
@@ -47915,6 +47966,161 @@ function Triangle_exclamation_point($$renderer, $$props) {
   let { $$slots, $$events, ...props } = $$props;
   Icon($$renderer, spread_props([props, { icon: __iconData2 }]));
 }
+function outcomeOfRow(connectionId, row) {
+  if (!row) return {
+    connectionId,
+    status: "failed",
+    error: "Publish failed"
+  };
+  if (row.status === "preempted") return {
+    connectionId,
+    status: "published",
+    error: null
+  };
+  if (row.status === "cancelled") return {
+    connectionId,
+    status: "cancelled",
+    error: null
+  };
+  if (row.status === "published") return {
+    connectionId,
+    status: "published",
+    error: null,
+    already: row.skipped === true
+  };
+  if (row.status === "publishing") return {
+    connectionId,
+    status: "publishing",
+    error: null
+  };
+  if (row.deferred) return {
+    connectionId,
+    status: "retrying",
+    error: "Queued \u2014 goes out on the next scheduler tick"
+  };
+  if (row.status === "scheduled") {
+    const processing = (row.error ?? "").includes(PROCESSING_MARK);
+    return {
+      connectionId,
+      status: "retrying",
+      error: processing ? row.error ?? "" : humanizeError(row.error ?? "Retrying automatically"),
+      processing
+    };
+  }
+  return {
+    connectionId,
+    status: "failed",
+    error: humanizeError(row.error ?? "Publish failed")
+  };
+}
+function mayUnscheduleOthers(outcomes) {
+  return !outcomes.some((o) => o.status === "failed" || o.status === "publishing" || o.status === "cancelled");
+}
+function summarizePublish(outcomes, nameOf, opts = {}) {
+  const failed = outcomes.filter((o) => o.status === "failed");
+  const published = outcomes.filter((o) => o.status === "published");
+  const inFlight = outcomes.filter((o) => o.status === "publishing");
+  const retrying = outcomes.filter((o) => o.status === "retrying");
+  const cancelled = outcomes.filter((o) => o.status === "cancelled");
+  const names = /* @__PURE__ */ __name((list) => list.map((o) => nameOf(o.connectionId)).join(", "), "names");
+  const posts = {
+    label: "View posts",
+    href: "/posts"
+  };
+  const note = (opts.note ?? "") + (cancelled.length ? ` \xB7 cancelled on ${names(cancelled)}` : "");
+  if (failed.length) {
+    const where = names(failed);
+    const detail = failed.length === 1 && failed[0].error ? `: ${humanizeError(failed[0].error)}` : "";
+    return {
+      message: (published.length ? `Published to ${published.length} \xB7 ` : "") + `Failed on ${where}${detail}`,
+      tone: "error",
+      action: {
+        label: "View",
+        href: "/posts?tab=failed"
+      },
+      announcement: (published.length ? `Published to ${published.length}. ` : "") + `Failed for ${where}.`
+    };
+  }
+  if (retrying.length && retrying.every((r2) => r2.processing)) {
+    const verb = retrying.length === 1 ? "is" : "are";
+    return {
+      message: `${names(retrying)} ${verb} processing the video \u2014 it publishes on its own in a minute or two` + (published.length ? ` \xB7 already published to ${published.length}` : "") + note,
+      tone: "success",
+      action: posts,
+      announcement: `${names(retrying)} ${verb} processing the video.`
+    };
+  }
+  if (retrying.length) return {
+    message: `Retrying automatically for ${names(retrying)}` + (published.length ? ` \u2014 already published to ${published.length}` : "") + note,
+    tone: "warn",
+    action: posts,
+    announcement: `Retrying automatically for ${names(retrying)}.`
+  };
+  if (inFlight.length) return {
+    message: "One of these accounts is already publishing",
+    tone: "warn",
+    action: posts,
+    announcement: "One of these accounts is already publishing."
+  };
+  if (!published.length && cancelled.length) {
+    const message2 = `Nothing was sent: cancelled on ${names(cancelled)}${opts.note ?? ""}`;
+    return {
+      message: message2,
+      tone: "warn",
+      action: posts,
+      announcement: `${message2}.`
+    };
+  }
+  const sent = published.filter((p) => !p.already).length;
+  const already = published.length - sent;
+  const message = (sent ? `Published to ${sent} ${sent === 1 ? "account" : "accounts"}` + (already ? ` \xB7 already on ${already}` : "") : `Already published to ${already} ${already === 1 ? "account" : "accounts"} \u2014 nothing new was sent`) + note;
+  return {
+    message,
+    tone: sent && !opts.noteKept ? "success" : "warn",
+    action: {
+      label: "View",
+      href: "/posts?tab=published"
+    },
+    announcement: `${message}.`
+  };
+}
+function summarizeProgress(settled, waiting, nameOf) {
+  if (!settled.length || !waiting.length) return null;
+  const names = /* @__PURE__ */ __name((list) => list.map((o) => nameOf(o.connectionId)).join(", "), "names");
+  const failed = settled.filter((o) => o.status === "failed");
+  const sent = settled.filter((o) => o.status === "published" && !o.already);
+  const already = settled.filter((o) => o.status === "published" && o.already);
+  const processing = settled.filter((o) => o.status === "retrying" && o.processing);
+  const retrying = settled.filter((o) => o.status === "retrying" && !o.processing);
+  const inFlight = settled.filter((o) => o.status === "publishing");
+  const cancelled = settled.filter((o) => o.status === "cancelled");
+  const parts = [];
+  if (sent.length) parts.push(`Published to ${names(sent)}`);
+  if (already.length) parts.push(`already on ${names(already)}`);
+  if (processing.length) parts.push(`${names(processing)} processing the video`);
+  if (retrying.length) parts.push(`retrying ${names(retrying)}`);
+  if (inFlight.length) parts.push(`${names(inFlight)} already publishing`);
+  if (cancelled.length) parts.push(`cancelled on ${names(cancelled)}`);
+  if (failed.length) {
+    const detail = failed.length === 1 && failed[0].error ? `: ${humanizeError(failed[0].error)}` : "";
+    parts.push(`failed on ${names(failed)}${detail}`);
+  }
+  const head2 = parts.join(" \xB7 ");
+  const still = `still sending to ${waiting.map(nameOf).join(", ")}`;
+  const message = `${head2.charAt(0).toUpperCase()}${head2.slice(1)} \xB7 ${still}`;
+  return {
+    message,
+    tone: failed.length ? "error" : "success",
+    action: failed.length ? {
+      label: "View",
+      href: "/posts?tab=failed"
+    } : {
+      label: "View posts",
+      href: "/posts"
+    },
+    announcement: `${message}.`
+  };
+}
 function showToast(message, tone = "success", action) {
   if (timer) {
     clearTimeout(timer);
@@ -47928,6 +48134,37 @@ function showToast(message, tone = "success", action) {
     toast.action = null;
     timer = null;
   }, 5e3);
+}
+function announce(message) {
+  if (announceTimer) clearTimeout(announceTimer);
+  toast.announcement = "";
+  announceTimer = setTimeout(() => {
+    toast.announcement = message;
+    announceTimer = null;
+  }, 30);
+}
+async function publishOne2(draftId, connectionId) {
+  try {
+    const res = await fetch(`/api/drafts/${draftId}/publish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ connectionIds: [connectionId] })
+    });
+    if (sessionExpiredIfUnauthorized(res)) return {
+      connectionId,
+      status: "failed",
+      error: "Your session expired \u2014 sign in again"
+    };
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Publish failed");
+    return outcomeOfRow(connectionId, (data.results || [])[0]);
+  } catch (e) {
+    return {
+      connectionId,
+      status: "failed",
+      error: humanizeError(e instanceof Error ? e.message : "Publish failed")
+    };
+  }
 }
 async function cancelWaitingExcept(draftId, keep, fallback2 = []) {
   let list = fallback2;
@@ -47971,10 +48208,50 @@ async function cancelWaitingExcept(draftId, keep, fallback2 = []) {
     kept
   };
 }
-var __iconData2, toast, timer, publishActivity;
+function handOff(opts) {
+  const { draftId, connectionIds: connectionIds2, nameOf } = opts;
+  publishActivity.inFlight++;
+  announce(`Publishing to ${connectionIds2.length} ${connectionIds2.length === 1 ? "account" : "accounts"}.`);
+  return (async () => {
+    try {
+      const settled = [];
+      const outcomes = await Promise.all(connectionIds2.map((id2) => publishOne2(draftId, id2).then((outcome) => {
+        settled.push(outcome);
+        if (outcome.status === "failed") publishActivity.unseenFailure = true;
+        publishActivity.version++;
+        const waiting = connectionIds2.filter((c) => !settled.some((o) => o.connectionId === c));
+        const progress = summarizeProgress(settled, waiting, nameOf);
+        if (progress) {
+          showToast(progress.message, progress.tone, progress.action);
+          announce(progress.announcement);
+        }
+        return outcome;
+      })));
+      let note = "";
+      let noteKept = false;
+      if (opts.unscheduleOthers && mayUnscheduleOthers(outcomes)) {
+        const { cancelled, kept } = await cancelWaitingExcept(draftId, connectionIds2, opts.targets);
+        noteKept = kept.length > 0;
+        note = (cancelled.length ? ` \xB7 unscheduled on ${cancelled.map(nameOf).join(", ")}` : "") + (kept.length ? ` \xB7 ${kept.map(nameOf).join(", ")} still scheduled` : "");
+      }
+      const summary = summarizePublish(outcomes, nameOf, {
+        note,
+        noteKept
+      });
+      if (outcomes.some((o) => o.status === "failed")) publishActivity.unseenFailure = true;
+      showToast(summary.message, summary.tone, summary.action);
+      announce(summary.announcement);
+    } finally {
+      publishActivity.inFlight--;
+      publishActivity.version++;
+    }
+  })();
+}
+var __iconData2, toast, timer, announceTimer, publishActivity;
 var init_publish_tracker_svelte = __esm({
   ".svelte-kit/output/server/chunks/publish-tracker.svelte.js"() {
     "use strict";
+    init_human_error();
     init_video_rules();
     init_post_state();
     init_server3();
@@ -47992,6 +48269,10 @@ var init_publish_tracker_svelte = __esm({
     };
     __iconData2.node;
     __name(Triangle_exclamation_point, "Triangle_exclamation_point");
+    __name(outcomeOfRow, "outcomeOfRow");
+    __name(mayUnscheduleOthers, "mayUnscheduleOthers");
+    __name(summarizePublish, "summarizePublish");
+    __name(summarizeProgress, "summarizeProgress");
     toast = {
       message: "",
       tone: "success",
@@ -47999,13 +48280,17 @@ var init_publish_tracker_svelte = __esm({
       announcement: ""
     };
     timer = null;
+    announceTimer = null;
     __name(showToast, "showToast");
+    __name(announce, "announce");
     publishActivity = {
       inFlight: 0,
       version: 0,
       unseenFailure: false
     };
+    __name(publishOne2, "publishOne");
     __name(cancelWaitingExcept, "cancelWaitingExcept");
+    __name(handOff, "handOff");
   }
 });
 
@@ -51630,8 +51915,8 @@ function platformSecretNames(id2) {
   const { secrets, optionalSecrets = [] } = PLATFORM_SETUP[id2];
   return [...secrets, ...optionalSecrets];
 }
-function platformConfigured(id2, present2) {
-  return PLATFORM_SETUP[id2].secrets.every((name) => present2[name] === true);
+function platformConfigured(id2, present) {
+  return PLATFORM_SETUP[id2].secrets.every((name) => present[name] === true);
 }
 function joinPlatformNames(names) {
   if (names.length <= 1) return names[0] ?? "";
@@ -52568,7 +52853,7 @@ var init_page_server_ts3 = __esm({
   }
 });
 
-// .svelte-kit/output/server/chunks/schedule-helpers.js
+// .svelte-kit/output/server/chunks/posts-notice.js
 function Loader_circle($$renderer, $$props) {
   let { $$slots, $$events, ...props } = $$props;
   Icon($$renderer, spread_props([props, { icon: __iconData$12 }]));
@@ -52599,6 +52884,10 @@ function isFutureScheduleValue(value, now = /* @__PURE__ */ new Date()) {
   const d = parseDatetimeLocal(value);
   if (!d) return false;
   return d.getTime() > now.getTime();
+}
+function scheduleValueToIso(value, now = /* @__PURE__ */ new Date()) {
+  if (!isFutureScheduleValue(value, now)) return null;
+  return parseDatetimeLocal(value).toISOString();
 }
 function parseOffsetField(value) {
   const n = typeof value === "number" ? value : parseInt(String(value ?? ""), 10);
@@ -52650,9 +52939,20 @@ function earliestFutureScheduleValue(targets, now = /* @__PURE__ */ new Date()) 
   }
   return best?.value ?? null;
 }
-var __iconData$12, __iconData10, PLATFORM_COLOR, DEFAULT_SCHEDULE_OFFSET;
-var init_schedule_helpers = __esm({
-  ".svelte-kit/output/server/chunks/schedule-helpers.js"() {
+function setPostsNotice(message, tone = "success") {
+  pending = {
+    message,
+    tone
+  };
+}
+function takePostsNotice() {
+  const notice = pending;
+  pending = null;
+  return notice;
+}
+var __iconData$12, __iconData10, PLATFORM_COLOR, DEFAULT_SCHEDULE_OFFSET, pending;
+var init_posts_notice = __esm({
+  ".svelte-kit/output/server/chunks/posts-notice.js"() {
     "use strict";
     init_server3();
     init_Icon();
@@ -52685,6 +52985,7 @@ var init_schedule_helpers = __esm({
     __name(parseDatetimeLocal, "parseDatetimeLocal");
     __name(minScheduleDatetime, "minScheduleDatetime");
     __name(isFutureScheduleValue, "isFutureScheduleValue");
+    __name(scheduleValueToIso, "scheduleValueToIso");
     DEFAULT_SCHEDULE_OFFSET = {
       days: 0,
       hours: 1,
@@ -52696,6 +52997,9 @@ var init_schedule_helpers = __esm({
     __name(schedulePreviewText, "schedulePreviewText");
     __name(scheduleWhenText, "scheduleWhenText");
     __name(earliestFutureScheduleValue, "earliestFutureScheduleValue");
+    pending = null;
+    __name(setPostsNotice, "setPostsNotice");
+    __name(takePostsNotice, "takePostsNotice");
   }
 });
 
@@ -54637,9 +54941,9 @@ var init_bitstream = __esm({
         return this.bytes.length * 8 - this.pos;
       }
       clone() {
-        const clone2 = new _Bitstream(this.bytes);
-        clone2.pos = this.pos;
-        return clone2;
+        const clone3 = new _Bitstream(this.bytes);
+        clone3.pos = this.pos;
+        return clone3;
       }
     };
   }
@@ -83361,11 +83665,11 @@ var init_media_source = __esm({
               }
             }
             if (videoSample === originalSample) {
-              const clone2 = videoSample.clone();
+              const clone3 = videoSample.clone();
               if (shouldClose) {
                 videoSample.close();
               }
-              videoSample = clone2;
+              videoSample = clone3;
               shouldClose = true;
             }
             videoSample.setTimestamp(alignedTimestamp);
@@ -98643,6 +98947,75 @@ function VideoCover($$renderer, $$props) {
     $$renderer2.push(`<!--]-->`);
   });
 }
+function PublishConfirmPopover($$renderer, $$props) {
+  $$renderer.component(($$renderer2) => {
+    let { pendingAccounts, publishReplacesSchedule, unscheduledNames, saving, canConfirm, skipAsk, onConfirm, onDismiss, onToggleSkipAsk } = $$props;
+    $$renderer2.push(`<div class="absolute right-0 bottom-full z-40 mb-3 w-64 origin-bottom-right rounded-[1.5rem] border border-stone-200/80 bg-white/95 p-3 text-stone-900 shadow-[0_12px_40px_-12px_rgb(28_25_23/0.15)] backdrop-blur-xl" role="dialog" aria-label="Confirm post"><div class="px-2 pt-2 pb-4 text-center"><h4 class="mb-1 text-[14px] font-extrabold text-stone-900">Confirm post</h4> <p class="text-[12px] font-medium text-stone-500">Publishing to ${escape_html(pendingAccounts.length)}
+			${escape_html(pendingAccounts.length === 1 ? "account" : "accounts")}${escape_html(publishReplacesSchedule ? " now instead of at the scheduled time" : "")}.</p> `);
+    if (unscheduledNames.length) $$renderer2.push(`<!--[0--><p data-testid="publish-unschedules" class="mt-1 text-[12px] font-medium text-amber-700">${escape_html(unscheduledNames.join(", "))}
+				${escape_html(unscheduledNames.length === 1 ? "is" : "are")} unchecked, so
+				${escape_html(unscheduledNames.length === 1 ? "it" : "they")} will be unscheduled.</p>`);
+    else $$renderer2.push("<!--[-1-->");
+    $$renderer2.push(`<!--]--></div> <div class="mb-4 flex justify-center -space-x-2" data-testid="publish-confirm-destinations"><!--[-->`);
+    const each_array = ensure_array_like(pendingAccounts);
+    for (let $$index = 0, $$length = each_array.length; $$index < $$length; $$index++) {
+      let account = each_array[$$index];
+      $$renderer2.push(`<div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-stone-50 shadow-sm"${attr("title", `${stringify3(platformName(account.platform))}: ${stringify3(account.displayName || account.handle)}`)}>`);
+      SocialIcon($$renderer2, {
+        platform: account.platform,
+        className: `h-3.5 w-3.5 ${platformColorClass(account.platform)}`
+      });
+      $$renderer2.push(`<!----></div>`);
+    }
+    $$renderer2.push(`<!--]--></div> <button type="button" data-testid="confirm-dialog-ok" class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-stone-900 py-2.5 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-stone-800 disabled:opacity-60"${attr("disabled", saving || !canConfirm, true)}>${escape_html(saving ? "Saving\u2026" : "Publish now")} `);
+    Send($$renderer2, { class: "h-3.5 w-3.5" });
+    $$renderer2.push(`<!----></button> <button type="button" class="mt-1 w-full rounded-full py-1.5 text-[12px] font-bold text-stone-500 transition-colors hover:text-stone-900">Keep editing</button> <label class="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-medium text-stone-500"><input type="checkbox"${attr("checked", skipAsk, true)}/> Publish without asking next time</label></div>`);
+  });
+}
+function SchedulePopover($$renderer, $$props) {
+  $$renderer.component(($$renderer2) => {
+    let { hasSchedule, scheduleMode = void 0, relativeValue = void 0, relativeUnit = void 0, schedDate = void 0, schedTime = void 0, minSchedDate, tzShort, clock, scheduleInPast, schedulePreview, disabled, onTouch, onApplyRelative, onConfirm } = $$props;
+    $$renderer2.push(`<div data-testid="schedule-panel" class="absolute right-0 bottom-full z-40 mb-3 w-72 origin-bottom-right rounded-[1.5rem] border border-stone-200/80 bg-white/95 p-3 text-stone-900 shadow-[0_12px_40px_-12px_rgb(28_25_23/0.15)] backdrop-blur-xl" role="dialog" aria-label="Schedule post"><div class="flex items-center gap-2 px-2 pt-2 pb-3">`);
+    Calendar($$renderer2, { class: "h-4 w-4 text-stone-900" });
+    $$renderer2.push(`<!----> <h4 class="text-[14px] font-extrabold text-stone-900">${escape_html(hasSchedule ? "Reschedule" : "Schedule post")}</h4></div> <div class="mx-1 mb-4 flex rounded-lg bg-stone-100 p-1"><button type="button"${attr_class(`flex-1 rounded-md py-1.5 text-[12px] font-bold transition-colors ${scheduleMode === "relative" ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-900"}`)}>Relative</button> <button type="button"${attr_class(`flex-1 rounded-md py-1.5 text-[12px] font-bold transition-colors ${scheduleMode === "absolute" ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-900"}`)}>Specific date</button></div> `);
+    if (scheduleMode === "relative") {
+      $$renderer2.push(`<!--[0--><div class="mb-4 flex flex-col gap-2 px-1" data-testid="schedule-offsets"><span class="text-[10px] font-bold tracking-widest text-stone-500 uppercase">Publish in</span> <label class="flex items-center gap-2"><input type="number" min="1" data-testid="schedule-offset-value" aria-label="Publish in amount"${attr("value", relativeValue)} class="w-20 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-[13px] font-bold text-stone-900 transition-colors focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base"/> `);
+      $$renderer2.select({
+        "data-testid": "schedule-offset-unit",
+        "aria-label": "Publish in unit",
+        value: relativeUnit,
+        onchange: /* @__PURE__ */ __name(() => {
+          onTouch();
+          onApplyRelative();
+        }, "onchange"),
+        class: "flex-1 appearance-none rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] font-bold text-stone-900 transition-colors focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base"
+      }, ($$renderer3) => {
+        $$renderer3.option({ value: "mins" }, ($$renderer4) => {
+          $$renderer4.push(`Minutes`);
+        });
+        $$renderer3.option({ value: "hours" }, ($$renderer4) => {
+          $$renderer4.push(`Hours`);
+        });
+        $$renderer3.option({ value: "days" }, ($$renderer4) => {
+          $$renderer4.push(`Days`);
+        });
+      });
+      $$renderer2.push(`</label></div>`);
+    } else $$renderer2.push(`<!--[-1--><div class="mb-4 flex flex-col gap-2 px-1"><span class="text-[10px] font-bold tracking-widest text-stone-500 uppercase">Publish at (${escape_html(tzShort)})</span> <div class="flex gap-2 pointer-coarse:flex-col"><div class="flex-1"><input type="date" data-testid="schedule-date"${attr("value", schedDate)}${attr("min", minSchedDate)} aria-label="Schedule date" class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] font-bold text-stone-900 transition-colors focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base"/></div> <div class="flex-1"><input type="time" data-testid="schedule-time"${attr("value", schedTime)}${attr("min", schedDate === minSchedDate ? minScheduleDatetime(new Date(clock)).slice(11, 16) : void 0)} aria-label="Schedule time" class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] font-bold text-stone-900 transition-colors focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base"/></div></div></div>`);
+    $$renderer2.push(`<!--]--> `);
+    if (scheduleInPast) $$renderer2.push(`<!--[0--><p data-testid="schedule-past" class="mb-3 px-2 text-center text-[12px] font-bold text-amber-700">Pick a time in the future</p>`);
+    else if (schedulePreview) $$renderer2.push(`<!--[1--><p data-testid="schedule-preview" class="mb-3 px-2 text-center text-[12px] font-bold text-stone-500">Will publish ${escape_html(schedulePreview)}</p>`);
+    else $$renderer2.push("<!--[-1-->");
+    $$renderer2.push(`<!--]--> <button type="button" data-testid="schedule-confirm" class="w-full cursor-pointer rounded-full bg-stone-900 py-2.5 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-stone-800 disabled:opacity-60"${attr("disabled", disabled || scheduleInPast, true)}>${escape_html(hasSchedule ? "Update schedule" : "Confirm schedule")}</button></div>`);
+    bind_props($$props, {
+      scheduleMode,
+      relativeValue,
+      relativeUnit,
+      schedDate,
+      schedTime
+    });
+  });
+}
 function shrinkSteps(width, height, mime) {
   const steps = [];
   const seen = /* @__PURE__ */ new Set();
@@ -98972,6 +99345,7 @@ function Editor($$renderer, $$props) {
     })();
     const ACCEPTED_MEDIA = "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm";
     const isMediaFile = /* @__PURE__ */ __name((type) => type.startsWith("image/") || type.startsWith("video/"), "isMediaFile");
+    const SKIP_ASK_KEY = "cogsend-skip-publish-confirm";
     let draftId = page.url.searchParams.get("id");
     let baseBody = seededBody;
     let activeTab = "global";
@@ -98995,8 +99369,9 @@ function Editor($$renderer, $$props) {
     const drift = derived2(() => selectionDrift(postState(), selected));
     const hasSchedule = derived2(() => postState().waiting.length > 0);
     const sendInFlight = derived2(() => postState().sending.length > 0 || sendBlocked);
-    const sendingNow = derived2(() => sendInFlight());
+    const sendingNow = derived2(() => !publishing && sendInFlight());
     const editLocked = derived2(() => publishedLock || sendingNow());
+    let returnToPosts = false;
     let mastoVisibility = seededVisibility;
     let mastoCW = seededCw;
     let mastoPoll = seededPoll;
@@ -99025,6 +99400,9 @@ function Editor($$renderer, $$props) {
     let mediaSync = Promise.resolve();
     let mediaLayoutFailed = false;
     let saveFailed = false;
+    let busyAction = null;
+    let publishBusyVisible = false;
+    let publishBusyTimer = null;
     let storedVariants = new Set((seededDraft?.variants || []).map((v) => v.platform));
     let savedSnapshot = null;
     let skipAsk = false;
@@ -99034,6 +99412,14 @@ function Editor($$renderer, $$props) {
     let textareaRefs = [];
     let altOpen = {};
     let mounted = false;
+    function setLocalFlag(key, on) {
+      try {
+        if (on) localStorage.setItem(key, "1");
+        else localStorage.removeItem(key);
+      } catch {
+      }
+    }
+    __name(setLocalFlag, "setLocalFlag");
     function platformMax(platform2, list) {
       return platformLimit(platform2, list);
     }
@@ -99336,6 +99722,7 @@ function Editor($$renderer, $$props) {
       scheduleTouched = false;
       isPostConfirmOpen = false;
       pendingPublish = null;
+      busyAction = null;
       dirty = false;
       saveFailed = false;
       mediaLayoutFailed = false;
@@ -99345,6 +99732,7 @@ function Editor($$renderer, $$props) {
       publishedLock = false;
       targets = [];
       sendBlocked = false;
+      returnToPosts = false;
     }
     __name(resetEditorForNewDraft, "resetEditorForNewDraft");
     function clearComposer() {
@@ -99590,6 +99978,61 @@ function Editor($$renderer, $$props) {
       if (!c.handle) return platformName(c.platform);
       return `${platformName(c.platform)} \xB7 ${displayHandle(c.handle)}`;
     }, "destinationName");
+    function handOffPublish(id2, connectionIds2) {
+      const names = /* @__PURE__ */ new Map();
+      for (const c of connections2) names.set(c.id, destinationName(c.id));
+      for (const t of targets) if (t.connectionId && !names.has(t.connectionId)) names.set(t.connectionId, destinationName(t.connectionId));
+      handOff({
+        draftId: id2,
+        connectionIds: connectionIds2,
+        nameOf: /* @__PURE__ */ __name((connectionId) => names.get(connectionId) ?? "Account", "nameOf"),
+        unscheduleOthers: postState().waiting.some((w) => !connectionIds2.includes(w.connectionId)),
+        targets: snapshot(targets)
+      });
+      clearPostConfirm();
+      const message = `Publishing to ${connectionIds2.length} ${connectionIds2.length === 1 ? "account" : "accounts"}`;
+      if (dirty) {
+        showToast(message, "success", {
+          label: "View in Posts",
+          href: "/posts"
+        });
+        refreshTargets();
+        return;
+      }
+      if (returnToPosts) {
+        setPostsNotice(message, "success");
+        goto("/posts");
+        return;
+      }
+      clearComposer();
+      showToast(message, "success", {
+        label: "View in Posts",
+        href: "/posts"
+      });
+    }
+    __name(handOffPublish, "handOffPublish");
+    function finishPosted(tab, message, tone) {
+      const href = `/posts?tab=${tab}`;
+      if (dirty) {
+        showToast(message, tone, {
+          label: "View",
+          href
+        });
+        refreshTargets();
+        return;
+      }
+      if (returnToPosts) {
+        setPostsNotice(message, tone);
+        goto(href);
+        return;
+      }
+      clearComposer();
+      showToast(message, tone, {
+        label: "View",
+        href
+      });
+    }
+    __name(finishPosted, "finishPosted");
     function applyTargets(list) {
       targets = list;
       clock = Date.now();
@@ -99631,7 +100074,7 @@ function Editor($$renderer, $$props) {
     let unscheduling = false;
     async function unschedulePost() {
       const id2 = draftId;
-      if (!id2 || unscheduling || editLocked()) return;
+      if (!id2 || unscheduling || publishing || editLocked()) return;
       unscheduling = true;
       scheduleOpen = false;
       try {
@@ -99661,6 +100104,12 @@ function Editor($$renderer, $$props) {
       return until > -6e5 ? 15e3 : 6e4;
     });
     let duplicating = false;
+    function confirmPublish() {
+      const pending2 = pendingPublish;
+      if (!pending2 || publishing || pending2.saving || !pending2.draftId) return;
+      handOffPublish(pending2.draftId, pending2.connectionIds);
+    }
+    __name(confirmPublish, "confirmPublish");
     let scheduleMode = "relative";
     let relativeValue = "1";
     let relativeUnit = "hours";
@@ -99717,6 +100166,78 @@ function Editor($$renderer, $$props) {
     const minSchedDate = derived2(() => {
       return minScheduleDatetime(/* @__PURE__ */ new Date()).slice(0, 10);
     });
+    async function onSchedule() {
+      if (editLocked() || unscheduling || loadingDraftId) return;
+      if (!selected.size) {
+        showToast("Select at least one account", "warn");
+        return;
+      }
+      const sendIds = [...selected].filter((id2) => !postState().published.includes(id2));
+      if (!sendIds.length) {
+        showToast(`Already published to ${[...selected].map(destinationName).join(", ")}`, "warn");
+        return;
+      }
+      const unconnected = unconnectedProblem(sendIds);
+      if (unconnected) {
+        showToast(unconnected, "warn");
+        return;
+      }
+      const now = /* @__PURE__ */ new Date();
+      if (!scheduleCombined() || !isFutureScheduleValue(scheduleCombined(), now)) {
+        showToast("Pick a time in the future", "warn");
+        return;
+      }
+      const problem = firstPublishProblem([...selected]);
+      if (problem) {
+        showToast(problem, "warn");
+        return;
+      }
+      const runAt2 = scheduleValueToIso(scheduleCombined(), now);
+      if (!runAt2) {
+        showToast("Pick a time in the future", "warn");
+        return;
+      }
+      if (loadFailedId) {
+        showToast("Could not load this draft \u2014 retry before scheduling", "warn");
+        return;
+      }
+      const rescheduling = hasSchedule();
+      publishing = true;
+      busyAction = "schedule";
+      try {
+        const id2 = await persistForAction();
+        if (!id2) {
+          if (!publishedLock && !sendInFlight() && !mediaLayoutFailed) showToast("Nothing to schedule", "warn");
+          return;
+        }
+        const res = await fetch(`/api/drafts/${id2}/schedule`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            connectionIds: sendIds,
+            runAt: runAt2,
+            cancelOthers: true
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Schedule failed");
+        const count2 = sendIds.length;
+        const removed = Array.isArray(data.cancelled) ? data.cancelled : [];
+        const message = `${rescheduling ? "Rescheduled" : "Scheduled"} ${schedulePreview() ? `for ${schedulePreview()} ` : ""}to ${count2} ${count2 === 1 ? "account" : "accounts"}` + (removed.length ? ` \xB7 removed from ${removed.map(destinationName).join(", ")}` : "");
+        scheduleOpen = false;
+        loadedSchedule = scheduleCombined();
+        scheduleTouched = false;
+        finishPosted("scheduled", message, "success");
+      } catch (e) {
+        showToast(humanizeError(e instanceof Error ? e.message : "Schedule failed"), "error");
+        refreshTargets();
+      } finally {
+        publishing = false;
+        busyAction = null;
+        stopPublishBusy();
+      }
+    }
+    __name(onSchedule, "onSchedule");
     const UPLOAD_SAVE_FAILED = "Could not save the post before uploading \u2014 check your connection and try again";
     async function attachFilesToSegment(segmentIndex, files) {
       if (editLocked() || loadingDraftId) return;
@@ -100183,6 +100704,7 @@ function Editor($$renderer, $$props) {
       };
     });
     function busyWaitMessage(check2 = { saving: true }) {
+      if (publishing) return "Wait for publishing to finish";
       if (uploadingSegment !== null || videoJobs.length) return "Wait for the upload to finish";
       if (check2.saving && saving) return "Wait for the save to finish";
       if (discarding) return "Wait for the discard to finish";
@@ -100284,15 +100806,24 @@ function Editor($$renderer, $$props) {
     }
     __name(clearPostConfirm, "clearPostConfirm");
     function dismissPostConfirm() {
+      if (publishing) return;
       clearPostConfirm();
     }
     __name(dismissPostConfirm, "dismissPostConfirm");
-    const publishButtonBusy = derived2(() => publishing);
+    function stopPublishBusy() {
+      if (publishBusyTimer) {
+        clearTimeout(publishBusyTimer);
+        publishBusyTimer = null;
+      }
+      publishBusyVisible = false;
+    }
+    __name(stopPublishBusy, "stopPublishBusy");
+    const publishButtonBusy = derived2(() => publishing && (saving || busyAction === "schedule" || publishBusyVisible));
     const showPostStatus = derived2(() => mounted);
     const publishIdleLabel = derived2(() => hasSchedule() ? "Publish now" : "Publish");
     const publishReplacesSchedule = derived2(() => postState().waiting.some((w) => (pendingPublish?.connectionIds ?? []).includes(w.connectionId)));
     const unscheduledByPublish = derived2(() => postState().waiting.map((w) => w.connectionId).filter((id2) => !(pendingPublish?.connectionIds ?? []).includes(id2)));
-    const publishButtonLabel = derived2(() => publishIdleLabel());
+    const publishButtonLabel = derived2(() => publishing ? saving ? "Saving\u2026" : busyAction === "schedule" ? "Scheduling\u2026" : publishBusyVisible ? "Publishing\u2026" : publishIdleLabel() : publishIdleLabel());
     const canShare = derived2(() => !editLocked() && !loadFailedId && (draftId !== null || baseBody.trim() !== ""));
     const saveIndicator = derived2(() => {
       if (loadFailedId || editLocked()) return null;
@@ -100302,7 +100833,7 @@ function Editor($$renderer, $$props) {
     });
     let loadedDraftContentFor = seededDraft?.id ?? null;
     afterNavigate(({ from, to }) => {
-      from?.url.pathname === "/posts" && Boolean(to?.url.searchParams.get("id"));
+      returnToPosts = from?.url.pathname === "/posts" && Boolean(to?.url.searchParams.get("id"));
     });
     beforeNavigate(({ to, type, cancel }) => {
       if (videoJobs.length && type !== "leave" && to?.route.id !== "/compose") {
@@ -100315,440 +100846,462 @@ function Editor($$renderer, $$props) {
       persistAll(false, { navigate: false });
       flushAltPending();
     });
-    $$renderer2.push(`<div class="relative mx-auto mb-8 flex w-full max-w-2xl flex-1 flex-col pb-32" data-testid="thread-preview"><h1 class="sr-only">Compose post</h1> `);
-    if (loadFailedId) $$renderer2.push(`<!--[0--><div role="alert" data-testid="draft-load-error" class="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200/70 bg-amber-50/60 px-4 py-3"><p class="min-w-0 flex-1 text-[13px] font-medium text-amber-900">This draft could not be loaded. Saving is paused so an empty editor cannot overwrite the
+    let $$settled = true;
+    let $$inner_renderer;
+    function $$render_inner($$renderer3) {
+      $$renderer3.push(`<div class="relative mx-auto mb-8 flex w-full max-w-2xl flex-1 flex-col pb-32" data-testid="thread-preview"><h1 class="sr-only">Compose post</h1> `);
+      if (loadFailedId) $$renderer3.push(`<!--[0--><div role="alert" data-testid="draft-load-error" class="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200/70 bg-amber-50/60 px-4 py-3"><p class="min-w-0 flex-1 text-[13px] font-medium text-amber-900">This draft could not be loaded. Saving is paused so an empty editor cannot overwrite the
 				stored copy. Retry loads it, replacing anything typed here.</p> <button type="button"${attr("disabled", false, true)} class="rounded-full border border-amber-300 bg-white px-4 py-1.5 text-[12px] font-bold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50">${escape_html("Retry")}</button></div>`);
-    else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--> `);
-    if (publishedLock) $$renderer2.push(`<!--[0--><div role="status" data-testid="published-lock" class="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200/70 bg-amber-50/60 px-4 py-3"><p class="min-w-0 flex-1 text-[13px] font-medium text-amber-900">This post is already published, so it can't be edited.${escape_html(dirty ? " Your last changes weren't saved." : "")}</p> <button type="button" data-testid="duplicate-published"${attr("disabled", duplicating, true)} class="rounded-full border border-amber-300 bg-white px-4 py-1.5 text-[12px] font-bold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50">${escape_html("Duplicate to post again")}</button></div>`);
-    else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--> `);
-    if (showPostStatus()) {
-      $$renderer2.push("<!--[0-->");
-      PostStatusBanner($$renderer2, {
-        post: postState(),
-        now: new Date(clock),
-        nameOf: destinationName,
-        drift: drift(),
-        sending: sendingNow(),
-        dirty,
-        unscheduling,
-        busy: unscheduling,
-        onChangeTime: showSchedule,
-        onUnschedule: /* @__PURE__ */ __name(() => void unschedulePost(), "onUnschedule"),
-        onApplyAccounts: showSchedule
-      });
-    } else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--> `);
-    if (connectionsConfirmed && connections2.length === 0) $$renderer2.push(`<!--[0--><div class="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3" data-testid="no-accounts-banner"><p class="min-w-0 flex-1 text-[13px] font-medium text-stone-700">Connect an account to start posting. You can write and save drafts meanwhile.</p> <a href="/accounts" class="rounded-full bg-stone-900 px-4 py-1.5 text-[12px] font-bold text-white transition-colors hover:bg-stone-800">Connect account</a></div>`);
-    else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--> <div class="relative mb-8 flex flex-wrap items-center gap-2 pt-2"><button type="button" data-testid="editor-tab-global"${attr("aria-pressed", activeTab === "global")}${attr_class(`flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-bold whitespace-nowrap transition-all ${activeTab === "global" ? "bg-stone-900 text-white shadow-md" : "border border-stone-200/80 bg-white text-stone-500 hover:border-stone-300 hover:text-stone-900 hover:shadow-sm"}`)}>Global</button> <!--[-->`);
-    const each_array = ensure_array_like(tabs().filter((t) => t !== "global"));
-    for (let $$index = 0, $$length = each_array.length; $$index < $$length; $$index++) {
-      let platform2 = each_array[$$index];
-      const status = getPlatformStatus(platform2);
-      const rep = representativeAccount(platform2);
-      $$renderer2.push(`<div${attr_class(`flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-bold whitespace-nowrap transition-all ${activeTab === platform2 ? "bg-stone-900 text-white shadow-md" : "border border-stone-200/80 bg-white text-stone-500 hover:border-stone-300 hover:text-stone-900 hover:shadow-sm"}`)}><button type="button"${attr("data-testid", `editor-tab-${stringify3(platform2)}`)} class="flex items-center gap-2"${attr("aria-pressed", activeTab === platform2)}>`);
-      SocialIcon($$renderer2, {
-        platform: platform2,
-        className: `h-3.5 w-3.5 ${activeTab === platform2 ? "" : platformColorClass(platform2)}`
-      });
-      $$renderer2.push(`<!----> ${escape_html(rep?.displayName || displayHandle(rep?.handle) || platformName(platform2))}</button> `);
-      if (status.hasError) $$renderer2.push(`<!--[0--><div class="ml-0.5 h-2 w-2 rounded-full border-2 border-white bg-red-500" title="Character limit exceeded" role="img"${attr("aria-label", `${platformName(platform2)} over character limit`)}></div>`);
-      else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> `);
-      if (!editLocked()) {
-        $$renderer2.push(`<!--[0--><button type="button" data-testid="reset-platform-tab"${attr_class(`-mr-1.5 ml-0.5 flex items-center justify-center rounded-full p-1 transition-colors ${activeTab === platform2 ? "text-stone-300 hover:bg-stone-700 hover:text-white" : "text-stone-500 hover:bg-stone-100 hover:text-stone-900"}`)} title="Unlinked from Global. Click to re-sync."${attr("aria-label", `Reset ${platformName(platform2)} to Global text`)}>`);
-        Link_2_off($$renderer2, { class: "h-3 w-3" });
-        $$renderer2.push(`<!----></button>`);
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--></div>`);
-    }
-    $$renderer2.push(`<!--]--> `);
-    if (canAddOverride() && !editLocked()) {
-      $$renderer2.push(`<!--[0--><div class="mx-1 hidden h-4 w-px bg-stone-200 sm:block"></div> <div class="override-dropdown-container relative"><button type="button" data-testid="add-override-toggle" class="flex items-center gap-1.5 rounded-full border border-dashed border-stone-200 px-3 py-1.5 text-[12px] font-bold whitespace-nowrap text-stone-500 transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-900">`);
-      Plus($$renderer2, { class: "h-3 w-3" });
-      $$renderer2.push(`<!----> Add override...</button> `);
-      $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--></div>`);
-    } else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--> `);
-    if (showPostOptions() && !editLocked()) {
-      $$renderer2.push(`<!--[0--><div class="mx-1 hidden h-4 w-px bg-stone-200 sm:block"></div> <div class="post-options-container min-w-0 sm:relative" data-testid="post-options"><button type="button" data-testid="post-options-toggle"${attr("aria-expanded", isPostOptionsOpen)}${attr_class(`flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-bold whitespace-nowrap transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-900 ${postOptionsError() ? "border-red-300 text-red-600" : "border-stone-200 text-stone-500"}`)}>`);
-      Settings($$renderer2, { class: "h-3 w-3 shrink-0" });
-      $$renderer2.push(`<!----> Options `);
-      if (postOptionsSummary()) $$renderer2.push(`<!--[0--><span class="max-w-[12rem] truncate font-medium" data-testid="post-options-summary">\xB7 ${escape_html(postOptionsSummary())}</span>`);
-      else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--></button> `);
-      $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--></div>`);
-    } else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--> `);
-    if (canShare()) {
-      $$renderer2.push(`<!--[0--><div class="ml-auto">`);
-      SharePreview($$renderer2, {
-        draftId,
-        ensureSaved: persistForAction
-      });
-      $$renderer2.push(`<!----></div>`);
-    } else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--> `);
-    if (saveIndicator()) {
-      $$renderer2.push(`<!--[0--><p data-testid="save-status" title="Saves as you type \xB7 \u2318/Ctrl + S saves now"${attr_class(`${canShare() ? "" : "ml-auto"} flex items-center gap-1 text-[12px] font-bold whitespace-nowrap ${saveIndicator() === "failed" ? "text-red-600" : "text-stone-500"}`)}>`);
-      if (saveIndicator() === "failed") $$renderer2.push(`<!--[0-->Not saved \xB7 <button type="button"${attr("disabled", saving, true)} class="-my-3 inline-flex min-h-11 items-center underline-offset-2 hover:underline disabled:opacity-50">Retry</button>`);
-      else if (saveIndicator() === "saving") $$renderer2.push(`<!--[1-->Saving\u2026`);
-      else {
-        $$renderer2.push("<!--[-1-->");
-        Check2($$renderer2, { class: "h-3.5 w-3.5" });
-        $$renderer2.push(`<!----> Saved`);
+      else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--> `);
+      if (publishedLock) $$renderer3.push(`<!--[0--><div role="status" data-testid="published-lock" class="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200/70 bg-amber-50/60 px-4 py-3"><p class="min-w-0 flex-1 text-[13px] font-medium text-amber-900">This post is already published, so it can't be edited.${escape_html(dirty ? " Your last changes weren't saved." : "")}</p> <button type="button" data-testid="duplicate-published"${attr("disabled", duplicating, true)} class="rounded-full border border-amber-300 bg-white px-4 py-1.5 text-[12px] font-bold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50">${escape_html("Duplicate to post again")}</button></div>`);
+      else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--> `);
+      if (showPostStatus()) {
+        $$renderer3.push("<!--[0-->");
+        PostStatusBanner($$renderer3, {
+          post: postState(),
+          now: new Date(clock),
+          nameOf: destinationName,
+          drift: drift(),
+          sending: sendingNow(),
+          dirty,
+          unscheduling,
+          busy: publishing || unscheduling,
+          onChangeTime: showSchedule,
+          onUnschedule: /* @__PURE__ */ __name(() => void unschedulePost(), "onUnschedule"),
+          onApplyAccounts: showSchedule
+        });
+      } else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--> `);
+      if (connectionsConfirmed && connections2.length === 0) $$renderer3.push(`<!--[0--><div class="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3" data-testid="no-accounts-banner"><p class="min-w-0 flex-1 text-[13px] font-medium text-stone-700">Connect an account to start posting. You can write and save drafts meanwhile.</p> <a href="/accounts" class="rounded-full bg-stone-900 px-4 py-1.5 text-[12px] font-bold text-white transition-colors hover:bg-stone-800">Connect account</a></div>`);
+      else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--> <div class="relative mb-8 flex flex-wrap items-center gap-2 pt-2"><button type="button" data-testid="editor-tab-global"${attr("aria-pressed", activeTab === "global")}${attr_class(`flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-bold whitespace-nowrap transition-all ${activeTab === "global" ? "bg-stone-900 text-white shadow-md" : "border border-stone-200/80 bg-white text-stone-500 hover:border-stone-300 hover:text-stone-900 hover:shadow-sm"}`)}>Global</button> <!--[-->`);
+      const each_array = ensure_array_like(tabs().filter((t) => t !== "global"));
+      for (let $$index = 0, $$length = each_array.length; $$index < $$length; $$index++) {
+        let platform2 = each_array[$$index];
+        const status = getPlatformStatus(platform2);
+        const rep = representativeAccount(platform2);
+        $$renderer3.push(`<div${attr_class(`flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-bold whitespace-nowrap transition-all ${activeTab === platform2 ? "bg-stone-900 text-white shadow-md" : "border border-stone-200/80 bg-white text-stone-500 hover:border-stone-300 hover:text-stone-900 hover:shadow-sm"}`)}><button type="button"${attr("data-testid", `editor-tab-${stringify3(platform2)}`)} class="flex items-center gap-2"${attr("aria-pressed", activeTab === platform2)}>`);
+        SocialIcon($$renderer3, {
+          platform: platform2,
+          className: `h-3.5 w-3.5 ${activeTab === platform2 ? "" : platformColorClass(platform2)}`
+        });
+        $$renderer3.push(`<!----> ${escape_html(rep?.displayName || displayHandle(rep?.handle) || platformName(platform2))}</button> `);
+        if (status.hasError) $$renderer3.push(`<!--[0--><div class="ml-0.5 h-2 w-2 rounded-full border-2 border-white bg-red-500" title="Character limit exceeded" role="img"${attr("aria-label", `${platformName(platform2)} over character limit`)}></div>`);
+        else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> `);
+        if (!editLocked()) {
+          $$renderer3.push(`<!--[0--><button type="button" data-testid="reset-platform-tab"${attr_class(`-mr-1.5 ml-0.5 flex items-center justify-center rounded-full p-1 transition-colors ${activeTab === platform2 ? "text-stone-300 hover:bg-stone-700 hover:text-white" : "text-stone-500 hover:bg-stone-100 hover:text-stone-900"}`)} title="Unlinked from Global. Click to re-sync."${attr("aria-label", `Reset ${platformName(platform2)} to Global text`)}>`);
+          Link_2_off($$renderer3, { class: "h-3 w-3" });
+          $$renderer3.push(`<!----></button>`);
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--></div>`);
       }
-      $$renderer2.push(`<!--]--></p>`);
-    } else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--></div> <div class="relative flex-1"><div class="flex flex-col gap-6"><!--[-->`);
-    const each_array_3 = ensure_array_like(segments());
-    for (let index23 = 0, $$length = each_array_3.length; index23 < $$length; index23++) {
-      let segment = each_array_3[index23];
-      const segLen = countForCard(segment);
-      const isOver = segLen > maxChars();
-      const segMedia = cardMedia(index23);
-      const quote = cardQuote(index23);
-      const strayLinks = xQuoteActive() ? strayXPostLinks(segment) : [];
-      $$renderer2.push(`<div class="group relative flex gap-4 sm:gap-6"><div class="relative z-10 hidden flex-shrink-0 flex-col items-center sm:flex">`);
-      if (avatarSrc() && failedAvatarSrc !== avatarSrc()) $$renderer2.push(`<!--[0--><img${attr("src", avatarSrc())} alt="Avatar" referrerpolicy="no-referrer" class="relative z-10 h-10 w-10 rounded-full border-[3px] border-stone-50 bg-white object-cover shadow-sm" onerror="this.__e=event"/>`);
-      else {
-        $$renderer2.push(`<!--[-1--><span class="relative z-10 flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-stone-50 bg-stone-200 text-[11px] font-bold text-stone-700 shadow-sm" aria-hidden="true">`);
-        if (avatarInitials()) $$renderer2.push(`<!--[0-->${escape_html(avatarInitials())}`);
+      $$renderer3.push(`<!--]--> `);
+      if (canAddOverride() && !editLocked()) {
+        $$renderer3.push(`<!--[0--><div class="mx-1 hidden h-4 w-px bg-stone-200 sm:block"></div> <div class="override-dropdown-container relative"><button type="button" data-testid="add-override-toggle" class="flex items-center gap-1.5 rounded-full border border-dashed border-stone-200 px-3 py-1.5 text-[12px] font-bold whitespace-nowrap text-stone-500 transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-900">`);
+        Plus($$renderer3, { class: "h-3 w-3" });
+        $$renderer3.push(`<!----> Add override...</button> `);
+        $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--></div>`);
+      } else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--> `);
+      if (showPostOptions() && !editLocked()) {
+        $$renderer3.push(`<!--[0--><div class="mx-1 hidden h-4 w-px bg-stone-200 sm:block"></div> <div class="post-options-container min-w-0 sm:relative" data-testid="post-options"><button type="button" data-testid="post-options-toggle"${attr("aria-expanded", isPostOptionsOpen)}${attr_class(`flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-bold whitespace-nowrap transition-colors hover:border-stone-300 hover:bg-stone-100 hover:text-stone-900 ${postOptionsError() ? "border-red-300 text-red-600" : "border-stone-200 text-stone-500"}`)}>`);
+        Settings($$renderer3, { class: "h-3 w-3 shrink-0" });
+        $$renderer3.push(`<!----> Options `);
+        if (postOptionsSummary()) $$renderer3.push(`<!--[0--><span class="max-w-[12rem] truncate font-medium" data-testid="post-options-summary">\xB7 ${escape_html(postOptionsSummary())}</span>`);
+        else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--></button> `);
+        $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--></div>`);
+      } else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--> `);
+      if (canShare()) {
+        $$renderer3.push(`<!--[0--><div class="ml-auto">`);
+        SharePreview($$renderer3, {
+          draftId,
+          ensureSaved: persistForAction
+        });
+        $$renderer3.push(`<!----></div>`);
+      } else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--> `);
+      if (saveIndicator()) {
+        $$renderer3.push(`<!--[0--><p data-testid="save-status" title="Saves as you type \xB7 \u2318/Ctrl + S saves now"${attr_class(`${canShare() ? "" : "ml-auto"} flex items-center gap-1 text-[12px] font-bold whitespace-nowrap ${saveIndicator() === "failed" ? "text-red-600" : "text-stone-500"}`)}>`);
+        if (saveIndicator() === "failed") $$renderer3.push(`<!--[0-->Not saved \xB7 <button type="button"${attr("disabled", saving, true)} class="-my-3 inline-flex min-h-11 items-center underline-offset-2 hover:underline disabled:opacity-50">Retry</button>`);
+        else if (saveIndicator() === "saving") $$renderer3.push(`<!--[1-->Saving\u2026`);
         else {
-          $$renderer2.push("<!--[-1-->");
-          User($$renderer2, { class: "h-4 w-4" });
+          $$renderer3.push("<!--[-1-->");
+          Check2($$renderer3, { class: "h-3.5 w-3.5" });
+          $$renderer3.push(`<!----> Saved`);
         }
-        $$renderer2.push(`<!--]--></span>`);
-      }
-      $$renderer2.push(`<!--]--> `);
-      if (index23 < segments().length - 1) $$renderer2.push(`<!--[0--><div class="absolute top-10 bottom-[-24px] left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-stone-200/80"></div>`);
-      else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--></div> <div${attr("data-testid", `segment-card-${stringify3(index23)}`)} role="group"${attr("aria-label", `Post ${stringify3(index23 + 1)}`)}${attr("data-drop-target", dropTarget === index23 ? "" : void 0)}${attr_class(`flex min-w-0 flex-1 flex-col rounded-[1.5rem] border border-stone-200/80 bg-white p-5 shadow-[0_4px_24px_-8px_rgb(28_25_23/0.06)] transition-all focus-within:border-stone-500 focus-within:shadow-[0_8px_30px_-12px_rgb(28_25_23/0.12)] focus-within:ring-2 focus-within:ring-stone-900/10 ${dropTarget === index23 ? "border-stone-900 ring-2 ring-stone-900/15" : ""}`)}>`);
-      if (dropTarget === index23) $$renderer2.push(`<!--[0--><div class="pointer-events-none relative h-0"><span class="absolute -top-2 right-0 rounded-full bg-stone-900 px-2.5 py-1 text-[11px] font-bold text-white">Drop to attach</span></div>`);
-      else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> <textarea${attr("data-segment-index", index23)}${attr("data-testid", `segment-input-${stringify3(index23)}`)}${attr("readonly", editLocked(), true)}${attr("placeholder", index23 === 0 ? "What's happening?" : "Add another post...")}${attr("aria-label", index23 === 0 ? "Post text" : `Post ${index23 + 1} text`)} class="w-full resize-none bg-transparent text-[15px] font-medium text-stone-900 placeholder:text-stone-500 focus:outline-none pointer-coarse:text-base" rows="1">`);
-      const $$body = escape_html(hiddenQuote(index23)?.visible ?? segment);
-      if ($$body) $$renderer2.push(`${$$body}`);
-      $$renderer2.push(`</textarea> `);
-      if (segMedia.length > 0 || jobsFor(index23).length > 0) {
-        $$renderer2.push("<!--[0-->");
-        const job = jobsFor(index23)[0];
-        $$renderer2.push(`<div class="mt-3"${attr("data-testid", `segment-media-${stringify3(index23)}`)}>`);
-        {
-          let toolbar2 = function($$renderer3, m) {
-            const hasAlt = Boolean((m.altText || "").trim());
+        $$renderer3.push(`<!--]--></p>`);
+      } else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--></div> <div class="relative flex-1"><div class="flex flex-col gap-6"><!--[-->`);
+      const each_array_3 = ensure_array_like(segments());
+      for (let index23 = 0, $$length = each_array_3.length; index23 < $$length; index23++) {
+        let segment = each_array_3[index23];
+        const segLen = countForCard(segment);
+        const isOver = segLen > maxChars();
+        const segMedia = cardMedia(index23);
+        const quote = cardQuote(index23);
+        const strayLinks = xQuoteActive() ? strayXPostLinks(segment) : [];
+        $$renderer3.push(`<div class="group relative flex gap-4 sm:gap-6"><div class="relative z-10 hidden flex-shrink-0 flex-col items-center sm:flex">`);
+        if (avatarSrc() && failedAvatarSrc !== avatarSrc()) $$renderer3.push(`<!--[0--><img${attr("src", avatarSrc())} alt="Avatar" referrerpolicy="no-referrer" class="relative z-10 h-10 w-10 rounded-full border-[3px] border-stone-50 bg-white object-cover shadow-sm" onerror="this.__e=event"/>`);
+        else {
+          $$renderer3.push(`<!--[-1--><span class="relative z-10 flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-stone-50 bg-stone-200 text-[11px] font-bold text-stone-700 shadow-sm" aria-hidden="true">`);
+          if (avatarInitials()) $$renderer3.push(`<!--[0-->${escape_html(avatarInitials())}`);
+          else {
+            $$renderer3.push("<!--[-1-->");
+            User($$renderer3, { class: "h-4 w-4" });
+          }
+          $$renderer3.push(`<!--]--></span>`);
+        }
+        $$renderer3.push(`<!--]--> `);
+        if (index23 < segments().length - 1) $$renderer3.push(`<!--[0--><div class="absolute top-10 bottom-[-24px] left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-stone-200/80"></div>`);
+        else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--></div> <div${attr("data-testid", `segment-card-${stringify3(index23)}`)} role="group"${attr("aria-label", `Post ${stringify3(index23 + 1)}`)}${attr("data-drop-target", dropTarget === index23 ? "" : void 0)}${attr_class(`flex min-w-0 flex-1 flex-col rounded-[1.5rem] border border-stone-200/80 bg-white p-5 shadow-[0_4px_24px_-8px_rgb(28_25_23/0.06)] transition-all focus-within:border-stone-500 focus-within:shadow-[0_8px_30px_-12px_rgb(28_25_23/0.12)] focus-within:ring-2 focus-within:ring-stone-900/10 ${dropTarget === index23 ? "border-stone-900 ring-2 ring-stone-900/15" : ""}`)}>`);
+        if (dropTarget === index23) $$renderer3.push(`<!--[0--><div class="pointer-events-none relative h-0"><span class="absolute -top-2 right-0 rounded-full bg-stone-900 px-2.5 py-1 text-[11px] font-bold text-white">Drop to attach</span></div>`);
+        else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> <textarea${attr("data-segment-index", index23)}${attr("data-testid", `segment-input-${stringify3(index23)}`)}${attr("readonly", editLocked(), true)}${attr("placeholder", index23 === 0 ? "What's happening?" : "Add another post...")}${attr("aria-label", index23 === 0 ? "Post text" : `Post ${index23 + 1} text`)} class="w-full resize-none bg-transparent text-[15px] font-medium text-stone-900 placeholder:text-stone-500 focus:outline-none pointer-coarse:text-base" rows="1">`);
+        const $$body = escape_html(hiddenQuote(index23)?.visible ?? segment);
+        if ($$body) $$renderer3.push(`${$$body}`);
+        $$renderer3.push(`</textarea> `);
+        if (segMedia.length > 0 || jobsFor(index23).length > 0) {
+          $$renderer3.push("<!--[0-->");
+          const job = jobsFor(index23)[0];
+          $$renderer3.push(`<div class="mt-3"${attr("data-testid", `segment-media-${stringify3(index23)}`)}>`);
+          {
+            let toolbar2 = function($$renderer4, m) {
+              const hasAlt = Boolean((m.altText || "").trim());
+              const kind = isVideoItem(m) ? "video" : "image";
+              $$renderer4.push(`<button type="button"${attr("data-testid", `alt-toggle-${stringify3(m.id)}`)}${attr_class(`relative min-h-7 rounded-full px-2.5 text-[11px] font-bold tracking-wide shadow-sm backdrop-blur-sm pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-[''] ${hasAlt ? "bg-black/60 text-white hover:bg-black/75" : "bg-amber-400 text-black hover:bg-amber-300"}`)}${attr("title", hasAlt ? "Edit alt text" : "Add alt text (accessibility)")}${attr("aria-label", `${hasAlt ? "Edit" : "Add"} alt text for ${kind} ${index23 + 1}`)}>ALT</button> `);
+              if (!editLocked() && isVideoItem(m)) $$renderer4.push(`<!--[0--><button type="button"${attr("data-testid", `video-cover-${stringify3(m.id)}`)} class="relative min-h-7 rounded-full bg-black/60 px-2.5 text-[11px] font-bold tracking-wide text-white shadow-sm backdrop-blur-sm hover:bg-black/75 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-['']" title="Choose the cover"${attr("aria-label", `Choose the cover for video ${index23 + 1}`)}>COVER</button>`);
+              else $$renderer4.push("<!--[-1-->");
+              $$renderer4.push(`<!--]--> `);
+              if (!editLocked()) {
+                $$renderer4.push(`<!--[0--><button type="button"${attr("data-testid", `remove-media-${stringify3(m.id)}`)} class="relative flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white shadow-sm backdrop-blur-sm hover:bg-black/75 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-['']"${attr("title", `Remove ${kind} ${index23 + 1}`)}${attr("aria-label", `Remove ${kind} ${index23 + 1}`)}>`);
+                X($$renderer4, { class: "h-3.5 w-3.5" });
+                $$renderer4.push(`<!----></button>`);
+              } else $$renderer4.push("<!--[-1-->");
+              $$renderer4.push(`<!--]-->`);
+            };
+            var toolbar = toolbar2;
+            __name(toolbar2, "toolbar");
+            MediaPreview($$renderer3, {
+              items: segMedia,
+              maxHeight: 400,
+              extra: Math.max(0, segMedia.length - 4),
+              progress: job && !segMedia.length ? {
+                label: `${job.phase === "uploading" ? "Uploading" : job.phase === "converting" ? "Converting" : "Reading"} ${Math.round(job.progress * 100)}%`,
+                fraction: job.progress,
+                onCancel: /* @__PURE__ */ __name(() => job.controller.abort(), "onCancel"),
+                cancelLabel: `Cancel the video for post ${index23 + 1}`,
+                testId: `video-progress-${index23}`,
+                cancelTestId: `video-cancel-${index23}`
+              } : null,
+              toolbar: toolbar2,
+              $$slots: { toolbar: true }
+            });
+          }
+          $$renderer3.push(`<!----></div>`);
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> `);
+        if (pendingUploads.some((u) => u.segmentIndex === index23)) {
+          $$renderer3.push(`<!--[0--><ul class="mt-3 grid grid-cols-4 gap-2"${attr("data-testid", `upload-tiles-${stringify3(index23)}`)}><!--[-->`);
+          const each_array_4 = ensure_array_like(pendingUploads.filter((u) => u.segmentIndex === index23));
+          for (let $$index_3 = 0, $$length2 = each_array_4.length; $$index_3 < $$length2; $$index_3++) {
+            let u = each_array_4[$$index_3];
+            $$renderer3.push(`<li class="relative aspect-square overflow-hidden rounded-xl border border-stone-200 bg-stone-100" data-testid="upload-file"${attr("title", u.error ?? `Uploading ${u.file.name}`)}><img${attr("src", u.preview)} alt=""${attr_class(`h-full w-full object-cover ${u.error ? "opacity-25" : "opacity-60"}`)}/> `);
+            if (u.error) $$renderer3.push(`<!--[0--><div class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-1.5 text-center" role="alert"><span class="line-clamp-2 text-[11px] leading-tight font-bold text-red-700">Couldn't upload ${escape_html(u.file.name)}</span> <span class="flex gap-1"><button type="button" data-testid="upload-retry" class="relative rounded-full bg-stone-900 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-stone-700 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-['']">Retry</button> <button type="button" data-testid="upload-dismiss" class="relative rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-stone-700 ring-1 ring-stone-200 hover:bg-stone-50 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-['']">Remove</button></span></div>`);
+            else $$renderer3.push(`<!--[-1--><div class="absolute inset-x-2 bottom-2 h-1.5 overflow-hidden rounded-full bg-white/80 shadow-sm" role="progressbar"${attr("aria-label", `Uploading ${u.file.name}`)}${attr("aria-valuemin", 0)}${attr("aria-valuemax", 100)}${attr("aria-valuenow", Math.round(u.fraction * 100))}><div class="h-full rounded-full bg-stone-900 transition-[width] duration-200"${attr_style(`width: ${stringify3(Math.max(4, Math.round(u.fraction * 100)))}%`)}></div></div>`);
+            $$renderer3.push(`<!--]--></li>`);
+          }
+          $$renderer3.push(`<!--]--></ul>`);
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> `);
+        if (uploadingSegment === index23 && uploadingLabel) {
+          $$renderer3.push(`<!--[0--><div class="mt-3 flex items-center gap-2 rounded-xl border border-dashed border-stone-200 bg-stone-50 px-3 py-3 text-[12px] font-bold text-stone-500" role="status"${attr("data-testid", `upload-tile-${stringify3(index23)}`)}>`);
+          Loader_circle($$renderer3, { class: "h-4 w-4 animate-spin" });
+          $$renderer3.push(`<!----> ${escape_html(uploadingLabel)}</div>`);
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> <!--[-->`);
+        const each_array_5 = ensure_array_like(segMedia);
+        for (let $$index_4 = 0, $$length2 = each_array_5.length; $$index_4 < $$length2; $$index_4++) {
+          let m = each_array_5[$$index_4];
+          if (altOpen[m.id]) {
+            $$renderer3.push("<!--[0-->");
             const kind = isVideoItem(m) ? "video" : "image";
-            $$renderer3.push(`<button type="button"${attr("data-testid", `alt-toggle-${stringify3(m.id)}`)}${attr_class(`relative min-h-7 rounded-full px-2.5 text-[11px] font-bold tracking-wide shadow-sm backdrop-blur-sm pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-[''] ${hasAlt ? "bg-black/60 text-white hover:bg-black/75" : "bg-amber-400 text-black hover:bg-amber-300"}`)}${attr("title", hasAlt ? "Edit alt text" : "Add alt text (accessibility)")}${attr("aria-label", `${hasAlt ? "Edit" : "Add"} alt text for ${kind} ${index23 + 1}`)}>ALT</button> `);
-            if (!editLocked() && isVideoItem(m)) $$renderer3.push(`<!--[0--><button type="button"${attr("data-testid", `video-cover-${stringify3(m.id)}`)} class="relative min-h-7 rounded-full bg-black/60 px-2.5 text-[11px] font-bold tracking-wide text-white shadow-sm backdrop-blur-sm hover:bg-black/75 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-['']" title="Choose the cover"${attr("aria-label", `Choose the cover for video ${index23 + 1}`)}>COVER</button>`);
+            const altLength = (m.altText || "").length;
+            const altLimit = altLimitFor(kind, altDestinations());
+            const cutNote = altCutNote(altLength, kind, altDestinations());
+            $$renderer3.push(`<div class="mt-2 rounded-xl border border-stone-200/80 bg-white p-2 shadow-sm" data-alt-editor=""><textarea${attr("data-testid", `media-alt-${stringify3(m.id)}`)}${attr("id", `media-alt-${stringify3(m.id)}`)} rows="2"${attr("maxlength", MAX_ALT_LENGTH)}${attr("readonly", editLocked(), true)}${attr("placeholder", kind === "video" ? "Describe this video\u2026" : "Describe this image\u2026")}${attr("aria-label", `Alt text for ${kind} ${index23 + 1}`)}${attr("aria-describedby", `media-alt-count-${stringify3(m.id)}`)} class="block field-sizing-content max-h-48 min-h-12 w-full resize-none rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-[12px] leading-snug font-medium text-stone-900 focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base">`);
+            const $$body_1 = escape_html(m.altText || "");
+            if ($$body_1) $$renderer3.push(`${$$body_1}`);
+            $$renderer3.push(`</textarea> <div class="mt-1 flex items-start justify-between gap-3"><p${attr("id", `media-alt-count-${stringify3(m.id)}`)}${attr("data-testid", `media-alt-count-${stringify3(m.id)}`)}${attr_class(`text-[11px] font-semibold tabular-nums ${altLimit !== null && altLength > altLimit ? "text-amber-700" : "text-stone-400"}`)}>${escape_html(altLength.toLocaleString("en-US"))} / ${escape_html(MAX_ALT_LENGTH.toLocaleString("en-US"))} `);
+            if (cutNote) $$renderer3.push(`<!--[0--><span class="font-bold">\xB7 ${escape_html(cutNote)}</span>`);
             else $$renderer3.push("<!--[-1-->");
-            $$renderer3.push(`<!--]--> `);
-            if (!editLocked()) {
-              $$renderer3.push(`<!--[0--><button type="button"${attr("data-testid", `remove-media-${stringify3(m.id)}`)} class="relative flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white shadow-sm backdrop-blur-sm hover:bg-black/75 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-['']"${attr("title", `Remove ${kind} ${index23 + 1}`)}${attr("aria-label", `Remove ${kind} ${index23 + 1}`)}>`);
-              X($$renderer3, { class: "h-3.5 w-3.5" });
-              $$renderer3.push(`<!----></button>`);
+            $$renderer3.push(`<!--]--></p> <button type="button"${attr("data-testid", `alt-done-${stringify3(m.id)}`)} class="shrink-0 text-[11px] font-bold text-stone-900 hover:underline">Done</button></div></div>`);
+          } else $$renderer3.push("<!--[-1-->");
+          $$renderer3.push(`<!--]-->`);
+        }
+        $$renderer3.push(`<!--]--> `);
+        MediaFit($$renderer3, {
+          problems: cardFit(index23),
+          onUncheck: editLocked() ? void 0 : uncheckPlatform,
+          testId: `media-fit-${stringify3(index23)}`
+        });
+        $$renderer3.push(`<!----> `);
+        if (quote) {
+          $$renderer3.push("<!--[0-->");
+          XQuoteCard($$renderer3, {
+            url: quote.url,
+            onRemove: editLocked() ? void 0 : () => removeQuote(index23),
+            otherPlatforms: quoteLinkPlatforms(),
+            onOnlyOnX: !editLocked() && canQuoteOnlyOnX(index23) ? () => quoteOnlyOnX(index23) : void 0,
+            withheldFrom: xWithheldFrom(),
+            onShareWithAll: !editLocked() && sharedQuote(index23) ? () => shareQuoteWithAll(index23) : void 0
+          });
+        } else {
+          $$renderer3.push("<!--[-1-->");
+          LinkPreview($$renderer3, {
+            text: segment,
+            hasMedia: segMedia.length > 0
+          });
+        }
+        $$renderer3.push(`<!--]--> `);
+        if (xQuoteActive() && counters().x.max > X_FOLD && xWeightedLength(segment) > X_FOLD) $$renderer3.push(`<!--[0--><p class="mt-3 text-[12px] font-medium text-stone-500"${attr("data-testid", `x-fold-${stringify3(index23)}`)}>X shows about the first ${escape_html(X_FOLD)} characters, then Show more.</p>`);
+        else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> `);
+        if (strayLinks.length > 0 && !editLocked()) {
+          $$renderer3.push(`<!--[0--><div class="mt-3 flex flex-col gap-2 rounded-xl border border-amber-200/70 bg-amber-50/60 px-3 py-2" data-testid="x-quote-stray"><p class="text-[12px] font-medium text-amber-900">`);
+          if (quote) $$renderer3.push(`<!--[0-->X quotes one post, so ${escape_html(strayLinks.length === 1 ? "this other X link shows" : "these other X links show")} as a plain link.${escape_html(tabSupportsThreads() ? " To quote both, give each its own post with + Thread." : "")}`);
+          else $$renderer3.push(`<!--[-1-->X only quotes a link at the very end, so ${escape_html(strayLinks.length === 1 ? "this X link shows" : "these X links show")} as a plain link.`);
+          $$renderer3.push(`<!--]--></p> <div class="flex flex-wrap gap-2"><!--[-->`);
+          const each_array_6 = ensure_array_like(strayLinks);
+          for (let $$index_5 = 0, $$length2 = each_array_6.length; $$index_5 < $$length2; $$index_5++) {
+            let link = each_array_6[$$index_5];
+            const author = parseXPostUrl(link.url)?.handle;
+            $$renderer3.push(`<button type="button" data-testid="x-quote-make" class="max-w-full truncate rounded-full border border-amber-300 bg-white px-3 py-1 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100">`);
+            if (author) $$renderer3.push(`<!--[0-->Quote @${escape_html(author)}'s post${escape_html(quote ? " instead" : "")}`);
+            else $$renderer3.push(`<!--[-1-->${escape_html(quote ? "Quote this post instead" : "Make it the quote")}`);
+            $$renderer3.push(`<!--]--></button>`);
+          }
+          $$renderer3.push(`<!--]--></div></div>`);
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> <div class="mt-3 flex items-center justify-between border-t border-stone-100 pt-3"><div class="flex items-center gap-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">`);
+        if (!editLocked()) {
+          $$renderer3.push("<!--[0-->");
+          if (tabSupportsThreads()) {
+            $$renderer3.push("<!--[0-->");
+            if (index23 === segments().length - 1) {
+              $$renderer3.push(`<!--[0--><button type="button" data-testid="add-thread-post" class="flex items-center gap-1.5 rounded-full border border-stone-100 bg-stone-50 px-3 py-1.5 text-[12px] font-bold text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900">`);
+              Plus($$renderer3, { class: "h-3.5 w-3.5" });
+              $$renderer3.push(`<!----> Thread</button>`);
             } else $$renderer3.push("<!--[-1-->");
             $$renderer3.push(`<!--]-->`);
-          };
-          var toolbar = toolbar2;
-          __name(toolbar2, "toolbar");
-          MediaPreview($$renderer2, {
-            items: segMedia,
-            maxHeight: 400,
-            extra: Math.max(0, segMedia.length - 4),
-            progress: job && !segMedia.length ? {
-              label: `${job.phase === "uploading" ? "Uploading" : job.phase === "converting" ? "Converting" : "Reading"} ${Math.round(job.progress * 100)}%`,
-              fraction: job.progress,
-              onCancel: /* @__PURE__ */ __name(() => job.controller.abort(), "onCancel"),
-              cancelLabel: `Cancel the video for post ${index23 + 1}`,
-              testId: `video-progress-${index23}`,
-              cancelTestId: `video-cancel-${index23}`
-            } : null,
-            toolbar: toolbar2,
-            $$slots: { toolbar: true }
-          });
-        }
-        $$renderer2.push(`<!----></div>`);
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> `);
-      if (pendingUploads.some((u) => u.segmentIndex === index23)) {
-        $$renderer2.push(`<!--[0--><ul class="mt-3 grid grid-cols-4 gap-2"${attr("data-testid", `upload-tiles-${stringify3(index23)}`)}><!--[-->`);
-        const each_array_4 = ensure_array_like(pendingUploads.filter((u) => u.segmentIndex === index23));
-        for (let $$index_3 = 0, $$length2 = each_array_4.length; $$index_3 < $$length2; $$index_3++) {
-          let u = each_array_4[$$index_3];
-          $$renderer2.push(`<li class="relative aspect-square overflow-hidden rounded-xl border border-stone-200 bg-stone-100" data-testid="upload-file"${attr("title", u.error ?? `Uploading ${u.file.name}`)}><img${attr("src", u.preview)} alt=""${attr_class(`h-full w-full object-cover ${u.error ? "opacity-25" : "opacity-60"}`)}/> `);
-          if (u.error) $$renderer2.push(`<!--[0--><div class="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-1.5 text-center" role="alert"><span class="line-clamp-2 text-[11px] leading-tight font-bold text-red-700">Couldn't upload ${escape_html(u.file.name)}</span> <span class="flex gap-1"><button type="button" data-testid="upload-retry" class="relative rounded-full bg-stone-900 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-stone-700 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-['']">Retry</button> <button type="button" data-testid="upload-dismiss" class="relative rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-stone-700 ring-1 ring-stone-200 hover:bg-stone-50 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 pointer-coarse:after:content-['']">Remove</button></span></div>`);
-          else $$renderer2.push(`<!--[-1--><div class="absolute inset-x-2 bottom-2 h-1.5 overflow-hidden rounded-full bg-white/80 shadow-sm" role="progressbar"${attr("aria-label", `Uploading ${u.file.name}`)}${attr("aria-valuemin", 0)}${attr("aria-valuemax", 100)}${attr("aria-valuenow", Math.round(u.fraction * 100))}><div class="h-full rounded-full bg-stone-900 transition-[width] duration-200"${attr_style(`width: ${stringify3(Math.max(4, Math.round(u.fraction * 100)))}%`)}></div></div>`);
-          $$renderer2.push(`<!--]--></li>`);
-        }
-        $$renderer2.push(`<!--]--></ul>`);
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> `);
-      if (uploadingSegment === index23 && uploadingLabel) {
-        $$renderer2.push(`<!--[0--><div class="mt-3 flex items-center gap-2 rounded-xl border border-dashed border-stone-200 bg-stone-50 px-3 py-3 text-[12px] font-bold text-stone-500" role="status"${attr("data-testid", `upload-tile-${stringify3(index23)}`)}>`);
-        Loader_circle($$renderer2, { class: "h-4 w-4 animate-spin" });
-        $$renderer2.push(`<!----> ${escape_html(uploadingLabel)}</div>`);
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> <!--[-->`);
-      const each_array_5 = ensure_array_like(segMedia);
-      for (let $$index_4 = 0, $$length2 = each_array_5.length; $$index_4 < $$length2; $$index_4++) {
-        let m = each_array_5[$$index_4];
-        if (altOpen[m.id]) {
-          $$renderer2.push("<!--[0-->");
-          const kind = isVideoItem(m) ? "video" : "image";
-          const altLength = (m.altText || "").length;
-          const altLimit = altLimitFor(kind, altDestinations());
-          const cutNote = altCutNote(altLength, kind, altDestinations());
-          $$renderer2.push(`<div class="mt-2 rounded-xl border border-stone-200/80 bg-white p-2 shadow-sm" data-alt-editor=""><textarea${attr("data-testid", `media-alt-${stringify3(m.id)}`)}${attr("id", `media-alt-${stringify3(m.id)}`)} rows="2"${attr("maxlength", MAX_ALT_LENGTH)}${attr("readonly", editLocked(), true)}${attr("placeholder", kind === "video" ? "Describe this video\u2026" : "Describe this image\u2026")}${attr("aria-label", `Alt text for ${kind} ${index23 + 1}`)}${attr("aria-describedby", `media-alt-count-${stringify3(m.id)}`)} class="block field-sizing-content max-h-48 min-h-12 w-full resize-none rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-[12px] leading-snug font-medium text-stone-900 focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base">`);
-          const $$body_1 = escape_html(m.altText || "");
-          if ($$body_1) $$renderer2.push(`${$$body_1}`);
-          $$renderer2.push(`</textarea> <div class="mt-1 flex items-start justify-between gap-3"><p${attr("id", `media-alt-count-${stringify3(m.id)}`)}${attr("data-testid", `media-alt-count-${stringify3(m.id)}`)}${attr_class(`text-[11px] font-semibold tabular-nums ${altLimit !== null && altLength > altLimit ? "text-amber-700" : "text-stone-400"}`)}>${escape_html(altLength.toLocaleString("en-US"))} / ${escape_html(MAX_ALT_LENGTH.toLocaleString("en-US"))} `);
-          if (cutNote) $$renderer2.push(`<!--[0--><span class="font-bold">\xB7 ${escape_html(cutNote)}</span>`);
-          else $$renderer2.push("<!--[-1-->");
-          $$renderer2.push(`<!--]--></p> <button type="button"${attr("data-testid", `alt-done-${stringify3(m.id)}`)} class="shrink-0 text-[11px] font-bold text-stone-900 hover:underline">Done</button></div></div>`);
-        } else $$renderer2.push("<!--[-1-->");
-        $$renderer2.push(`<!--]-->`);
+          } else $$renderer3.push("<!--[-1-->");
+          $$renderer3.push(`<!--]--> `);
+          if (segments().length > 1) {
+            $$renderer3.push(`<!--[0--><button type="button"${attr("data-testid", `remove-segment-${stringify3(index23)}`)} class="flex items-center justify-center rounded-lg p-1.5 text-red-600 transition-colors hover:bg-red-50 hover:text-red-700" title="Remove post from thread" aria-label="Remove post from thread">`);
+            Trash($$renderer3, { class: "h-3.5 w-3.5" });
+            $$renderer3.push(`<!----></button>`);
+          } else if (index23 === 0 && canDiscard()) {
+            $$renderer3.push(`<!--[1--><button type="button" data-testid="discard-draft" class="flex items-center justify-center rounded-lg p-1.5 text-red-600 transition-colors hover:bg-red-50 hover:text-red-700"${attr("title", discardCopy().label)}${attr("aria-label", discardCopy().label)}>`);
+            Trash($$renderer3, { class: "h-3.5 w-3.5" });
+            $$renderer3.push(`<!----></button>`);
+          } else $$renderer3.push("<!--[-1-->");
+          $$renderer3.push(`<!--]-->`);
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--></div> <div class="quote-picker-container relative flex items-center gap-3">`);
+        if (xQuoteActive() && !quote && !editLocked()) {
+          $$renderer3.push(`<!--[0--><button type="button"${attr("data-testid", `quote-post-${stringify3(index23)}`)}${attr_class(`flex items-center justify-center rounded-lg p-1.5 text-stone-500 opacity-0 transition-all group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-stone-50 hover:text-stone-900 pointer-coarse:opacity-100 ${quotePickerFor === index23 ? "opacity-100" : ""}`)}${attr("aria-label", `Quote one of your X posts in post ${index23 + 1}`)}${attr("aria-expanded", quotePickerFor === index23)} title="Quote one of your X posts">`);
+          Quote($$renderer3, { class: "h-4 w-4" });
+          $$renderer3.push(`<!----></button> `);
+          if (quotePickerFor === index23) {
+            $$renderer3.push(`<!--[0--><div class="absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-3rem)] scroll-mb-32 rounded-[1rem] border border-stone-200/80 bg-white p-2 shadow-[0_16px_40px_-12px_rgb(28_25_23/0.15)] after:pointer-events-none after:absolute after:top-full after:left-0 after:h-32 after:w-px after:content-['']" role="dialog" aria-label="Quote one of your X posts" data-testid="quote-picker"><div class="mb-1 px-2 py-1"><span class="text-[10px] font-bold tracking-widest text-stone-500 uppercase">Your X posts</span></div> `);
+            $$renderer3.push(`<!--[1--><p class="px-2 py-2 text-[12px] font-medium text-stone-500">Loading\u2026</p>`);
+            $$renderer3.push(`<!--]--></div>`);
+          } else $$renderer3.push("<!--[-1-->");
+          $$renderer3.push(`<!--]-->`);
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> `);
+        if (!editLocked()) {
+          $$renderer3.push(`<!--[0--><button type="button"${attr("data-testid", `attach-image-${stringify3(index23)}`)}${attr("disabled", uploadingSegment === index23, true)} class="flex items-center justify-center rounded-lg p-1.5 text-stone-500 opacity-0 transition-all group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-stone-50 hover:text-stone-900 disabled:opacity-40 pointer-coarse:p-2.5 pointer-coarse:opacity-100"${attr("aria-label", uploadingSegment === index23 ? `Uploading to post ${index23 + 1}` : `Add image to post ${index23 + 1}`)}${attr("title", uploadingSegment === index23 ? "Uploading\u2026" : "Add image")}>`);
+          Image($$renderer3, { class: "h-4 w-4" });
+          $$renderer3.push(`<!----></button> <input type="file"${attr("accept", ACCEPTED_MEDIA)} multiple="" class="hidden"${attr("data-testid", `file-input-${stringify3(index23)}`)}/> <button type="button"${attr("data-testid", `library-${stringify3(index23)}`)}${attr("disabled", uploadingSegment === index23, true)} class="flex items-center justify-center rounded-lg p-1.5 text-stone-500 opacity-0 transition-all group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-stone-50 hover:text-stone-900 disabled:opacity-40 pointer-coarse:p-2.5 pointer-coarse:opacity-100"${attr("aria-label", `Choose from your media for post ${index23 + 1}`)} title="Your media">`);
+          Images($$renderer3, { class: "h-4 w-4" });
+          $$renderer3.push(`<!----></button>`);
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> <div${attr("data-testid", `segment-count-${stringify3(index23)}`)}${attr("title", limitPlatform() === "generic" ? void 0 : `${platformName(limitPlatform())} limit: ${maxChars()}`)}${attr_class(`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wider transition-colors ${isOver ? "border border-red-100 bg-red-50 text-red-600" : "border border-stone-100 bg-stone-50 text-stone-500"}`)}>`);
+        if (limitMark()) $$renderer3.push(`<!--[0--><svg aria-hidden="true" viewBox="0 0 24 24" class="hidden h-3 w-3 sm:block" fill="currentColor"><path${attr("d", limitMark())}></path></svg>`);
+        else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> ${escape_html(segLen)}/${escape_html(maxChars())}</div></div></div></div></div>`);
       }
-      $$renderer2.push(`<!--]--> `);
-      MediaFit($$renderer2, {
-        problems: cardFit(index23),
-        onUncheck: editLocked() ? void 0 : uncheckPlatform,
-        testId: `media-fit-${stringify3(index23)}`
-      });
-      $$renderer2.push(`<!----> `);
-      if (quote) {
-        $$renderer2.push("<!--[0-->");
-        XQuoteCard($$renderer2, {
-          url: quote.url,
-          onRemove: editLocked() ? void 0 : () => removeQuote(index23),
-          otherPlatforms: quoteLinkPlatforms(),
-          onOnlyOnX: !editLocked() && canQuoteOnlyOnX(index23) ? () => quoteOnlyOnX(index23) : void 0,
-          withheldFrom: xWithheldFrom(),
-          onShareWithAll: !editLocked() && sharedQuote(index23) ? () => shareQuoteWithAll(index23) : void 0
-        });
-      } else {
-        $$renderer2.push("<!--[-1-->");
-        LinkPreview($$renderer2, {
-          text: segment,
-          hasMedia: segMedia.length > 0
-        });
-      }
-      $$renderer2.push(`<!--]--> `);
-      if (xQuoteActive() && counters().x.max > X_FOLD && xWeightedLength(segment) > X_FOLD) $$renderer2.push(`<!--[0--><p class="mt-3 text-[12px] font-medium text-stone-500"${attr("data-testid", `x-fold-${stringify3(index23)}`)}>X shows about the first ${escape_html(X_FOLD)} characters, then Show more.</p>`);
-      else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> `);
-      if (strayLinks.length > 0 && !editLocked()) {
-        $$renderer2.push(`<!--[0--><div class="mt-3 flex flex-col gap-2 rounded-xl border border-amber-200/70 bg-amber-50/60 px-3 py-2" data-testid="x-quote-stray"><p class="text-[12px] font-medium text-amber-900">`);
-        if (quote) $$renderer2.push(`<!--[0-->X quotes one post, so ${escape_html(strayLinks.length === 1 ? "this other X link shows" : "these other X links show")} as a plain link.${escape_html(tabSupportsThreads() ? " To quote both, give each its own post with + Thread." : "")}`);
-        else $$renderer2.push(`<!--[-1-->X only quotes a link at the very end, so ${escape_html(strayLinks.length === 1 ? "this X link shows" : "these X links show")} as a plain link.`);
-        $$renderer2.push(`<!--]--></p> <div class="flex flex-wrap gap-2"><!--[-->`);
-        const each_array_6 = ensure_array_like(strayLinks);
-        for (let $$index_5 = 0, $$length2 = each_array_6.length; $$index_5 < $$length2; $$index_5++) {
-          let link = each_array_6[$$index_5];
-          const author = parseXPostUrl(link.url)?.handle;
-          $$renderer2.push(`<button type="button" data-testid="x-quote-make" class="max-w-full truncate rounded-full border border-amber-300 bg-white px-3 py-1 text-[11px] font-bold text-amber-900 transition-colors hover:bg-amber-100">`);
-          if (author) $$renderer2.push(`<!--[0-->Quote @${escape_html(author)}'s post${escape_html(quote ? " instead" : "")}`);
-          else $$renderer2.push(`<!--[-1-->${escape_html(quote ? "Quote this post instead" : "Make it the quote")}`);
-          $$renderer2.push(`<!--]--></button>`);
-        }
-        $$renderer2.push(`<!--]--></div></div>`);
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> <div class="mt-3 flex items-center justify-between border-t border-stone-100 pt-3"><div class="flex items-center gap-2 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">`);
+      $$renderer3.push(`<!--]--></div></div> `);
       if (!editLocked()) {
-        $$renderer2.push("<!--[0-->");
-        if (tabSupportsThreads()) {
-          $$renderer2.push("<!--[0-->");
-          if (index23 === segments().length - 1) {
-            $$renderer2.push(`<!--[0--><button type="button" data-testid="add-thread-post" class="flex items-center gap-1.5 rounded-full border border-stone-100 bg-stone-50 px-3 py-1.5 text-[12px] font-bold text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900">`);
-            Plus($$renderer2, { class: "h-3.5 w-3.5" });
-            $$renderer2.push(`<!----> Thread</button>`);
-          } else $$renderer2.push("<!--[-1-->");
-          $$renderer2.push(`<!--]-->`);
-        } else $$renderer2.push("<!--[-1-->");
-        $$renderer2.push(`<!--]--> `);
-        if (segments().length > 1) {
-          $$renderer2.push(`<!--[0--><button type="button"${attr("data-testid", `remove-segment-${stringify3(index23)}`)} class="flex items-center justify-center rounded-lg p-1.5 text-red-600 transition-colors hover:bg-red-50 hover:text-red-700" title="Remove post from thread" aria-label="Remove post from thread">`);
-          Trash($$renderer2, { class: "h-3.5 w-3.5" });
-          $$renderer2.push(`<!----></button>`);
-        } else if (index23 === 0 && canDiscard()) {
-          $$renderer2.push(`<!--[1--><button type="button" data-testid="discard-draft" class="flex items-center justify-center rounded-lg p-1.5 text-red-600 transition-colors hover:bg-red-50 hover:text-red-700"${attr("title", discardCopy().label)}${attr("aria-label", discardCopy().label)}>`);
-          Trash($$renderer2, { class: "h-3.5 w-3.5" });
-          $$renderer2.push(`<!----></button>`);
-        } else $$renderer2.push("<!--[-1-->");
-        $$renderer2.push(`<!--]-->`);
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--></div> <div class="quote-picker-container relative flex items-center gap-3">`);
-      if (xQuoteActive() && !quote && !editLocked()) {
-        $$renderer2.push(`<!--[0--><button type="button"${attr("data-testid", `quote-post-${stringify3(index23)}`)}${attr_class(`flex items-center justify-center rounded-lg p-1.5 text-stone-500 opacity-0 transition-all group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-stone-50 hover:text-stone-900 pointer-coarse:opacity-100 ${quotePickerFor === index23 ? "opacity-100" : ""}`)}${attr("aria-label", `Quote one of your X posts in post ${index23 + 1}`)}${attr("aria-expanded", quotePickerFor === index23)} title="Quote one of your X posts">`);
-        Quote($$renderer2, { class: "h-4 w-4" });
-        $$renderer2.push(`<!----></button> `);
-        if (quotePickerFor === index23) {
-          $$renderer2.push(`<!--[0--><div class="absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-3rem)] scroll-mb-32 rounded-[1rem] border border-stone-200/80 bg-white p-2 shadow-[0_16px_40px_-12px_rgb(28_25_23/0.15)] after:pointer-events-none after:absolute after:top-full after:left-0 after:h-32 after:w-px after:content-['']" role="dialog" aria-label="Quote one of your X posts" data-testid="quote-picker"><div class="mb-1 px-2 py-1"><span class="text-[10px] font-bold tracking-widest text-stone-500 uppercase">Your X posts</span></div> `);
-          $$renderer2.push(`<!--[1--><p class="px-2 py-2 text-[12px] font-medium text-stone-500">Loading\u2026</p>`);
-          $$renderer2.push(`<!--]--></div>`);
-        } else $$renderer2.push("<!--[-1-->");
-        $$renderer2.push(`<!--]-->`);
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> `);
-      if (!editLocked()) {
-        $$renderer2.push(`<!--[0--><button type="button"${attr("data-testid", `attach-image-${stringify3(index23)}`)}${attr("disabled", uploadingSegment === index23, true)} class="flex items-center justify-center rounded-lg p-1.5 text-stone-500 opacity-0 transition-all group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-stone-50 hover:text-stone-900 disabled:opacity-40 pointer-coarse:p-2.5 pointer-coarse:opacity-100"${attr("aria-label", uploadingSegment === index23 ? `Uploading to post ${index23 + 1}` : `Add image to post ${index23 + 1}`)}${attr("title", uploadingSegment === index23 ? "Uploading\u2026" : "Add image")}>`);
-        Image($$renderer2, { class: "h-4 w-4" });
-        $$renderer2.push(`<!----></button> <input type="file"${attr("accept", ACCEPTED_MEDIA)} multiple="" class="hidden"${attr("data-testid", `file-input-${stringify3(index23)}`)}/> <button type="button"${attr("data-testid", `library-${stringify3(index23)}`)}${attr("disabled", uploadingSegment === index23, true)} class="flex items-center justify-center rounded-lg p-1.5 text-stone-500 opacity-0 transition-all group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-stone-50 hover:text-stone-900 disabled:opacity-40 pointer-coarse:p-2.5 pointer-coarse:opacity-100"${attr("aria-label", `Choose from your media for post ${index23 + 1}`)} title="Your media">`);
-        Images($$renderer2, { class: "h-4 w-4" });
-        $$renderer2.push(`<!----></button>`);
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> <div${attr("data-testid", `segment-count-${stringify3(index23)}`)}${attr("title", limitPlatform() === "generic" ? void 0 : `${platformName(limitPlatform())} limit: ${maxChars()}`)}${attr_class(`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wider transition-colors ${isOver ? "border border-red-100 bg-red-50 text-red-600" : "border border-stone-100 bg-stone-50 text-stone-500"}`)}>`);
-      if (limitMark()) $$renderer2.push(`<!--[0--><svg aria-hidden="true" viewBox="0 0 24 24" class="hidden h-3 w-3 sm:block" fill="currentColor"><path${attr("d", limitMark())}></path></svg>`);
-      else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> ${escape_html(segLen)}/${escape_html(maxChars())}</div></div></div></div></div>`);
-    }
-    $$renderer2.push(`<!--]--></div></div> `);
-    if (!editLocked()) {
-      $$renderer2.push(`<!--[0--><div class="pointer-events-none fixed bottom-[max(2rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-full max-w-2xl -translate-x-1/2 px-4 sm:px-6">`);
-      if (publishBlocker()) $$renderer2.push(`<!--[0--><p data-testid="publish-blocker" class="mx-auto mb-2 w-fit max-w-full rounded-full border border-amber-200 bg-amber-50/95 px-3 py-1 text-center text-[12px] font-bold text-amber-800 shadow-sm backdrop-blur">${escape_html(publishBlocker())}</p>`);
-      else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> <p class="sr-only" aria-live="polite">${escape_html(blockerAnnouncement)}</p> <div class="flex items-center justify-center gap-4"><div class="accounts-popover-container pointer-events-auto relative flex items-center"><button type="button" data-testid="destinations-toggle"${attr_class(`flex items-center gap-2 rounded-full border border-stone-200/80 bg-white/95 px-4 py-2.5 text-[13px] font-bold text-stone-700 shadow-[0_16px_40px_-12px_rgb(28_25_23/0.15)] backdrop-blur-xl transition-all hover:border-stone-300 hover:bg-white `)} aria-haspopup="dialog"${attr("aria-expanded", isAccountsPopoverOpen)}><div class="mr-0.5 flex -space-x-1.5"><!--[-->`);
-      const each_array_8 = ensure_array_like(selectedAccounts().slice(0, 3));
-      for (let $$index_8 = 0, $$length = each_array_8.length; $$index_8 < $$length; $$index_8++) {
-        let account = each_array_8[$$index_8];
-        $$renderer2.push(`<div class="z-10 flex h-[20px] w-[20px] items-center justify-center rounded-full border-2 border-white bg-stone-100">`);
-        SocialIcon($$renderer2, {
-          platform: account.platform,
-          className: `h-2.5 w-2.5 ${platformColorClass(account.platform)}`
-        });
-        $$renderer2.push(`<!----></div>`);
-      }
-      $$renderer2.push(`<!--]--></div> <span>${escape_html(selectedAccounts().length)} <span class="hidden sm:inline">selected</span></span> `);
-      if (fitErrorPlatforms().size) $$renderer2.push(`<!--[0--><span class="h-2 w-2 rounded-full bg-red-500" data-testid="destinations-fit-dot" aria-hidden="true"></span> <span class="sr-only">\u2014 an account can't take this media</span>`);
-      else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> `);
-      Chevron_up($$renderer2, { class: `ml-1 h-3.5 w-3.5 text-stone-500 transition-transform ` });
-      $$renderer2.push(`<!----></button> `);
-      $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--></div> <div class="post-actions-container pointer-events-auto relative flex items-center rounded-full bg-stone-900 text-white shadow-[0_16px_40px_-12px_rgb(28_25_23/0.3)]"><button type="button" data-testid="publish-now" title="Publish (\u2318/Ctrl + Enter)" class="flex cursor-pointer items-center gap-2 rounded-l-full px-6 py-2.5 text-[13px] font-bold transition-all hover:bg-stone-800 disabled:opacity-60"${attr("disabled", unscheduling, true)}${attr("aria-busy", publishButtonBusy())}><span>${escape_html(publishButtonLabel())}</span> `);
-      if (publishButtonBusy()) {
-        $$renderer2.push("<!--[0-->");
-        Loader_circle($$renderer2, { class: "h-3.5 w-3.5 animate-spin" });
-      } else {
-        $$renderer2.push("<!--[-1-->");
-        Send($$renderer2, { class: "h-3.5 w-3.5" });
-      }
-      $$renderer2.push(`<!--]--></button> <div class="h-5 w-px bg-stone-700/80"></div> <button type="button" data-testid="schedule-toggle" class="group flex cursor-pointer items-center justify-center rounded-r-full px-4 py-2.5 transition-all hover:bg-stone-800" title="Schedule options" aria-label="Schedule options"${attr("aria-expanded", scheduleOpen)}${attr("disabled", unscheduling, true)}>`);
-      Calendar($$renderer2, { class: "h-4 w-4 text-stone-300 transition-colors group-hover:text-white" });
-      $$renderer2.push(`<!----></button> `);
-      if (isPostConfirmOpen && pendingPublish) {
-        $$renderer2.push(`<!--[0--><div class="absolute right-0 bottom-full z-40 mb-3 w-64 origin-bottom-right rounded-[1.5rem] border border-stone-200/80 bg-white/95 p-3 text-stone-900 shadow-[0_12px_40px_-12px_rgb(28_25_23/0.15)] backdrop-blur-xl" role="dialog" aria-label="Confirm post"><div class="px-2 pt-2 pb-4 text-center"><h4 class="mb-1 text-[14px] font-extrabold text-stone-900">Confirm post</h4> <p class="text-[12px] font-medium text-stone-500">Publishing to ${escape_html(pendingAccounts().length)}
-									${escape_html(pendingAccounts().length === 1 ? "account" : "accounts")}${escape_html(publishReplacesSchedule() ? " now instead of at the scheduled time" : "")}.</p> `);
-        if (unscheduledByPublish().length) $$renderer2.push(`<!--[0--><p data-testid="publish-unschedules" class="mt-1 text-[12px] font-medium text-amber-700">${escape_html(unscheduledByPublish().map(destinationName).join(", "))}
-										${escape_html(unscheduledByPublish().length === 1 ? "is" : "are")} unchecked, so
-										${escape_html(unscheduledByPublish().length === 1 ? "it" : "they")} will be unscheduled.</p>`);
-        else $$renderer2.push("<!--[-1-->");
-        $$renderer2.push(`<!--]--></div> <div class="mb-4 flex justify-center -space-x-2" data-testid="publish-confirm-destinations"><!--[-->`);
-        const each_array_10 = ensure_array_like(pendingAccounts());
-        for (let $$index_10 = 0, $$length = each_array_10.length; $$index_10 < $$length; $$index_10++) {
-          let account = each_array_10[$$index_10];
-          $$renderer2.push(`<div class="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-stone-50 shadow-sm"${attr("title", `${stringify3(platformName(account.platform))}: ${stringify3(account.displayName || account.handle)}`)}>`);
-          SocialIcon($$renderer2, {
+        $$renderer3.push(`<!--[0--><div class="pointer-events-none fixed bottom-[max(2rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-full max-w-2xl -translate-x-1/2 px-4 sm:px-6">`);
+        if (publishBlocker()) $$renderer3.push(`<!--[0--><p data-testid="publish-blocker" class="mx-auto mb-2 w-fit max-w-full rounded-full border border-amber-200 bg-amber-50/95 px-3 py-1 text-center text-[12px] font-bold text-amber-800 shadow-sm backdrop-blur">${escape_html(publishBlocker())}</p>`);
+        else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> <p class="sr-only" aria-live="polite">${escape_html(blockerAnnouncement)}</p> <div class="flex items-center justify-center gap-4"><div class="accounts-popover-container pointer-events-auto relative flex items-center"><button type="button" data-testid="destinations-toggle"${attr_class(`flex items-center gap-2 rounded-full border border-stone-200/80 bg-white/95 px-4 py-2.5 text-[13px] font-bold text-stone-700 shadow-[0_16px_40px_-12px_rgb(28_25_23/0.15)] backdrop-blur-xl transition-all hover:border-stone-300 hover:bg-white `)} aria-haspopup="dialog"${attr("aria-expanded", isAccountsPopoverOpen)}><div class="mr-0.5 flex -space-x-1.5"><!--[-->`);
+        const each_array_8 = ensure_array_like(selectedAccounts().slice(0, 3));
+        for (let $$index_8 = 0, $$length = each_array_8.length; $$index_8 < $$length; $$index_8++) {
+          let account = each_array_8[$$index_8];
+          $$renderer3.push(`<div class="z-10 flex h-[20px] w-[20px] items-center justify-center rounded-full border-2 border-white bg-stone-100">`);
+          SocialIcon($$renderer3, {
             platform: account.platform,
-            className: `h-3.5 w-3.5 ${platformColorClass(account.platform)}`
+            className: `h-2.5 w-2.5 ${platformColorClass(account.platform)}`
           });
-          $$renderer2.push(`<!----></div>`);
+          $$renderer3.push(`<!----></div>`);
         }
-        $$renderer2.push(`<!--]--></div> <button type="button" data-testid="confirm-dialog-ok" class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-stone-900 py-2.5 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-stone-800 disabled:opacity-60"${attr("disabled", pendingPublish?.saving || !pendingPublish?.draftId, true)}>${escape_html(pendingPublish?.saving ? "Saving\u2026" : "Publish now")} `);
-        Send($$renderer2, { class: "h-3.5 w-3.5" });
-        $$renderer2.push(`<!----></button> <button type="button" class="mt-1 w-full rounded-full py-1.5 text-[12px] font-bold text-stone-500 transition-colors hover:text-stone-900">Keep editing</button> <label class="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-medium text-stone-500"><input type="checkbox"${attr("checked", skipAsk, true)}/> Publish without asking next time</label></div>`);
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--> `);
-      if (scheduleOpen) {
-        $$renderer2.push(`<!--[0--><div data-testid="schedule-panel" class="absolute right-0 bottom-full z-40 mb-3 w-72 origin-bottom-right rounded-[1.5rem] border border-stone-200/80 bg-white/95 p-3 text-stone-900 shadow-[0_12px_40px_-12px_rgb(28_25_23/0.15)] backdrop-blur-xl" role="dialog" aria-label="Schedule post"><div class="flex items-center gap-2 px-2 pt-2 pb-3">`);
-        Calendar($$renderer2, { class: "h-4 w-4 text-stone-900" });
-        $$renderer2.push(`<!----> <h4 class="text-[14px] font-extrabold text-stone-900">${escape_html(hasSchedule() ? "Reschedule" : "Schedule post")}</h4></div> <div class="mx-1 mb-4 flex rounded-lg bg-stone-100 p-1"><button type="button"${attr_class(`flex-1 rounded-md py-1.5 text-[12px] font-bold transition-colors ${scheduleMode === "relative" ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-900"}`)}>Relative</button> <button type="button"${attr_class(`flex-1 rounded-md py-1.5 text-[12px] font-bold transition-colors ${scheduleMode === "absolute" ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-900"}`)}>Specific date</button></div> `);
-        if (scheduleMode === "relative") {
-          $$renderer2.push(`<!--[0--><div class="mb-4 flex flex-col gap-2 px-1" data-testid="schedule-offsets"><span class="text-[10px] font-bold tracking-widest text-stone-500 uppercase">Publish in</span> <label class="flex items-center gap-2"><input type="number" min="1" data-testid="schedule-offset-value" aria-label="Publish in amount"${attr("value", relativeValue)} class="w-20 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-center text-[13px] font-bold text-stone-900 transition-colors focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base"/> `);
-          $$renderer2.select({
-            "data-testid": "schedule-offset-unit",
-            "aria-label": "Publish in unit",
-            value: relativeUnit,
-            onchange: /* @__PURE__ */ __name(() => {
-              scheduleTouched = true;
-              applyRelativeFields();
-            }, "onchange"),
-            class: "flex-1 appearance-none rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] font-bold text-stone-900 transition-colors focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base"
-          }, ($$renderer3) => {
-            $$renderer3.option({ value: "mins" }, ($$renderer4) => {
-              $$renderer4.push(`Minutes`);
-            });
-            $$renderer3.option({ value: "hours" }, ($$renderer4) => {
-              $$renderer4.push(`Hours`);
-            });
-            $$renderer3.option({ value: "days" }, ($$renderer4) => {
-              $$renderer4.push(`Days`);
-            });
+        $$renderer3.push(`<!--]--></div> <span>${escape_html(selectedAccounts().length)} <span class="hidden sm:inline">selected</span></span> `);
+        if (fitErrorPlatforms().size) $$renderer3.push(`<!--[0--><span class="h-2 w-2 rounded-full bg-red-500" data-testid="destinations-fit-dot" aria-hidden="true"></span> <span class="sr-only">\u2014 an account can't take this media</span>`);
+        else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> `);
+        Chevron_up($$renderer3, { class: `ml-1 h-3.5 w-3.5 text-stone-500 transition-transform ` });
+        $$renderer3.push(`<!----></button> `);
+        $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--></div> <div class="post-actions-container pointer-events-auto relative flex items-center rounded-full bg-stone-900 text-white shadow-[0_16px_40px_-12px_rgb(28_25_23/0.3)]"><button type="button" data-testid="publish-now" title="Publish (\u2318/Ctrl + Enter)" class="flex cursor-pointer items-center gap-2 rounded-l-full px-6 py-2.5 text-[13px] font-bold transition-all hover:bg-stone-800 disabled:opacity-60"${attr("disabled", publishing || unscheduling, true)}${attr("aria-busy", publishButtonBusy())}><span>${escape_html(publishButtonLabel())}</span> `);
+        if (publishButtonBusy()) {
+          $$renderer3.push("<!--[0-->");
+          Loader_circle($$renderer3, { class: "h-3.5 w-3.5 animate-spin" });
+        } else {
+          $$renderer3.push("<!--[-1-->");
+          Send($$renderer3, { class: "h-3.5 w-3.5" });
+        }
+        $$renderer3.push(`<!--]--></button> <div class="h-5 w-px bg-stone-700/80"></div> <button type="button" data-testid="schedule-toggle" class="group flex cursor-pointer items-center justify-center rounded-r-full px-4 py-2.5 transition-all hover:bg-stone-800" title="Schedule options" aria-label="Schedule options"${attr("aria-expanded", scheduleOpen)}${attr("disabled", publishing || unscheduling, true)}>`);
+        Calendar($$renderer3, { class: "h-4 w-4 text-stone-300 transition-colors group-hover:text-white" });
+        $$renderer3.push(`<!----></button> `);
+        if (isPostConfirmOpen && pendingPublish) {
+          $$renderer3.push("<!--[0-->");
+          PublishConfirmPopover($$renderer3, {
+            pendingAccounts: pendingAccounts(),
+            publishReplacesSchedule: publishReplacesSchedule(),
+            unscheduledNames: unscheduledByPublish().map(destinationName),
+            saving: pendingPublish.saving,
+            canConfirm: Boolean(pendingPublish.draftId),
+            skipAsk,
+            onConfirm: confirmPublish,
+            onDismiss: /* @__PURE__ */ __name(() => dismissPostConfirm(), "onDismiss"),
+            onToggleSkipAsk: /* @__PURE__ */ __name((checked) => {
+              skipAsk = checked;
+              setLocalFlag(SKIP_ASK_KEY, skipAsk);
+            }, "onToggleSkipAsk")
           });
-          $$renderer2.push(`</label></div>`);
-        } else $$renderer2.push(`<!--[-1--><div class="mb-4 flex flex-col gap-2 px-1"><span class="text-[10px] font-bold tracking-widest text-stone-500 uppercase">Publish at (${escape_html(tzShort)})</span> <div class="flex gap-2 pointer-coarse:flex-col"><div class="flex-1"><input type="date" data-testid="schedule-date"${attr("value", schedDate)}${attr("min", minSchedDate())} aria-label="Schedule date" class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] font-bold text-stone-900 transition-colors focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base"/></div> <div class="flex-1"><input type="time" data-testid="schedule-time"${attr("value", schedTime)}${attr("min", schedDate === minSchedDate() ? minScheduleDatetime(new Date(clock)).slice(11, 16) : void 0)} aria-label="Schedule time" class="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-[13px] font-bold text-stone-900 transition-colors focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base"/></div></div></div>`);
-        $$renderer2.push(`<!--]--> `);
-        if (scheduleInPast()) $$renderer2.push(`<!--[0--><p data-testid="schedule-past" class="mb-3 px-2 text-center text-[12px] font-bold text-amber-700">Pick a time in the future</p>`);
-        else if (schedulePreview()) $$renderer2.push(`<!--[1--><p data-testid="schedule-preview" class="mb-3 px-2 text-center text-[12px] font-bold text-stone-500">Will publish ${escape_html(schedulePreview())}</p>`);
-        else $$renderer2.push("<!--[-1-->");
-        $$renderer2.push(`<!--]--> <button type="button" data-testid="schedule-confirm" class="w-full cursor-pointer rounded-full bg-stone-900 py-2.5 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-stone-800 disabled:opacity-60"${attr("disabled", unscheduling || scheduleInPast(), true)}>${escape_html(hasSchedule() ? "Update schedule" : "Confirm schedule")}</button></div>`);
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]--></div></div></div>`);
-    } else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--></div> `);
-    if (coverFor) {
-      $$renderer2.push("<!--[0-->");
-      const coverItem = media.find((m) => m.id === coverFor);
-      if (coverItem) {
-        $$renderer2.push("<!--[0-->");
-        VideoCover($$renderer2, {
-          open: true,
-          src: mediaSrc(coverItem),
-          atMs: coverItem.meta?.cover?.atMs ?? null,
-          hasCover: Boolean(coverItem.meta?.cover),
-          busy: coverBusy,
-          onSave: /* @__PURE__ */ __name((jpeg, atMs) => void chooseCover(jpeg, atMs), "onSave"),
-          onRemove: /* @__PURE__ */ __name(() => void removeCover(), "onRemove"),
-          onClose: /* @__PURE__ */ __name(() => coverFor = null, "onClose")
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--> `);
+        if (scheduleOpen) {
+          $$renderer3.push("<!--[0-->");
+          SchedulePopover($$renderer3, {
+            hasSchedule: hasSchedule(),
+            minSchedDate: minSchedDate(),
+            tzShort,
+            clock,
+            scheduleInPast: scheduleInPast(),
+            schedulePreview: schedulePreview(),
+            disabled: publishing || unscheduling,
+            onTouch: /* @__PURE__ */ __name(() => scheduleTouched = true, "onTouch"),
+            onApplyRelative: applyRelativeFields,
+            onConfirm: /* @__PURE__ */ __name(() => void onSchedule(), "onConfirm"),
+            get scheduleMode() {
+              return scheduleMode;
+            },
+            set scheduleMode($$value) {
+              scheduleMode = $$value;
+              $$settled = false;
+            },
+            get relativeValue() {
+              return relativeValue;
+            },
+            set relativeValue($$value) {
+              relativeValue = $$value;
+              $$settled = false;
+            },
+            get relativeUnit() {
+              return relativeUnit;
+            },
+            set relativeUnit($$value) {
+              relativeUnit = $$value;
+              $$settled = false;
+            },
+            get schedDate() {
+              return schedDate;
+            },
+            set schedDate($$value) {
+              schedDate = $$value;
+              $$settled = false;
+            },
+            get schedTime() {
+              return schedTime;
+            },
+            set schedTime($$value) {
+              schedTime = $$value;
+              $$settled = false;
+            }
+          });
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]--></div></div></div>`);
+      } else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--></div> `);
+      if (coverFor) {
+        $$renderer3.push("<!--[0-->");
+        const coverItem = media.find((m) => m.id === coverFor);
+        if (coverItem) {
+          $$renderer3.push("<!--[0-->");
+          VideoCover($$renderer3, {
+            open: true,
+            src: mediaSrc(coverItem),
+            atMs: coverItem.meta?.cover?.atMs ?? null,
+            hasCover: Boolean(coverItem.meta?.cover),
+            busy: coverBusy,
+            onSave: /* @__PURE__ */ __name((jpeg, atMs) => void chooseCover(jpeg, atMs), "onSave"),
+            onRemove: /* @__PURE__ */ __name(() => void removeCover(), "onRemove"),
+            onClose: /* @__PURE__ */ __name(() => coverFor = null, "onClose")
+          });
+        } else $$renderer3.push("<!--[-1-->");
+        $$renderer3.push(`<!--]-->`);
+      } else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--> `);
+      if (libraryFor !== null && !editLocked()) {
+        $$renderer3.push("<!--[0-->");
+        const card = libraryFor;
+        MediaLibrary($$renderer3, {
+          card: libraryCard(card),
+          busy: libraryBusy,
+          onAttach: /* @__PURE__ */ __name((files) => void attachFromLibrary(card, files), "onAttach"),
+          onClose: /* @__PURE__ */ __name(() => {
+            if (!libraryBusy) libraryFor = null;
+          }, "onClose")
         });
-      } else $$renderer2.push("<!--[-1-->");
-      $$renderer2.push(`<!--]-->`);
-    } else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--> `);
-    if (libraryFor !== null && !editLocked()) {
-      $$renderer2.push("<!--[0-->");
-      const card = libraryFor;
-      MediaLibrary($$renderer2, {
-        card: libraryCard(card),
-        busy: libraryBusy,
-        onAttach: /* @__PURE__ */ __name((files) => void attachFromLibrary(card, files), "onAttach"),
-        onClose: /* @__PURE__ */ __name(() => {
-          if (!libraryBusy) libraryFor = null;
-        }, "onClose")
+      } else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]--> `);
+      ConfirmDialog($$renderer3, {
+        open: isDiscardOpen,
+        idPrefix: "discard-draft-dialog",
+        title: discardCopy().title,
+        body: discardCopy().body,
+        confirmLabel: discardCopy().confirm,
+        cancelLabel: "Keep",
+        tone: "danger",
+        busy: discarding || saving || publishing,
+        onConfirm: /* @__PURE__ */ __name(() => void confirmDiscard(), "onConfirm"),
+        onCancel: /* @__PURE__ */ __name(() => {
+          if (!discarding) isDiscardOpen = false;
+        }, "onCancel")
       });
-    } else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]--> `);
-    ConfirmDialog($$renderer2, {
-      open: isDiscardOpen,
-      idPrefix: "discard-draft-dialog",
-      title: discardCopy().title,
-      body: discardCopy().body,
-      confirmLabel: discardCopy().confirm,
-      cancelLabel: "Keep",
-      tone: "danger",
-      busy: discarding || saving || publishing,
-      onConfirm: /* @__PURE__ */ __name(() => void confirmDiscard(), "onConfirm"),
-      onCancel: /* @__PURE__ */ __name(() => {
-        if (!discarding) isDiscardOpen = false;
-      }, "onCancel")
-    });
-    $$renderer2.push(`<!----> `);
-    if (pendingMediaRemove) $$renderer2.push(`<!--[0--><div role="presentation" class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"><div role="alertdialog" aria-modal="true" aria-labelledby="remove-media-title" aria-describedby="remove-media-body" class="w-full max-w-sm rounded-[1.5rem] border border-stone-200/80 bg-white/95 p-5 shadow-xl backdrop-blur-xl"><h2 id="remove-media-title" class="text-sm font-extrabold text-stone-900">Remove this ${escape_html(media.some((m) => m.id === pendingMediaRemove && isVideoItem(m)) ? "video" : "image")}?</h2> <p id="remove-media-body" class="mt-1 text-sm font-medium text-stone-500">It will be deleted from this draft.</p> <div class="mt-4 flex justify-end gap-2"><button type="button"${attr("disabled", mediaBusy(), true)} class="rounded-full border border-stone-200/80 px-4 py-1.5 text-sm font-bold text-stone-600 disabled:opacity-50">Keep</button> <button type="button" data-testid="confirm-dialog-ok-media"${attr("disabled", mediaBusy(), true)} class="rounded-full bg-stone-900 px-4 py-1.5 text-sm font-bold text-white disabled:opacity-50">${escape_html(mediaBusy() ? "Removing\u2026" : "Remove")}</button></div></div></div>`);
-    else $$renderer2.push("<!--[-1-->");
-    $$renderer2.push(`<!--]-->`);
+      $$renderer3.push(`<!----> `);
+      if (pendingMediaRemove) $$renderer3.push(`<!--[0--><div role="presentation" class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"><div role="alertdialog" aria-modal="true" aria-labelledby="remove-media-title" aria-describedby="remove-media-body" class="w-full max-w-sm rounded-[1.5rem] border border-stone-200/80 bg-white/95 p-5 shadow-xl backdrop-blur-xl"><h2 id="remove-media-title" class="text-sm font-extrabold text-stone-900">Remove this ${escape_html(media.some((m) => m.id === pendingMediaRemove && isVideoItem(m)) ? "video" : "image")}?</h2> <p id="remove-media-body" class="mt-1 text-sm font-medium text-stone-500">It will be deleted from this draft.</p> <div class="mt-4 flex justify-end gap-2"><button type="button"${attr("disabled", mediaBusy(), true)} class="rounded-full border border-stone-200/80 px-4 py-1.5 text-sm font-bold text-stone-600 disabled:opacity-50">Keep</button> <button type="button" data-testid="confirm-dialog-ok-media"${attr("disabled", mediaBusy(), true)} class="rounded-full bg-stone-900 px-4 py-1.5 text-sm font-bold text-white disabled:opacity-50">${escape_html(mediaBusy() ? "Removing\u2026" : "Remove")}</button></div></div></div>`);
+      else $$renderer3.push("<!--[-1-->");
+      $$renderer3.push(`<!--]-->`);
+    }
+    __name($$render_inner, "$$render_inner");
+    do {
+      $$settled = true;
+      $$inner_renderer = $$renderer2.copy();
+      $$render_inner($$inner_renderer);
+    } while (!$$settled);
+    $$renderer2.subsume($$inner_renderer);
   });
 }
 function _page3($$renderer, $$props) {
@@ -100772,7 +101325,7 @@ var init_page_svelte3 = __esm({
     init_state();
     init_index_server();
     init_Icon();
-    init_schedule_helpers();
+    init_posts_notice();
     init_check();
     init_x();
     init_plus();
@@ -100789,6 +101342,8 @@ var init_page_svelte3 = __esm({
     init_MediaPreview();
     init_CopyButton();
     init_platform_sync();
+    init_AccountAvatar();
+    init_SocialIcon();
     init_platform_marks();
     init_poll();
     init_threads_topic();
@@ -100799,9 +101354,7 @@ var init_page_svelte3 = __esm({
     init_published_lock();
     init_post_state();
     init_x_quote();
-    init_SocialIcon();
     init_links();
-    init_AccountAvatar();
     init_ConfirmDialog();
     __iconData$10 = {
       "name": "calendar",
@@ -101032,6 +101585,8 @@ var init_page_svelte3 = __esm({
     __name(MediaLibrary, "MediaLibrary");
     __name(SharePreview, "SharePreview");
     __name(VideoCover, "VideoCover");
+    __name(PublishConfirmPopover, "PublishConfirmPopover");
+    __name(SchedulePopover, "SchedulePopover");
     EDGES = [
       2560,
       2048,
@@ -101113,7 +101668,7 @@ var init__7 = __esm({
     index8 = 6;
     component7 = /* @__PURE__ */ __name(async () => component_cache7 ??= (await Promise.resolve().then(() => (init_page_svelte3(), page_svelte_exports3))).default, "component");
     server_id4 = "src/routes/compose/+page.server.ts";
-    imports7 = ["_app/immutable/nodes/6.AKWKNhjS.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/Bl3ii_hU.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/BZ4B6paO.js", "_app/immutable/chunks/DVloBCnC.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BMMFG4JD.js", "_app/immutable/chunks/Coz5GS6R.js", "_app/immutable/chunks/zI1zuiIl.js", "_app/immutable/chunks/CSclIm4J.js", "_app/immutable/chunks/DABUUD5c.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/7s9ar84N.js", "_app/immutable/chunks/CsAg9jbP.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/B50Juuqi.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/DYAmxjyl.js", "_app/immutable/chunks/DA1_P9hs.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/CkJba6Aj.js", "_app/immutable/chunks/D90WG6ZF.js", "_app/immutable/chunks/DJgU4eu9.js"];
+    imports7 = ["_app/immutable/nodes/6.BNTkgWIL.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/Bl3ii_hU.js", "_app/immutable/chunks/BDtI-AZV.js", "_app/immutable/chunks/BZ4B6paO.js", "_app/immutable/chunks/DVloBCnC.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BMMFG4JD.js", "_app/immutable/chunks/Coz5GS6R.js", "_app/immutable/chunks/zI1zuiIl.js", "_app/immutable/chunks/CSclIm4J.js", "_app/immutable/chunks/DABUUD5c.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/7s9ar84N.js", "_app/immutable/chunks/CsAg9jbP.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/B50Juuqi.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/DYAmxjyl.js", "_app/immutable/chunks/DA1_P9hs.js", "_app/immutable/chunks/D90WG6ZF.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/CkJba6Aj.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/DJgU4eu9.js"];
     stylesheets7 = [];
     fonts7 = [];
   }
@@ -102815,11 +103370,6 @@ function Users($$renderer, $$props) {
   let { $$slots, $$events, ...props } = $$props;
   Icon($$renderer, spread_props([props, { icon: __iconData16 }]));
 }
-function takePostsNotice() {
-  const notice = pending;
-  pending = null;
-  return notice;
-}
 function firstQueueCursors(next) {
   if (!next) return {
     waiting: null,
@@ -102974,7 +103524,7 @@ function _page9($$renderer, $$props) {
       }
     }
     __name(load14, "load");
-    const snapshot = {
+    const snapshot2 = {
       capture: /* @__PURE__ */ __name(() => ({
         query,
         y: window.scrollY
@@ -103750,10 +104300,10 @@ function _page9($$renderer, $$props) {
     if (pendingDelete) $$renderer2.push(`<!--[0--><div class="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-stone-200 bg-white px-4 py-2 text-sm text-stone-700 shadow-lg" role="status"><span>Draft deleted</span> <button type="button" class="font-bold underline">Undo</button></div>`);
     else $$renderer2.push("<!--[-1-->");
     $$renderer2.push(`<!--]-->`);
-    bind_props($$props, { snapshot });
+    bind_props($$props, { snapshot: snapshot2 });
   });
 }
-var __iconData$32, __iconData$23, __iconData$15, __iconData16, pending, SvelteMap, ALL_HISTORY, isWaiting, AUTH_ERROR_PATTERN;
+var __iconData$32, __iconData$23, __iconData$15, __iconData16, SvelteMap, ALL_HISTORY, isWaiting, AUTH_ERROR_PATTERN;
 var init_page_svelte9 = __esm({
   ".svelte-kit/output/server/entries/pages/posts/_page.svelte.js"() {
     "use strict";
@@ -103762,7 +104312,7 @@ var init_page_svelte9 = __esm({
     init_navigation();
     init_state();
     init_Icon();
-    init_schedule_helpers();
+    init_posts_notice();
     init_x();
     init_circle_x();
     init_pencil();
@@ -103839,8 +104389,6 @@ var init_page_svelte9 = __esm({
     };
     __iconData16.node;
     __name(Users, "Users");
-    pending = null;
-    __name(takePostsNotice, "takePostsNotice");
     globalThis.Date;
     globalThis.Set;
     SvelteMap = globalThis.Map;
@@ -104575,18 +105123,18 @@ function parseManifest(manifestBytes) {
     return null;
   }
 }
-function updateBlockers(manifest3, current, present2) {
+function updateBlockers(manifest3, current, present) {
   const blockers = [];
   const order = compareVersions(manifest3.version, current);
   if (order === null) blockers.push(`This build reports no release version (${current || "none"})`);
   else if (order <= 0) blockers.push(`${manifest3.tag} is not newer than the running ${current}`);
   else if ((compareVersions(manifest3.minFromVersion, current) ?? 0) > 0) blockers.push(`${manifest3.tag} has to be installed from ${manifest3.minFromVersion} or later; this instance runs ${current}`);
   if (manifest3.manualOnly) blockers.push(`${manifest3.tag} needs a deploy from a checkout${manifest3.notes ? `: ${manifest3.notes}` : ""}`);
-  for (const required2 of manifest3.requiredBindings) if (!present2.some((b) => b.name === required2.name && b.type === required2.type)) blockers.push(`The Worker has no ${required2.type} binding named ${required2.name}`);
+  for (const required2 of manifest3.requiredBindings) if (!present.some((b) => b.name === required2.name && b.type === required2.type)) blockers.push(`The Worker has no ${required2.type} binding named ${required2.name}`);
   return blockers;
 }
-function bindingsToSend(present2) {
-  return present2.filter((b) => !KEPT_BINDING_TYPES.includes(b.type));
+function bindingsToSend(present) {
+  return present.filter((b) => !KEPT_BINDING_TYPES.includes(b.type));
 }
 function bindingSignature(bindings) {
   return bindings.map((b) => `${b.name}:${b.type}`).sort();
@@ -104769,7 +105317,7 @@ function UpdatesCard($$renderer, $$props) {
       description: "Install a new release, or go back to the one before, without leaving CogSend.",
       id: "instance",
       children: /* @__PURE__ */ __name(($$renderer3) => {
-        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.32.3")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
+        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.33.0")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
         $$renderer3.push(`<!--[-1-->Checking for updates\u2026`);
         $$renderer3.push(`<!--]--></p></div> `);
         $$renderer3.push(`<!--[0--><button type="button"${attr("disabled", releaseBusy, true)} class="shrink-0 rounded-full bg-stone-100 px-4 py-1.5 text-[12px] font-bold text-stone-700 transition-all hover:bg-stone-200 disabled:opacity-50">${escape_html("Check for updates")}</button>`);
@@ -104825,7 +105373,7 @@ var init__19 = __esm({
     "use strict";
     index20 = 18;
     component16 = /* @__PURE__ */ __name(async () => component_cache16 ??= (await Promise.resolve().then(() => (init_page_svelte12(), page_svelte_exports12))).default, "component");
-    imports19 = ["_app/immutable/nodes/18.BlTHeKbl.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BntezbhX.js", "_app/immutable/chunks/D-tq7O2h.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DBwiQ7RM.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports19 = ["_app/immutable/nodes/18.DU01UwG-.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BntezbhX.js", "_app/immutable/chunks/D-tq7O2h.js", "_app/immutable/chunks/hhWTJD04.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DBwiQ7RM.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets19 = [];
     fonts19 = [];
   }
@@ -107698,21 +108246,43 @@ async function overUserFileCap(db, userId, adding) {
   }
   return keys.size + adding > MAX_FILES_PER_USER;
 }
-async function cardRoomProblem(locals, draft, segmentIndex, adding) {
-  const problem = await segmentProblem(locals, draft, segmentIndex);
-  if (problem) return fail(problem, 400);
-  const existing = await locals.db.select().from(draftMedia).where(eq(draftMedia.draftId, draft.id));
-  if (existing.length + 1 > 32) return fail(`Max 32 files per draft`, 413);
+async function cardRoomCheck(db, draft, segmentIndex, adding) {
+  const problem = await segmentProblem({ db }, draft, segmentIndex);
+  if (problem) return {
+    message: problem,
+    status: 400
+  };
+  const existing = await db.select().from(draftMedia).where(eq(draftMedia.draftId, draft.id));
+  if (existing.length + 1 > 32) return {
+    message: `Max 32 files per draft`,
+    status: 413
+  };
   if (!adding.video && adding.size) {
-    if (existing.filter((m) => !isVideoRow(m)).reduce((sum, m) => sum + (m.size ?? 0), 0) + adding.size > 48e6) return fail("Draft image total exceeds 48MB", 413);
+    if (existing.filter((m) => !isVideoRow(m)).reduce((sum, m) => sum + (m.size ?? 0), 0) + adding.size > 48e6) return {
+      message: "Draft image total exceeds 48MB",
+      status: 413
+    };
   }
-  if (adding.storesFile && await overUserFileCap(locals.db, draft.userId, 1)) return fail(`Max ${MAX_FILES_PER_USER} files per account`, 413);
+  if (adding.storesFile && await overUserFileCap(db, draft.userId, 1)) return {
+    message: `Max ${MAX_FILES_PER_USER} files per account`,
+    status: 413
+  };
   const onSegment = existing.filter((m) => (m.segmentIndex ?? 0) === segmentIndex);
-  if (onSegment.length >= 4) return fail(`Max 4 images per post`);
+  if (onSegment.length >= 4) return {
+    message: `Max 4 images per post`,
+    status: 400
+  };
   const videos = onSegment.filter(isVideoRow).length;
   const images = onSegment.length - videos;
   const mix = adding.video ? videoMixProblem(videos + 1, images) : videoMixProblem(videos, images + 1);
-  return mix ? fail(mix) : null;
+  return mix ? {
+    message: mix,
+    status: 400
+  } : null;
+}
+async function cardRoomProblem(locals, draft, segmentIndex, adding) {
+  const problem = await cardRoomCheck(locals.db, draft, segmentIndex, adding);
+  return problem ? fail(problem.message, problem.status) : null;
 }
 function videoSlotProblem(locals, draft, segmentIndex) {
   return cardRoomProblem(locals, draft, segmentIndex, {
@@ -107741,8 +108311,84 @@ var init_draft_media = __esm({
     __name(segmentProblem, "segmentProblem");
     __name(overUserFileCap, "overUserFileCap");
     isVideoRow = /* @__PURE__ */ __name((m) => (m.mime || "").toLowerCase().startsWith("video/"), "isVideoRow");
+    __name(cardRoomCheck, "cardRoomCheck");
     __name(cardRoomProblem, "cardRoomProblem");
     __name(videoSlotProblem, "videoSlotProblem");
+  }
+});
+
+// .svelte-kit/output/server/chunks/media-library.js
+function isSafeKey(key) {
+  try {
+    assertSafeStorageKey(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function parseLibraryCursor(raw) {
+  if (!raw) return null;
+  const at = raw.indexOf(":");
+  const ms = Number(raw.slice(0, at));
+  const key = raw.slice(at + 1);
+  if (at <= 0 || !Number.isSafeInteger(ms) || !key || key.length > 256) throw Object.assign(/* @__PURE__ */ new Error("Invalid cursor"), { status: 400 });
+  return {
+    ms,
+    key
+  };
+}
+async function listMediaLibrary(db, userId, opts) {
+  const { before } = opts;
+  const keyRows = await db.select({
+    storageKey: draftMedia.storageKey,
+    lastUsed
+  }).from(draftMedia).innerJoin(drafts, eq(drafts.id, draftMedia.draftId)).where(eq(drafts.userId, userId)).groupBy(draftMedia.storageKey).having(before ? sql`${lastUsed} < ${before.ms} or (${lastUsed} = ${before.ms} and ${draftMedia.storageKey} < ${before.key})` : void 0).orderBy(desc(lastUsed), desc(draftMedia.storageKey)).limit(opts.limit + 1);
+  const page2 = keyRows.slice(0, opts.limit);
+  const last2 = page2.at(-1);
+  const next = keyRows.length > opts.limit && last2 ? `${last2.lastUsed}:${last2.storageKey}` : null;
+  const keys = page2.map((r2) => r2.storageKey).filter(isSafeKey);
+  const newest = /* @__PURE__ */ new Map();
+  for (const chunk of chunkIds(keys, 90)) {
+    const rows = await db.select(getTableColumns(draftMedia)).from(draftMedia).innerJoin(drafts, eq(drafts.id, draftMedia.draftId)).where(and(eq(drafts.userId, userId), inArray(draftMedia.storageKey, chunk)));
+    for (const row of rows) {
+      const seen = newest.get(row.storageKey);
+      if (!seen || newer(row, seen) > 0) newest.set(row.storageKey, row);
+    }
+  }
+  return {
+    items: keys.flatMap((key) => {
+      const row = newest.get(key);
+      if (!row) return [];
+      return [{
+        storageKey: row.storageKey,
+        mime: row.mime,
+        size: row.size,
+        width: row.width,
+        height: row.height,
+        altText: row.altText,
+        meta: row.metaJson ? parseJson(row.metaJson, {}) : null,
+        lastUsedAt: row.createdAt
+      }];
+    }),
+    next
+  };
+}
+async function newestUseOf(db, userId, storageKey) {
+  return first(db.select(getTableColumns(draftMedia)).from(draftMedia).innerJoin(drafts, eq(drafts.id, draftMedia.draftId)).where(and(eq(drafts.userId, userId), eq(draftMedia.storageKey, storageKey))).orderBy(desc(draftMedia.createdAt), desc(draftMedia.id)).limit(1));
+}
+var lastUsed, newer;
+var init_media_library = __esm({
+  ".svelte-kit/output/server/chunks/media-library.js"() {
+    "use strict";
+    init_client();
+    init_media();
+    init_drizzle_orm();
+    lastUsed = sql`max(${draftMedia.createdAt})`.mapWith(Number);
+    __name(isSafeKey, "isSafeKey");
+    __name(parseLibraryCursor, "parseLibraryCursor");
+    newer = /* @__PURE__ */ __name((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id > b.id ? 1 : -1), "newer");
+    __name(listMediaLibrary, "listMediaLibrary");
+    __name(newestUseOf, "newestUseOf");
   }
 });
 
@@ -108402,7 +109048,98 @@ async function deleteDraft(ctx, userId, draftId) {
 function listQueue(ctx, userId, limit) {
   return loadQueueList(ctx.db, userId, limit);
 }
-var DRAFT_BODY_MAX_LENGTH, MAX_VARIANT_OPTIONS_LENGTH, UNCONNECTED_ACCOUNTS, MAX_VALIDATE_LENGTH, MEDIA_INSERT_CHUNK, VARIANT_PLATFORMS, VISIBILITIES;
+async function listMedia(ctx, userId, input2 = {}) {
+  const rawLimit = input2.limit ?? 60;
+  const limit = Math.min(100, Math.max(1, Math.floor(rawLimit)));
+  const before = parseLibraryCursor(input2.before);
+  return listMediaLibrary(ctx.db, userId, {
+    limit,
+    before
+  });
+}
+async function reuseDraftMedia(ctx, userId, draftId, input2) {
+  if (typeof input2.storageKey !== "string" || !input2.storageKey) invalid("storageKey required");
+  const draft = await first(ctx.db.select().from(drafts).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId))));
+  if (!draft) invalid("Not found", 404);
+  const targets = await ctx.db.select().from(publishTargets).where(eq(publishTargets.draftId, draftId));
+  const blocked = draftEditBlock(targets);
+  if (blocked) invalid(blocked, 409);
+  const source = await newestUseOf(ctx.db, userId, input2.storageKey);
+  if (!source) invalid(REUSE_NOT_FOUND, 404);
+  try {
+    assertSafeStorageKey(source.storageKey);
+  } catch {
+    invalid(REUSE_NOT_FOUND, 404);
+  }
+  const segmentIndex = parseSegmentIndex(input2.segmentIndex);
+  const video = (source.mime || "").toLowerCase().startsWith("video/");
+  const problem = await cardRoomCheck(ctx.db, draft, segmentIndex, {
+    video,
+    storesFile: false,
+    size: source.size
+  });
+  if (problem) invalid(problem.message, problem.status);
+  const stored = /* @__PURE__ */ __name(async () => !ctx.media.size || await ctx.media.size(source.storageKey) !== null, "stored");
+  if (!await stored()) invalid("This file is no longer stored", 404);
+  const siblings = await ctx.db.select({ id: draftMedia.id }).from(draftMedia).where(and(eq(draftMedia.draftId, draftId), eq(draftMedia.segmentIndex, segmentIndex)));
+  const [media] = await ctx.db.insert(draftMedia).values({
+    id: newId(),
+    draftId,
+    storageKey: source.storageKey,
+    mime: source.mime,
+    size: source.size,
+    width: source.width,
+    height: source.height,
+    metaJson: source.metaJson,
+    altText: input2.altText === void 0 ? source.altText : cleanAltText(input2.altText),
+    sortOrder: siblings.length,
+    segmentIndex,
+    createdAt: /* @__PURE__ */ new Date()
+  }).returning();
+  if (!await stored()) {
+    await ctx.db.delete(draftMedia).where(eq(draftMedia.id, media.id));
+    invalid("This file was deleted while it was being attached", 409);
+  }
+  return { media: serializeMedia(media) };
+}
+function presentShare(appUrl, link) {
+  if (!link) return { share: null };
+  return { share: {
+    url: `${appUrl.replace(/\/$/, "")}${sharePath(link.token)}`,
+    expiresAt: link.expiresAt
+  } };
+}
+async function assertOwnsDraft(ctx, draftId, userId) {
+  if (!await first(ctx.db.select({ id: drafts.id }).from(drafts).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId))))) invalid("Not found", 404);
+}
+async function getDraftShare(ctx, userId, draftId) {
+  await assertOwnsDraft(ctx, draftId, userId);
+  const link = await currentShare(ctx.db, ctx.env.APP_ENCRYPTION_KEY, draftId);
+  return presentShare(ctx.env.APP_URL, link);
+}
+async function createDraftShare(ctx, userId, draftId, input2 = {}) {
+  const lifetime = shareLifetimeMs(input2.expiresInDays ?? void 0);
+  if (lifetime === null) invalid(`expiresInDays must be a whole number from 1 to 30`);
+  await assertOwnsDraft(ctx, draftId, userId);
+  const targets = await ctx.db.select({
+    status: publishTargets.status,
+    remotePostId: publishTargets.remotePostId
+  }).from(publishTargets).where(eq(publishTargets.draftId, draftId));
+  if (hasGoneOut(targets)) invalid("Already published \u2014 nothing left to preview", 409);
+  const link = await createShare(ctx.db, ctx.env.APP_ENCRYPTION_KEY, draftId, lifetime);
+  return presentShare(ctx.env.APP_URL, link);
+}
+async function revokeDraftShare(ctx, userId, draftId) {
+  await assertOwnsDraft(ctx, draftId, userId);
+  await revokeShare(ctx.db, draftId);
+  return { share: null };
+}
+async function getInsights(ctx, userId, input2 = {}, fallbackTimeZone) {
+  const zone = parseTimeZone(input2.tz) ?? fallbackTimeZone;
+  const daysRaw = input2.days === void 0 || input2.days === null ? null : String(input2.days);
+  return loadInsights(ctx.db, userId, daysRaw, zone);
+}
+var DRAFT_BODY_MAX_LENGTH, MAX_VARIANT_OPTIONS_LENGTH, UNCONNECTED_ACCOUNTS, MAX_VALIDATE_LENGTH, MEDIA_INSERT_CHUNK, VARIANT_PLATFORMS, VISIBILITIES, REUSE_NOT_FOUND;
 var init_operations3 = __esm({
   ".svelte-kit/output/server/chunks/operations.js"() {
     "use strict";
@@ -108419,6 +109156,11 @@ var init_operations3 = __esm({
     init_threads_topic();
     init_media();
     init_draft_media();
+    init_platform_sync();
+    init_time_zone();
+    init_draft_shares();
+    init_insights_report();
+    init_media_library();
     init_due_jobs();
     init_http();
     init_post_list();
@@ -108470,6 +109212,15 @@ var init_operations3 = __esm({
     __name(getDraft, "getDraft");
     __name(deleteDraft, "deleteDraft");
     __name(listQueue, "listQueue");
+    __name(listMedia, "listMedia");
+    REUSE_NOT_FOUND = "File not found in your posts";
+    __name(reuseDraftMedia, "reuseDraftMedia");
+    __name(presentShare, "presentShare");
+    __name(assertOwnsDraft, "assertOwnsDraft");
+    __name(getDraftShare, "getDraftShare");
+    __name(createDraftShare, "createDraftShare");
+    __name(revokeDraftShare, "revokeDraftShare");
+    __name(getInsights, "getInsights");
   }
 });
 
@@ -108925,99 +109676,18 @@ var init_server_ts34 = __esm({
   }
 });
 
-// .svelte-kit/output/server/chunks/media-library.js
-function isSafeKey(key) {
-  try {
-    assertSafeStorageKey(key);
-    return true;
-  } catch {
-    return false;
-  }
-}
-function parseLibraryCursor(raw) {
-  if (!raw) return null;
-  const at = raw.indexOf(":");
-  const ms = Number(raw.slice(0, at));
-  const key = raw.slice(at + 1);
-  if (at <= 0 || !Number.isSafeInteger(ms) || !key || key.length > 256) throw Object.assign(/* @__PURE__ */ new Error("Invalid cursor"), { status: 400 });
-  return {
-    ms,
-    key
-  };
-}
-async function listMediaLibrary(db, userId, opts) {
-  const { before } = opts;
-  const keyRows = await db.select({
-    storageKey: draftMedia.storageKey,
-    lastUsed
-  }).from(draftMedia).innerJoin(drafts, eq(drafts.id, draftMedia.draftId)).where(eq(drafts.userId, userId)).groupBy(draftMedia.storageKey).having(before ? sql`${lastUsed} < ${before.ms} or (${lastUsed} = ${before.ms} and ${draftMedia.storageKey} < ${before.key})` : void 0).orderBy(desc(lastUsed), desc(draftMedia.storageKey)).limit(opts.limit + 1);
-  const page2 = keyRows.slice(0, opts.limit);
-  const last2 = page2.at(-1);
-  const next = keyRows.length > opts.limit && last2 ? `${last2.lastUsed}:${last2.storageKey}` : null;
-  const keys = page2.map((r2) => r2.storageKey).filter(isSafeKey);
-  const newest = /* @__PURE__ */ new Map();
-  for (const chunk of chunkIds(keys, 90)) {
-    const rows = await db.select(getTableColumns(draftMedia)).from(draftMedia).innerJoin(drafts, eq(drafts.id, draftMedia.draftId)).where(and(eq(drafts.userId, userId), inArray(draftMedia.storageKey, chunk)));
-    for (const row of rows) {
-      const seen = newest.get(row.storageKey);
-      if (!seen || newer(row, seen) > 0) newest.set(row.storageKey, row);
-    }
-  }
-  return {
-    items: keys.flatMap((key) => {
-      const row = newest.get(key);
-      if (!row) return [];
-      return [{
-        storageKey: row.storageKey,
-        mime: row.mime,
-        size: row.size,
-        width: row.width,
-        height: row.height,
-        altText: row.altText,
-        meta: row.metaJson ? parseJson(row.metaJson, {}) : null,
-        lastUsedAt: row.createdAt
-      }];
-    }),
-    next
-  };
-}
-async function newestUseOf(db, userId, storageKey) {
-  return first(db.select(getTableColumns(draftMedia)).from(draftMedia).innerJoin(drafts, eq(drafts.id, draftMedia.draftId)).where(and(eq(drafts.userId, userId), eq(draftMedia.storageKey, storageKey))).orderBy(desc(draftMedia.createdAt), desc(draftMedia.id)).limit(1));
-}
-var lastUsed, newer;
-var init_media_library = __esm({
-  ".svelte-kit/output/server/chunks/media-library.js"() {
-    "use strict";
-    init_client();
-    init_media();
-    init_drizzle_orm();
-    lastUsed = sql`max(${draftMedia.createdAt})`.mapWith(Number);
-    __name(isSafeKey, "isSafeKey");
-    __name(parseLibraryCursor, "parseLibraryCursor");
-    newer = /* @__PURE__ */ __name((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id > b.id ? 1 : -1), "newer");
-    __name(listMediaLibrary, "listMediaLibrary");
-    __name(newestUseOf, "newestUseOf");
-  }
-});
-
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/reuse/_server.ts.js
 var server_ts_exports35 = {};
 __export(server_ts_exports35, {
   POST: () => POST21
 });
-var NOT_FOUND, POST21;
+var POST21;
 var init_server_ts35 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/reuse/_server.ts.js"() {
     "use strict";
-    init_client();
-    init_draft_media();
+    init_operations3();
     init_http();
-    init_media();
-    init_media_library();
     init_require();
-    init_serialize();
-    init_drizzle_orm();
-    NOT_FOUND = "File not found in your posts";
     POST21 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
@@ -109029,48 +109699,7 @@ var init_server_ts35 = __esm({
           return fail("Invalid JSON");
         }
         if (!body || typeof body !== "object" || Array.isArray(body)) return fail("Invalid JSON");
-        if (typeof body.storageKey !== "string" || !body.storageKey) return fail("storageKey required");
-        const draft = await ownDraft(locals, params.id, user.id);
-        if (!draft) return fail("Not found", 404);
-        const busy = await rejectIfNotEditable(locals.db, params.id);
-        if (busy) return busy;
-        const source = await newestUseOf(locals.db, user.id, body.storageKey);
-        if (!source) return fail(NOT_FOUND, 404);
-        try {
-          assertSafeStorageKey(source.storageKey);
-        } catch {
-          return fail(NOT_FOUND, 404);
-        }
-        const segmentIndex = parseSegmentIndex(body.segmentIndex);
-        const video = (source.mime || "").toLowerCase().startsWith("video/");
-        const problem = await cardRoomProblem(locals, draft, segmentIndex, {
-          video,
-          storesFile: false,
-          size: source.size
-        });
-        if (problem) return problem;
-        const stored = /* @__PURE__ */ __name(async () => !locals.media.size || await locals.media.size(source.storageKey) !== null, "stored");
-        if (!await stored()) return fail("This file is no longer stored", 404);
-        const siblings = await locals.db.select({ id: draftMedia.id }).from(draftMedia).where(and(eq(draftMedia.draftId, params.id), eq(draftMedia.segmentIndex, segmentIndex)));
-        const [media] = await locals.db.insert(draftMedia).values({
-          id: newId(),
-          draftId: params.id,
-          storageKey: source.storageKey,
-          mime: source.mime,
-          size: source.size,
-          width: source.width,
-          height: source.height,
-          metaJson: source.metaJson,
-          altText: body.altText === void 0 ? source.altText : cleanAltText(body.altText),
-          sortOrder: siblings.length,
-          segmentIndex,
-          createdAt: /* @__PURE__ */ new Date()
-        }).returning();
-        if (!await stored()) {
-          await locals.db.delete(draftMedia).where(eq(draftMedia.id, media.id));
-          return fail("This file was deleted while it was being attached", 409);
-        }
-        return ok({ media: serializeMedia(media) }, 201);
+        return ok(await reuseDraftMedia(locals, user.id, params.id, body), 201);
       } catch (err) {
         return handleError(err);
       }
@@ -109410,36 +110039,18 @@ __export(server_ts_exports41, {
   GET: () => GET14,
   POST: () => POST26
 });
-async function ownsDraft(db, draftId, userId) {
-  const row = await first(db.select({ id: drafts.id }).from(drafts).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId))));
-  return Boolean(row);
-}
-function present(appUrl, link) {
-  if (!link) return { share: null };
-  return { share: {
-    url: `${appUrl.replace(/\/$/, "")}${sharePath(link.token)}`,
-    expiresAt: link.expiresAt
-  } };
-}
 var GET14, POST26, DELETE7;
 var init_server_ts41 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/share/_server.ts.js"() {
     "use strict";
-    init_platform_sync();
-    init_client();
-    init_draft_shares();
+    init_operations3();
     init_http();
     init_require();
-    init_drizzle_orm();
-    __name(ownsDraft, "ownsDraft");
-    __name(present, "present");
     GET14 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
-        if (!await ownsDraft(locals.db, params.id, user.id)) return fail("Not found", 404);
-        const link = await currentShare(locals.db, locals.env.APP_ENCRYPTION_KEY, params.id);
-        return ok(present(locals.env.APP_URL, link));
+        return ok(await getDraftShare(locals, user.id, params.id));
       } catch (err) {
         return handleError(err);
       }
@@ -109449,16 +110060,7 @@ var init_server_ts41 = __esm({
         const user = requireUser(locals.user);
         requireScope(locals, "write");
         const body = await request2.json().catch(() => null);
-        const lifetime = shareLifetimeMs(body?.expiresInDays ?? void 0);
-        if (lifetime === null) return fail(`expiresInDays must be a whole number from 1 to 30`);
-        if (!await ownsDraft(locals.db, params.id, user.id)) return fail("Not found", 404);
-        const targets = await locals.db.select({
-          status: publishTargets.status,
-          remotePostId: publishTargets.remotePostId
-        }).from(publishTargets).where(eq(publishTargets.draftId, params.id));
-        if (hasGoneOut(targets)) return fail("Already published \u2014 nothing left to preview", 409);
-        const link = await createShare(locals.db, locals.env.APP_ENCRYPTION_KEY, params.id, lifetime);
-        return ok(present(locals.env.APP_URL, link), 201);
+        return ok(await createDraftShare(locals, user.id, params.id, { expiresInDays: body?.expiresInDays }), 201);
       } catch (err) {
         return handleError(err);
       }
@@ -109467,9 +110069,7 @@ var init_server_ts41 = __esm({
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
-        if (!await ownsDraft(locals.db, params.id, user.id)) return fail("Not found", 404);
-        await revokeShare(locals.db, params.id);
-        return ok({ share: null });
+        return ok(await revokeDraftShare(locals, user.id, params.id));
       } catch (err) {
         return handleError(err);
       }
@@ -109531,7 +110131,7 @@ var init_server_ts43 = __esm({
         return json({
           ok: true,
           service: "cogsend",
-          version: "1.32.3",
+          version: "1.33.0",
           time: (/* @__PURE__ */ new Date()).toISOString(),
           account: { created: Boolean(account) }
         });
@@ -109555,16 +110155,17 @@ var GET16;
 var init_server_ts44 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/insights/_server.ts.js"() {
     "use strict";
+    init_operations3();
     init_http();
-    init_time_zone();
-    init_insights_report();
     init_require();
     GET16 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
-        const zone = parseTimeZone(url4.searchParams.get("tz")) ?? user.timezone;
-        return ok(await loadInsights(locals.db, user.id, url4.searchParams.get("days"), zone));
+        return ok(await getInsights(locals, user.id, {
+          days: url4.searchParams.get("days"),
+          tz: url4.searchParams.get("tz")
+        }, user.timezone));
       } catch (err) {
         return handleError(err);
       }
@@ -120044,6 +120645,24 @@ function concise(name, result) {
       return `retry_delivery: ${String(result.status ?? "started")}${result.skipped ? " (already published)" : ""}`;
     case "reschedule_delivery":
       return `reschedule_delivery: scheduled for ${String(result.scheduledFor ?? "the requested time")}`;
+    case "list_media":
+      return `${Array.isArray(result.items) ? result.items.length : 0} media files${result.next ? " (more available)" : ""}`;
+    case "reuse_media": {
+      const media = result.media;
+      return `reuse_media: attached ${media?.storageKey ?? "file"} to segment ${String(media?.segmentIndex ?? 0)}`;
+    }
+    case "get_draft_share":
+    case "create_draft_share": {
+      const share = result.share;
+      return share?.url ? `${name}: ${share.url}` : `${name}: no active preview link`;
+    }
+    case "revoke_draft_share":
+      return "revoke_draft_share: preview link revoked";
+    case "get_insights": {
+      const range = result.range;
+      const totals = result.totals;
+      return `Insights (${String(range?.days ?? 30)}d): ${String(totals?.published ?? 0)} published, ${String(totals?.failed ?? 0)} failed`;
+    }
     case "get_draft":
     case "create_draft":
     case "duplicate_draft":
@@ -120233,9 +120852,66 @@ function createServer(event) {
     targetId: id,
     runAt
   }).strict(), (input2, ctx, uid) => rescheduleDelivery(ctx, uid, input2.targetId, { runAt: input2.runAt }));
+  register2(server2, "list_media", {
+    scope: "read",
+    annotation: read2,
+    description: "List images and videos already used in your posts, newest first.",
+    outputSchema: mcpOutputSchemas.list_media
+  }, external_exports.object({
+    limit: external_exports.number().int().min(1).max(100).default(60),
+    before: external_exports.string().min(1).max(300).optional()
+  }).strict(), (input2, ctx, uid) => listMedia(ctx, uid, input2));
+  register2(server2, "reuse_media", {
+    scope: "write",
+    annotation: write2,
+    description: "Attach an existing media file from your posts to a draft by storageKey.",
+    outputSchema: mcpOutputSchemas.reuse_media
+  }, external_exports.object({
+    draftId: id,
+    storageKey: external_exports.string().min(1).max(256),
+    segmentIndex: external_exports.number().int().min(0).max(100).optional(),
+    altText: external_exports.string().max(1500).nullable().optional()
+  }).strict(), (input2, ctx, uid) => {
+    const { draftId, ...body } = input2;
+    return reuseDraftMedia(ctx, uid, draftId, body);
+  });
+  register2(server2, "get_draft_share", {
+    scope: "read",
+    annotation: read2,
+    description: "Read the active read-only preview link for a draft, if one exists.",
+    outputSchema: mcpOutputSchemas.get_draft_share
+  }, external_exports.object({ draftId: id }).strict(), (input2, ctx, uid) => getDraftShare(ctx, uid, input2.draftId));
+  register2(server2, "create_draft_share", {
+    scope: "write",
+    annotation: write2,
+    description: "Create or replace a read-only preview link for a draft (anyone with the link can view it without signing in).",
+    outputSchema: mcpOutputSchemas.create_draft_share
+  }, external_exports.object({
+    draftId: id,
+    expiresInDays: external_exports.number().int().min(1).max(30).optional()
+  }).strict(), (input2, ctx, uid) => createDraftShare(ctx, uid, input2.draftId, { expiresInDays: input2.expiresInDays }));
+  register2(server2, "revoke_draft_share", {
+    scope: "write",
+    annotation: annotations.delete,
+    description: "Revoke a draft read-only preview link.",
+    outputSchema: mcpOutputSchemas.revoke_draft_share
+  }, external_exports.object({ draftId: id }).strict(), (input2, ctx, uid) => revokeDraftShare(ctx, uid, input2.draftId));
+  register2(server2, "get_insights", {
+    scope: "read",
+    annotation: read2,
+    description: "Get published and failed delivery counts and failure reasons over 7, 30, or 90 days.",
+    outputSchema: mcpOutputSchemas.get_insights
+  }, external_exports.object({
+    days: external_exports.union([
+      external_exports.literal(7),
+      external_exports.literal(30),
+      external_exports.literal(90)
+    ]).optional(),
+    tz: external_exports.string().min(1).max(100).optional()
+  }).strict(), (input2, ctx, uid) => getInsights(ctx, uid, input2, event.locals.user?.timezone));
   return server2;
 }
-var id, boundedLimit, platform, runAt, connectionIds, draftFields, variantOptions, annotations, dateTime, validationCheck, validationIssue, connectionSchema, connectionSummarySchema, variantSchema, mediaSchema, targetSchema, draftSchema, queueDraftSchema, queueTargetSchema, mcpOutputSchemas, eventByRequest, handler, POST30, GET19, DELETE10;
+var id, boundedLimit, platform, runAt, connectionIds, draftFields, variantOptions, annotations, dateTime, validationCheck, validationIssue, connectionSchema, connectionSummarySchema, variantSchema, mediaSchema, targetSchema, draftSchema, queueDraftSchema, queueTargetSchema, libraryItemSchema, shareSchema, mcpOutputSchemas, eventByRequest, handler, POST30, GET19, DELETE10;
 var init_server_ts49 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/mcp/_server.ts.js"() {
     "use strict";
@@ -120418,6 +121094,20 @@ var init_server_ts49 = __esm({
         status: external_exports.string()
       }).passthrough()
     }).passthrough();
+    libraryItemSchema = external_exports.object({
+      storageKey: external_exports.string(),
+      mime: external_exports.string(),
+      size: external_exports.number(),
+      width: external_exports.number().nullable(),
+      height: external_exports.number().nullable(),
+      altText: external_exports.string().nullable(),
+      meta: external_exports.record(external_exports.string(), external_exports.unknown()).nullable(),
+      lastUsedAt: dateTime()
+    }).passthrough();
+    shareSchema = external_exports.object({
+      url: external_exports.string(),
+      expiresAt: dateTime()
+    }).passthrough();
     mcpOutputSchemas = {
       list_connections: external_exports.object({
         connections: external_exports.array(connectionSchema),
@@ -120486,6 +121176,46 @@ var init_server_ts49 = __esm({
       reschedule_delivery: external_exports.object({
         ok: external_exports.literal(true),
         scheduledFor: dateTime()
+      }).passthrough(),
+      list_media: external_exports.object({
+        items: external_exports.array(libraryItemSchema),
+        next: external_exports.string().nullable()
+      }).passthrough(),
+      reuse_media: external_exports.object({ media: mediaSchema }).passthrough(),
+      get_draft_share: external_exports.object({ share: shareSchema.nullable() }).passthrough(),
+      create_draft_share: external_exports.object({ share: shareSchema }).passthrough(),
+      revoke_draft_share: external_exports.object({ share: external_exports.null() }).passthrough(),
+      get_insights: external_exports.object({
+        range: external_exports.object({
+          days: external_exports.number(),
+          spanDays: external_exports.number(),
+          bucket: external_exports.string(),
+          buckets: external_exports.number(),
+          timeZone: external_exports.string()
+        }).passthrough(),
+        now: external_exports.number(),
+        totals: external_exports.object({
+          published: external_exports.number(),
+          failed: external_exports.number(),
+          rate: external_exports.number().nullable(),
+          scheduled: external_exports.number(),
+          scheduledPosts: external_exports.number(),
+          nextScheduledAt: external_exports.number().nullable()
+        }).passthrough(),
+        previous: external_exports.object({
+          published: external_exports.number(),
+          failed: external_exports.number(),
+          rate: external_exports.number().nullable()
+        }).passthrough(),
+        series: external_exports.object({
+          current: external_exports.array(external_exports.record(external_exports.string(), external_exports.unknown())),
+          previous: external_exports.array(external_exports.record(external_exports.string(), external_exports.unknown()))
+        }).passthrough(),
+        failures: external_exports.array(external_exports.object({
+          label: external_exports.string(),
+          count: external_exports.number()
+        }).passthrough()),
+        accounts: external_exports.array(external_exports.record(external_exports.string(), external_exports.unknown()))
       }).passthrough()
     };
     __name(concise, "concise");
@@ -120706,7 +121436,7 @@ function isFresh(cache2, now) {
   return age < (cache2.latest ? OK_TTL_MS : FAIL_TTL_MS);
 }
 async function checkForRelease(db, options2 = {}) {
-  const current = options2.current ?? "1.32.3";
+  const current = options2.current ?? "1.33.0";
   const now = options2.now ?? /* @__PURE__ */ new Date();
   const cached3 = parseCache(await readAppSetting(db, CACHE_KEY));
   const prereleases = await readOfferPrereleases(db);
@@ -121563,7 +122293,7 @@ var init_server_ts64 = __esm({
         const env3 = locals.bindings;
         const install = env3?.COGSEND_INSTALL === "button" ? "button" : "other";
         return ok({
-          version: "1.32.3",
+          version: "1.33.0",
           install,
           github: install === "button" ? githubUpdateTarget(env3?.COGSEND_REPO, env3?.COGSEND_BRANCH) : null,
           target,
@@ -121774,7 +122504,7 @@ function updaterContext(event, token, overrides = {}) {
     budget: event.locals.budget,
     host: event.url.host,
     runningVersionId: env3?.CF_VERSION_METADATA?.id ?? null,
-    currentVersion: "1.32.3"
+    currentVersion: "1.33.0"
   };
 }
 async function download(ctx, url4) {
@@ -122374,7 +123104,7 @@ var manifest2 = (() => {
     app_path: "_app",
     assets: /* @__PURE__ */ new Set(["apple-touch-icon.png", "robots.txt"]),
     mime_types: { ".png": "image/png", ".txt": "text/plain" },
-    client: { start: "_app/immutable/entry/start.ZMvhBeUo.js", app: "_app/immutable/entry/app.DNHNpL6Q.js", imports: ["_app/immutable/entry/start.ZMvhBeUo.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/BXUE3d3l.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/entry/app.DNHNpL6Q.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
+    client: { start: "_app/immutable/entry/start.ZMvhBeUo.js", app: "_app/immutable/entry/app.DY2ijFJF.js", imports: ["_app/immutable/entry/start.ZMvhBeUo.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DclECHGd.js", "_app/immutable/chunks/BXUE3d3l.js", "_app/immutable/chunks/DUPXzT9s.js", "_app/immutable/chunks/Rz55Nxsu.js", "_app/immutable/chunks/DiiBE2Ul.js", "_app/immutable/entry/app.DY2ijFJF.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
     nodes: [
       __memo(() => Promise.resolve().then(() => (init__(), __exports))),
       __memo(() => Promise.resolve().then(() => (init__2(), __exports2))),
