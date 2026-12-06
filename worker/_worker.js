@@ -7018,6 +7018,7 @@ function supportsThreads(platform2) {
 }
 function platformName(p) {
   if (p === "linkedin") return "LinkedIn";
+  if (p === "youtube") return "YouTube";
   if (p === "x") return "X";
   return p.charAt(0).toUpperCase() + p.slice(1);
 }
@@ -7053,9 +7054,12 @@ var init_platforms = __esm({
       "x",
       "threads",
       "instagram",
+      "facebook",
+      "youtube",
       "linkedin",
       "mastodon",
-      "bluesky"
+      "bluesky",
+      "telegram"
     ];
     PLATFORM_IDS = [...PLATFORM_ORDER];
     __name(isPlatformId, "isPlatformId");
@@ -7540,6 +7544,33 @@ function validateXText(text3, maxChars = 280) {
     max: maxChars
   };
 }
+function validateTelegramText(text3, maxChars = TELEGRAM_MAX_CHARS) {
+  const length = countGraphemes(text3);
+  if (length > maxChars) return tooLong(length, maxChars, `Telegram max ${maxChars}`);
+  return {
+    ok: true,
+    length,
+    max: maxChars
+  };
+}
+function validateFacebookText(text3, maxChars = FACEBOOK_MAX_CHARS) {
+  const length = countGraphemes(text3);
+  if (length > maxChars) return tooLong(length, maxChars, `Facebook max ${maxChars}`);
+  return {
+    ok: true,
+    length,
+    max: maxChars
+  };
+}
+function validateYoutubeText(text3, maxChars = YOUTUBE_MAX_CHARS) {
+  const length = countGraphemes(text3);
+  if (length > maxChars) return tooLong(length, maxChars, `YouTube max ${maxChars}`);
+  return {
+    ok: true,
+    length,
+    max: maxChars
+  };
+}
 function isPaidXSubscription(type) {
   const value = (type ?? "").trim();
   return value !== "" && value.toLowerCase() !== "none";
@@ -7550,7 +7581,7 @@ function xLimitFor(meta) {
 function storedXLimit(value) {
   return typeof value === "number" && value >= 280 && value <= 25e3 ? Math.floor(value) : 280;
 }
-var ZERNIO_API_BASE, ZERNIO_PENDING_MARKER, TO_ZERNIO, FROM_ZERNIO, TLD_SET, HTTP_LINK_RE, BARE_LINK_RE, MENTION_RE, TAG_RE, TRAILING_PUNCT_RE2, TAG_MAX_GRAPHEMES, overlaps, X_CASHTAG_MESSAGE, LINKEDIN_MAX_CHARS, INSTAGRAM_MAX_CHARS, EMOJI_GRAPHEME_RE, X_LIGHT_RANGES, EMOJI, xSegmenter, X_LONG_POST_MAX, X_FOLD;
+var ZERNIO_API_BASE, ZERNIO_PENDING_MARKER, TO_ZERNIO, FROM_ZERNIO, TLD_SET, HTTP_LINK_RE, BARE_LINK_RE, MENTION_RE, TAG_RE, TRAILING_PUNCT_RE2, TAG_MAX_GRAPHEMES, overlaps, X_CASHTAG_MESSAGE, LINKEDIN_MAX_CHARS, INSTAGRAM_MAX_CHARS, FACEBOOK_MAX_CHARS, YOUTUBE_MAX_CHARS, TELEGRAM_MAX_CHARS, TELEGRAM_MAX_CAPTION_CHARS, EMOJI_GRAPHEME_RE, X_LIGHT_RANGES, EMOJI, xSegmenter, X_LONG_POST_MAX, X_FOLD;
 var init_x_limits = __esm({
   ".svelte-kit/output/server/chunks/x-limits.js"() {
     "use strict";
@@ -7563,6 +7594,8 @@ var init_x_limits = __esm({
       x: "twitter",
       threads: "threads",
       instagram: "instagram",
+      facebook: "facebook",
+      youtube: "youtube",
       linkedin: "linkedin",
       bluesky: "bluesky"
     };
@@ -7602,6 +7635,10 @@ var init_x_limits = __esm({
     __name(mostCashtagsInAPost, "mostCashtagsInAPost");
     LINKEDIN_MAX_CHARS = 3e3;
     INSTAGRAM_MAX_CHARS = 2200;
+    FACEBOOK_MAX_CHARS = 63206;
+    YOUTUBE_MAX_CHARS = 5e3;
+    TELEGRAM_MAX_CHARS = 4096;
+    TELEGRAM_MAX_CAPTION_CHARS = 1024;
     __name(validateLinkedinText, "validateLinkedinText");
     EMOJI_GRAPHEME_RE = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
     __name(threadsTextLength, "threadsTextLength");
@@ -7618,6 +7655,9 @@ var init_x_limits = __esm({
     __name(xTextWeight, "xTextWeight");
     __name(xWeightedLength, "xWeightedLength");
     __name(validateXText, "validateXText");
+    __name(validateTelegramText, "validateTelegramText");
+    __name(validateFacebookText, "validateFacebookText");
+    __name(validateYoutubeText, "validateYoutubeText");
     X_LONG_POST_MAX = 25e3;
     X_FOLD = 280;
     __name(isPaidXSubscription, "isPaidXSubscription");
@@ -7781,7 +7821,9 @@ function imageCap(platform2, mime) {
   if (platform2 === "linkedin") return LINKEDIN_MAX_IMAGE_BYTES;
   if (platform2 === "threads") return THREADS_MAX_IMAGE_BYTES;
   if (platform2 === "instagram") return mime === "image/jpeg" ? INSTAGRAM_MAX_IMAGE_BYTES : null;
+  if (platform2 === "facebook") return FACEBOOK_MAX_IMAGE_BYTES;
   if (platform2 === "x") return mime === "image/gif" ? X_MAX_GIF_BYTES : X_MAX_IMAGE_BYTES;
+  if (platform2 === "telegram") return TELEGRAM_MAX_IMAGE_BYTES;
   return null;
 }
 function mediaSizeProblem(platforms, media) {
@@ -7838,6 +7880,15 @@ function instagramMediaProblems(media) {
   })) problems.push("Instagram takes photos from 4:5 tall to 1.91:1 wide");
   return problems;
 }
+function youtubeMediaProblems(media) {
+  const videos = media.filter((m) => (m.mime || "").toLowerCase().startsWith("video/"));
+  const images = media.length - videos.length;
+  if (videos.length === 0) return ["YouTube needs a video"];
+  const problems = [];
+  if (videos.length > 1) problems.push("YouTube takes one video per post");
+  if (images > 0) problems.push("YouTube posts a video on its own (images are not supported)");
+  return problems;
+}
 function videoMixProblem(videos, images) {
   if (videos > 1) return "Only one video per post";
   if (videos > 0 && images > 0) return "Videos cannot mix with images on the same post";
@@ -7856,7 +7907,7 @@ function groupMediaBySegment(items) {
   }
   return map;
 }
-var ALLOWED_IMAGE_MIMES, BLUESKY_MAX_IMAGE_BYTES, LINKEDIN_MAX_IMAGE_BYTES, X_MAX_IMAGE_BYTES, X_MAX_GIF_BYTES, THREADS_MAX_IMAGE_BYTES, INSTAGRAM_MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, NON_MP4_BRANDS, PNG, JPEG, GIF87, GIF89, WEBP_RIFF, PLATFORM_LABEL, INSTAGRAM_MIN_ASPECT, INSTAGRAM_MAX_ASPECT;
+var ALLOWED_IMAGE_MIMES, BLUESKY_MAX_IMAGE_BYTES, LINKEDIN_MAX_IMAGE_BYTES, X_MAX_IMAGE_BYTES, X_MAX_GIF_BYTES, THREADS_MAX_IMAGE_BYTES, INSTAGRAM_MAX_IMAGE_BYTES, FACEBOOK_MAX_IMAGE_BYTES, TELEGRAM_MAX_IMAGE_BYTES, MAX_VIDEO_BYTES, NON_MP4_BRANDS, PNG, JPEG, GIF87, GIF89, WEBP_RIFF, PLATFORM_LABEL, INSTAGRAM_MIN_ASPECT, INSTAGRAM_MAX_ASPECT;
 var init_media_limits = __esm({
   ".svelte-kit/output/server/chunks/media-limits.js"() {
     "use strict";
@@ -7872,6 +7923,8 @@ var init_media_limits = __esm({
     X_MAX_GIF_BYTES = 15e6;
     THREADS_MAX_IMAGE_BYTES = 8e6;
     INSTAGRAM_MAX_IMAGE_BYTES = 8e6;
+    FACEBOOK_MAX_IMAGE_BYTES = 1e7;
+    TELEGRAM_MAX_IMAGE_BYTES = 1e7;
     MAX_VIDEO_BYTES = 3e8;
     NON_MP4_BRANDS = /* @__PURE__ */ new Set([
       "qt  ",
@@ -7935,7 +7988,10 @@ var init_media_limits = __esm({
       linkedin: "LinkedIn",
       threads: "Threads",
       instagram: "Instagram",
-      x: "X"
+      facebook: "Facebook",
+      youtube: "YouTube",
+      x: "X",
+      telegram: "Telegram"
     };
     __name(imageCap, "imageCap");
     __name(mediaSizeProblem, "mediaSizeProblem");
@@ -7945,6 +8001,7 @@ var init_media_limits = __esm({
     INSTAGRAM_MIN_ASPECT = 0.795;
     INSTAGRAM_MAX_ASPECT = 1.91 + 5e-3;
     __name(instagramMediaProblems, "instagramMediaProblems");
+    __name(youtubeMediaProblems, "youtubeMediaProblems");
     __name(videoMixProblem, "videoMixProblem");
     __name(canAttachMoreImages, "canAttachMoreImages");
     __name(groupMediaBySegment, "groupMediaBySegment");
@@ -8407,8 +8464,8 @@ async function probeStoredVideo(store, key, size) {
   return probeMp4(read2, size);
 }
 async function saveMediaBytes(store, file) {
-  const isVideo2 = (file.mime || "").toLowerCase().split(";")[0].trim().startsWith("video/");
-  const check = isVideo2 ? validateVideoUpload({
+  const isVideo3 = (file.mime || "").toLowerCase().split(";")[0].trim().startsWith("video/");
+  const check = isVideo3 ? validateVideoUpload({
     mime: file.mime,
     size: file.bytes.length,
     bytes: file.bytes
@@ -8418,13 +8475,13 @@ async function saveMediaBytes(store, file) {
     bytes: file.bytes
   });
   if (!check.ok) throw Object.assign(new Error(check.message), { status: 400 });
-  const facts = isVideo2 ? requirePlayableVideo(await probeMp4Bytes(file.bytes)) : null;
+  const facts = isVideo3 ? requirePlayableVideo(await probeMp4Bytes(file.bytes)) : null;
   const ext = check.mime === "video/mp4" ? "mp4" : check.mime === "image/png" ? "png" : check.mime === "image/webp" ? "webp" : check.mime === "image/gif" ? "gif" : "jpg";
   const storageKey = `${Date.now()}-${randomHex(8)}.${ext}`;
   await store.put(storageKey, file.bytes, check.mime);
   let width = facts?.width ?? null;
   let height = facts?.height ?? null;
-  if (!isVideo2) try {
+  if (!isVideo3) try {
     const dims = decodeImageDimensions(file.bytes);
     if (dims) {
       width = dims.width;
@@ -8682,8 +8739,12 @@ function limitOf(platform2) {
 function altReaches(destination, kind) {
   if (destination.viaZernio) return true;
   switch (destination.platform) {
+    case "telegram":
+    case "youtube":
+      return false;
     case "linkedin":
     case "instagram":
+    case "facebook":
       return kind === "image";
     default:
       return true;
@@ -8878,6 +8939,18 @@ function limitsFor(platform2, meta) {
         minBytes: 75e3,
         maxBytes: 5e8
       };
+    case "telegram":
+      return { maxBytes: 5e7 };
+    case "facebook":
+      return {
+        maxMs: 144e5,
+        maxBytes: 3e8
+      };
+    case "youtube":
+      return {
+        maxMs: 432e5,
+        maxBytes: 3e8
+      };
     case "threads":
       return {
         maxMs: 3e5,
@@ -8997,69 +9070,7 @@ var init_video_rules = __esm({
   }
 });
 
-// .svelte-kit/output/server/chunks/timed-fetch.js
-function isUploadRequest(init2) {
-  if ((init2?.method || "GET").toUpperCase() === "PUT") return true;
-  const body = init2?.body;
-  if (body == null) return false;
-  if (typeof FormData !== "undefined" && body instanceof FormData) return true;
-  if (typeof Blob !== "undefined" && body instanceof Blob) return true;
-  if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return true;
-  if (typeof ReadableStream !== "undefined" && body instanceof ReadableStream) return true;
-  return false;
-}
-function providerTimeoutMs(init2) {
-  return isUploadRequest(init2) ? PROVIDER_UPLOAD_TIMEOUT_MS : PROVIDER_FETCH_TIMEOUT_MS;
-}
-function mergeSignals(timeoutMs, existing) {
-  const timeout = AbortSignal.timeout(timeoutMs);
-  if (!existing) return timeout;
-  if (typeof AbortSignal.any === "function") return AbortSignal.any([timeout, existing]);
-  return timeout;
-}
-function isTimeoutError(err) {
-  if (!(err instanceof Error)) return false;
-  return err.name === "TimeoutError" || err.name === "AbortError";
-}
-function withDefaultUserAgent(input, init2) {
-  const headers2 = new Headers(init2?.headers ?? (input instanceof Request ? input.headers : void 0));
-  if (!headers2.has("user-agent")) headers2.set("User-Agent", DEFAULT_USER_AGENT);
-  return headers2;
-}
-function timedFetch(timeoutMs) {
-  return async (input, init2) => {
-    const signal = mergeSignals(timeoutMs, init2?.signal);
-    const headers2 = withDefaultUserAgent(input, init2);
-    try {
-      return await fetch(input, {
-        ...init2,
-        headers: headers2,
-        signal
-      });
-    } catch (err) {
-      if (isTimeoutError(err)) throw Object.assign(/* @__PURE__ */ new Error("Provider request timed out"), { status: 504 });
-      throw err;
-    }
-  };
-}
-var PROVIDER_FETCH_TIMEOUT_MS, PROVIDER_UPLOAD_TIMEOUT_MS, DEFAULT_USER_AGENT, providerFetch;
-var init_timed_fetch = __esm({
-  ".svelte-kit/output/server/chunks/timed-fetch.js"() {
-    "use strict";
-    PROVIDER_FETCH_TIMEOUT_MS = 15e3;
-    PROVIDER_UPLOAD_TIMEOUT_MS = 6e4;
-    __name(isUploadRequest, "isUploadRequest");
-    __name(providerTimeoutMs, "providerTimeoutMs");
-    __name(mergeSignals, "mergeSignals");
-    __name(isTimeoutError, "isTimeoutError");
-    DEFAULT_USER_AGENT = "CogSend";
-    __name(withDefaultUserAgent, "withDefaultUserAgent");
-    __name(timedFetch, "timedFetch");
-    providerFetch = /* @__PURE__ */ __name((input, init2) => timedFetch(providerTimeoutMs(init2))(input, init2), "providerFetch");
-  }
-});
-
-// .svelte-kit/output/server/chunks/zernio.js
+// .svelte-kit/output/server/chunks/types.js
 function mediaByteLength(media) {
   if (typeof media.size === "number" && media.size >= 0) return media.size;
   if (media.bytes) return media.bytes.length;
@@ -9151,181 +9162,12 @@ function classifyProviderError(err) {
   };
   return { status };
 }
-function zernioProfileId(account) {
-  return typeof account.profileId === "string" ? account.profileId : account.profileId._id;
-}
-function zernioEntryAccountId(entry) {
-  return typeof entry.accountId === "string" ? entry.accountId : entry.accountId._id;
-}
-function apiMessageFrom(body) {
-  try {
-    const parsed = JSON.parse(body);
-    return typeof parsed.error === "string" && parsed.error ? parsed.error : null;
-  } catch {
-    return null;
-  }
-}
-function apiCodeFrom(body) {
-  try {
-    const parsed = JSON.parse(body);
-    return typeof parsed.code === "string" ? parsed.code : null;
-  } catch {
-    return null;
-  }
-}
-function isZernioAccountDead(account) {
-  return account.needsReconnection === true || account.isActive === false;
-}
-function zernioHttpError(prefix, status, body) {
-  const reason = apiMessageFrom(body) ?? body.slice(0, 300);
-  const detail = body.slice(0, 2e3);
-  if (status === 401) return new ProviderError(`Zernio ${prefix} failed (401): ${reason}`, {
-    status,
-    code: "auth",
-    detail
-  });
-  if (status === 429) return new ProviderError(`Zernio ${prefix} failed (429): ${reason}`, {
-    status,
-    code: "rate_limited",
-    detail
-  });
-  if (status >= 500) return new ProviderError(`Zernio ${prefix} failed (${status}): ${reason}`, {
-    status,
-    code: "upstream",
-    detail
-  });
-  if (status === 409) return new ProviderError("Zernio refused a duplicate: the same content was posted to this account in the last 24 hours", {
-    status,
-    code: "forbidden",
-    detail
-  });
-  if (status === 403) {
-    const code = apiCodeFrom(body);
-    if (code === "ACCOUNT_DISCONNECTED") return new ProviderError(`Zernio: ${reason}`, {
-      status,
-      code: "auth",
-      detail
-    });
-    return new ProviderError(code === "insufficient_permissions" || /read-only/i.test(reason) ? `Zernio refused this request: ${reason}. The API key may be read-only or lack the publishing group` : `Zernio refused this request: ${reason}`, {
-      status,
-      code: "forbidden",
-      detail
-    });
-  }
-  return new ProviderError(`Zernio ${prefix} failed (${status}): ${reason}`, {
-    status,
-    code: "forbidden",
-    detail
-  });
-}
-async function probePublishAccess(opts) {
-  const res = await (opts.fetchImpl ?? providerFetch)(`${ZERNIO_API_BASE}/v1/posts`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${opts.apiKey}`,
-      Accept: "application/json",
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      dryRun: true,
-      platforms: []
-    })
-  });
-  if (res.status === 401 || res.status === 403) throw zernioHttpError("publish check", res.status, await res.text());
-}
-function zernioApiMessage(err) {
-  if (err instanceof ProviderError && err.detail) {
-    const own2 = apiMessageFrom(err.detail);
-    if (own2) return own2;
-  }
-  return err instanceof Error ? err.message : String(err);
-}
-async function request(opts) {
-  const res = await (opts.fetchImpl ?? providerFetch)(`${ZERNIO_API_BASE}${opts.path}`, {
-    method: opts.method ?? "GET",
-    headers: {
-      Authorization: `Bearer ${opts.apiKey}`,
-      Accept: "application/json",
-      ...opts.body === void 0 ? {} : { "Content-Type": "application/json" },
-      ...opts.headers ?? {}
-    },
-    ...opts.body === void 0 ? {} : { body: JSON.stringify(opts.body) }
-  });
-  if (!res.ok) throw zernioHttpError(opts.prefix, res.status, await res.text());
-  return await res.json();
-}
-async function listProfiles(opts) {
-  return (await request({
-    ...opts,
-    path: "/v1/profiles",
-    prefix: "list profiles"
-  })).profiles ?? [];
-}
-async function listAccounts(opts) {
-  const params = new URLSearchParams();
-  if (opts.profileId) params.set("profileId", opts.profileId);
-  if (opts.platform) params.set("platform", opts.platform);
-  return (await request({
-    apiKey: opts.apiKey,
-    fetchImpl: opts.fetchImpl,
-    path: `/v1/accounts?${params}`,
-    prefix: "list accounts"
-  })).accounts ?? [];
-}
-async function connectUrl(opts) {
-  const params = new URLSearchParams({
-    profileId: opts.profileId,
-    redirect_url: opts.redirectUrl
-  });
-  const data = await request({
-    apiKey: opts.apiKey,
-    fetchImpl: opts.fetchImpl,
-    path: `/v1/connect/${encodeURIComponent(opts.platform)}?${params}`,
-    prefix: "connect"
-  });
-  if (!data.authUrl) throw new ProviderError("Zernio connect returned no authorization URL");
-  let parsed;
-  try {
-    parsed = new URL(data.authUrl);
-  } catch {
-    throw new ProviderError("Zernio connect returned an invalid authorization URL");
-  }
-  if (parsed.protocol !== "https:") throw new ProviderError("Zernio connect returned a non-HTTPS authorization URL");
-  return data.authUrl;
-}
-function unwrapPost(data) {
-  if ("postId" in data && typeof data.postId === "string" && data.postId) return { _id: data.postId };
-  const post = "post" in data && data.post ? data.post : data;
-  if (!post || typeof post._id !== "string") throw new ProviderError("Zernio returned no post");
-  return post;
-}
-async function createPost(opts) {
-  return unwrapPost(await request({
-    apiKey: opts.apiKey,
-    fetchImpl: opts.fetchImpl,
-    path: "/v1/posts",
-    method: "POST",
-    body: opts.body,
-    headers: { "x-request-id": opts.requestId },
-    prefix: "create post"
-  }));
-}
-async function getPost(opts) {
-  return unwrapPost(await request({
-    apiKey: opts.apiKey,
-    fetchImpl: opts.fetchImpl,
-    path: `/v1/posts/${encodeURIComponent(opts.postId)}`,
-    prefix: "read post"
-  }));
-}
 var ProviderError, UNCONFIRMED_POST_MARK, MAX_RETRY_AFTER_MS, PublishPartialError;
-var init_zernio = __esm({
-  ".svelte-kit/output/server/chunks/zernio.js"() {
+var init_types = __esm({
+  ".svelte-kit/output/server/chunks/types.js"() {
     "use strict";
-    init_x_limits();
     init_video_rules();
     init_platforms();
-    init_timed_fetch();
     __name(mediaByteLength, "mediaByteLength");
     ProviderError = class extends Error {
       static {
@@ -9394,21 +9236,6 @@ var init_zernio = __esm({
         }
       }
     };
-    __name(zernioProfileId, "zernioProfileId");
-    __name(zernioEntryAccountId, "zernioEntryAccountId");
-    __name(apiMessageFrom, "apiMessageFrom");
-    __name(apiCodeFrom, "apiCodeFrom");
-    __name(isZernioAccountDead, "isZernioAccountDead");
-    __name(zernioHttpError, "zernioHttpError");
-    __name(probePublishAccess, "probePublishAccess");
-    __name(zernioApiMessage, "zernioApiMessage");
-    __name(request, "request");
-    __name(listProfiles, "listProfiles");
-    __name(listAccounts, "listAccounts");
-    __name(connectUrl, "connectUrl");
-    __name(unwrapPost, "unwrapPost");
-    __name(createPost, "createPost");
-    __name(getPost, "getPost");
   }
 });
 
@@ -10173,7 +10000,69 @@ var init_x_post_preview = __esm({
   }
 });
 
-// .svelte-kit/output/server/chunks/providers.js
+// .svelte-kit/output/server/chunks/timed-fetch.js
+function isUploadRequest(init2) {
+  if ((init2?.method || "GET").toUpperCase() === "PUT") return true;
+  const body = init2?.body;
+  if (body == null) return false;
+  if (typeof FormData !== "undefined" && body instanceof FormData) return true;
+  if (typeof Blob !== "undefined" && body instanceof Blob) return true;
+  if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return true;
+  if (typeof ReadableStream !== "undefined" && body instanceof ReadableStream) return true;
+  return false;
+}
+function providerTimeoutMs(init2) {
+  return isUploadRequest(init2) ? PROVIDER_UPLOAD_TIMEOUT_MS : PROVIDER_FETCH_TIMEOUT_MS;
+}
+function mergeSignals(timeoutMs, existing) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  if (!existing) return timeout;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([timeout, existing]);
+  return timeout;
+}
+function isTimeoutError(err) {
+  if (!(err instanceof Error)) return false;
+  return err.name === "TimeoutError" || err.name === "AbortError";
+}
+function withDefaultUserAgent(input, init2) {
+  const headers2 = new Headers(init2?.headers ?? (input instanceof Request ? input.headers : void 0));
+  if (!headers2.has("user-agent")) headers2.set("User-Agent", DEFAULT_USER_AGENT);
+  return headers2;
+}
+function timedFetch(timeoutMs) {
+  return async (input, init2) => {
+    const signal = mergeSignals(timeoutMs, init2?.signal);
+    const headers2 = withDefaultUserAgent(input, init2);
+    try {
+      return await fetch(input, {
+        ...init2,
+        headers: headers2,
+        signal
+      });
+    } catch (err) {
+      if (isTimeoutError(err)) throw Object.assign(/* @__PURE__ */ new Error("Provider request timed out"), { status: 504 });
+      throw err;
+    }
+  };
+}
+var PROVIDER_FETCH_TIMEOUT_MS, PROVIDER_UPLOAD_TIMEOUT_MS, DEFAULT_USER_AGENT, providerFetch;
+var init_timed_fetch = __esm({
+  ".svelte-kit/output/server/chunks/timed-fetch.js"() {
+    "use strict";
+    PROVIDER_FETCH_TIMEOUT_MS = 15e3;
+    PROVIDER_UPLOAD_TIMEOUT_MS = 6e4;
+    __name(isUploadRequest, "isUploadRequest");
+    __name(providerTimeoutMs, "providerTimeoutMs");
+    __name(mergeSignals, "mergeSignals");
+    __name(isTimeoutError, "isTimeoutError");
+    DEFAULT_USER_AGENT = "CogSend";
+    __name(withDefaultUserAgent, "withDefaultUserAgent");
+    __name(timedFetch, "timedFetch");
+    providerFetch = /* @__PURE__ */ __name((input, init2) => timedFetch(providerTimeoutMs(init2))(input, init2), "providerFetch");
+  }
+});
+
+// .svelte-kit/output/server/chunks/facebook.js
 function isVideoAttachment(m) {
   return (m.mime ?? "").toLowerCase().startsWith("video/");
 }
@@ -10255,6 +10144,541 @@ async function pollVideo(opts, check) {
   }
   return null;
 }
+function singlePost(content) {
+  const segments = content.thread && content.thread.length > 0 ? content.thread : [content];
+  return {
+    text: joinThreadTexts(segments.map((s2) => s2.text)),
+    media: segments.flatMap((s2) => s2.media ?? [])
+  };
+}
+function isVideo(m) {
+  return (m.mime || "").toLowerCase().startsWith("video/");
+}
+function facebookCallbackUri(appUrl) {
+  return `${appUrl.replace(/\/+$/, "")}/api/connections/facebook/callback`;
+}
+function facebookAuthorizeUrl(appId, appUrl, state) {
+  return `${OAUTH_DIALOG_BASE}?${new URLSearchParams({
+    client_id: appId,
+    redirect_uri: facebookCallbackUri(appUrl),
+    state,
+    scope: FACEBOOK_SCOPES.join(","),
+    response_type: "code"
+  }).toString()}`;
+}
+function facebookPostUrl(pageId, postId) {
+  const parts = postId.split("_");
+  if (parts.length === 2 && parts[1]) return `https://www.facebook.com/${parts[0]}/posts/${parts[1]}`;
+  return `https://www.facebook.com/${pageId}/posts/${postId}`;
+}
+function facebookVideoUrl(pageId, videoId) {
+  return `https://www.facebook.com/${pageId}/videos/${videoId}`;
+}
+function classifyFacebookError(action, status, parsed, rawText) {
+  const err = parsed?.error;
+  const code = err?.code;
+  const detail = err?.message || rawText || `HTTP ${status}`;
+  const message = `Facebook ${action} failed (${status}): ${detail}${code ? ` [meta ${code}${err?.error_subcode ? `.${err.error_subcode}` : ""}]` : ""}`;
+  if (status === 401 || code === 190) return new ProviderError(message, {
+    status,
+    code: "auth",
+    detail
+  });
+  if (status === 403 || code === 200 || code === 10) return new ProviderError(message, {
+    status,
+    code: "forbidden",
+    detail
+  });
+  if (status === 429 || code === 4 || code === 17 || code === 32 || code === 613) return new ProviderError(message, {
+    status,
+    code: "rate_limited",
+    detail
+  });
+  if (status >= 500 || code === 1 || code === 2) return new ProviderError(message, {
+    status,
+    code: "upstream",
+    detail
+  });
+  return new ProviderError(message, {
+    status,
+    detail
+  });
+}
+async function graphRequest(url4, init2, action, fetchImpl) {
+  const res = await fetchImpl(url4, init2);
+  const text3 = await res.text();
+  let parsed;
+  try {
+    parsed = JSON.parse(text3);
+  } catch {
+    parsed = null;
+  }
+  if (!res.ok || parsed?.error) throw classifyFacebookError(action, res.status, parsed, text3);
+  if (!parsed) throw new ProviderError(`Facebook ${action} returned an unexpected response`, {
+    status: res.status,
+    code: "upstream",
+    detail: text3
+  });
+  return parsed;
+}
+async function facebookExchangeCode(input) {
+  const fetchImpl = input.fetchImpl ?? providerFetch;
+  const shortLived = await graphRequest(`${GRAPH_BASE}/oauth/access_token?${new URLSearchParams({
+    client_id: input.appId,
+    client_secret: input.appSecret,
+    redirect_uri: facebookCallbackUri(input.appUrl),
+    code: input.code
+  }).toString()}`, { method: "GET" }, "token exchange", fetchImpl);
+  if (!shortLived.access_token) throw new ProviderError("Facebook token exchange returned no access token", { code: "upstream" });
+  const userToken = (await graphRequest(`${GRAPH_BASE}/oauth/access_token?${new URLSearchParams({
+    grant_type: "fb_exchange_token",
+    client_id: input.appId,
+    client_secret: input.appSecret,
+    fb_exchange_token: shortLived.access_token
+  }).toString()}`, { method: "GET" }, "long-lived token exchange", fetchImpl)).access_token || shortLived.access_token;
+  const accounts = await graphRequest(`${GRAPH_BASE}/me/accounts?${new URLSearchParams({
+    fields: "id,name,username,picture.type(large){url},access_token",
+    limit: "100"
+  }).toString()}`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${userToken}` }
+  }, "list pages", fetchImpl);
+  const pages = [];
+  for (const node2 of accounts.data ?? []) {
+    if (!node2.id || !node2.name || !node2.access_token) continue;
+    pages.push({
+      id: node2.id,
+      name: node2.name,
+      username: node2.username || void 0,
+      avatarUrl: node2.picture?.data?.url || void 0,
+      accessToken: node2.access_token
+    });
+  }
+  return { pages };
+}
+async function facebookVerifyPage(input) {
+  const fetchImpl = input.fetchImpl ?? providerFetch;
+  const params = new URLSearchParams({ fields: "id,name,username,picture.type(large){url}" });
+  const data = await graphRequest(`${GRAPH_BASE}/${encodeURIComponent(input.pageId)}?${params.toString()}`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${input.pageAccessToken}` }
+  }, "verify page", fetchImpl);
+  if (!data.id || !data.name) throw new ProviderError("Facebook page verification returned incomplete profile", { code: "upstream" });
+  return {
+    id: data.id,
+    name: data.name,
+    username: data.username || void 0,
+    avatarUrl: data.picture?.data?.url || void 0
+  };
+}
+async function readMediaBlob(m, opts) {
+  if (!m.storageKey || !opts?.mediaReader) throw new ProviderError("Facebook media upload requires stored media reader", { status: 400 });
+  const opened = await opts.mediaReader.open(m.storageKey);
+  if (!opened) throw new ProviderError("Stored media file is missing", { status: 400 });
+  const buf = await new Response(opened.body).arrayBuffer();
+  const mime = m.mime || "application/octet-stream";
+  const ext = mime.split("/")[1]?.replace("jpeg", "jpg") || "bin";
+  return {
+    blob: new Blob([buf], { type: mime }),
+    filename: `media.${ext}`
+  };
+}
+async function uploadPhoto(input) {
+  const form = new FormData();
+  form.set("published", input.published ? "true" : "false");
+  if (input.caption) form.set("caption", input.caption);
+  if (input.media.alt?.trim()) form.set("alt_text_custom", input.media.alt.trim());
+  if (input.opts?.mediaReader && input.media.storageKey) {
+    const { blob: blob2, filename } = await readMediaBlob(input.media, input.opts);
+    form.set("source", blob2, filename);
+  } else if (input.opts?.mediaUrlFor && input.media.storageKey) {
+    const url4 = await input.opts.mediaUrlFor(input.media.storageKey);
+    form.set("url", url4);
+  } else throw new ProviderError("Facebook photo upload requires media reader or public URL", { status: 400 });
+  return graphRequest(`${GRAPH_BASE}/${encodeURIComponent(input.pageId)}/photos`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${input.pageToken}` },
+    body: form
+  }, "photo upload", input.fetchImpl);
+}
+var MISSING_VIDEO_MESSAGE, GRAPH_BASE, GRAPH_VIDEO_BASE, OAUTH_DIALOG_BASE, FACEBOOK_SCOPES, facebookProvider;
+var init_facebook = __esm({
+  ".svelte-kit/output/server/chunks/facebook.js"() {
+    "use strict";
+    init_media_limits();
+    init_x_limits();
+    init_thread_segments();
+    init_timed_fetch();
+    init_types();
+    init_video_rules();
+    __name(isVideoAttachment, "isVideoAttachment");
+    __name(segmentVideo, "segmentVideo");
+    __name(videoFactsOf, "videoFactsOf");
+    __name(videoValidation, "videoValidation");
+    MISSING_VIDEO_MESSAGE = "The video file is missing from storage \u2014 attach it again";
+    __name(requireMediaReader, "requireMediaReader");
+    __name(readVideoSlice, "readVideoSlice");
+    __name(storedVideoSize, "storedVideoSize");
+    __name(fixedLengthBody, "fixedLengthBody");
+    __name(wrapStream, "wrapStream");
+    __name(pollVideo, "pollVideo");
+    __name(singlePost, "singlePost");
+    __name(isVideo, "isVideo");
+    GRAPH_BASE = "https://graph.facebook.com/v21.0";
+    GRAPH_VIDEO_BASE = "https://graph-video.facebook.com/v21.0";
+    OAUTH_DIALOG_BASE = "https://www.facebook.com/v21.0/dialog/oauth";
+    FACEBOOK_SCOPES = [
+      "pages_show_list",
+      "pages_read_engagement",
+      "pages_manage_posts"
+    ];
+    __name(facebookCallbackUri, "facebookCallbackUri");
+    __name(facebookAuthorizeUrl, "facebookAuthorizeUrl");
+    __name(facebookPostUrl, "facebookPostUrl");
+    __name(facebookVideoUrl, "facebookVideoUrl");
+    __name(classifyFacebookError, "classifyFacebookError");
+    __name(graphRequest, "graphRequest");
+    __name(facebookExchangeCode, "facebookExchangeCode");
+    __name(facebookVerifyPage, "facebookVerifyPage");
+    __name(readMediaBlob, "readMediaBlob");
+    __name(uploadPhoto, "uploadPhoto");
+    facebookProvider = {
+      id: "facebook",
+      capabilities: {
+        maxImages: 10,
+        maxImageBytes: FACEBOOK_MAX_IMAGE_BYTES,
+        supportsCW: false,
+        supportsVisibility: false,
+        supportsThreads: false
+      },
+      validate(content, meta) {
+        const issues = [];
+        const flat = singlePost(content);
+        const text3 = flat.text || "";
+        const media = flat.media ?? [];
+        if (!text3.trim() && media.length === 0) issues.push({
+          field: "text",
+          message: "Post cannot be empty"
+        });
+        const textCheck = validateFacebookText(text3, FACEBOOK_MAX_CHARS);
+        if (!textCheck.ok && textCheck.message) issues.push({
+          field: "text",
+          message: textCheck.message
+        });
+        issues.push(...videoValidation("facebook", media, meta, "media"));
+        const images = media.filter((m) => !isVideo(m));
+        if (images.length > 10) issues.push({
+          field: "media",
+          message: `Facebook allows up to 10 images per post`
+        });
+        for (const img of images) if (img.size && img.size > 1e7) {
+          issues.push({
+            field: "media",
+            message: "Facebook image must be 10 MB or smaller"
+          });
+          break;
+        }
+        return issues;
+      },
+      async publish(content, creds, meta, fetchImpl = providerFetch, opts) {
+        const pageToken = creds.fbPageAccessToken ?? creds.accessToken;
+        const pageId = creds.fbPageId ?? meta?.fbPageId;
+        if (!pageToken || !pageId) throw new ProviderError("Missing Facebook Page credentials \u2014 reconnect the account", { code: "auth" });
+        const flat = singlePost(content);
+        const text3 = flat.text || "";
+        const media = flat.media ?? [];
+        const videos = media.filter(isVideo);
+        const images = media.filter((m) => !isVideo(m));
+        if (videos.length === 1) {
+          const video = videos[0];
+          if (opts?.mediaUrlFor && video.storageKey) {
+            const fileUrl = await opts.mediaUrlFor(video.storageKey);
+            const params2 = new URLSearchParams({ file_url: fileUrl });
+            if (text3.trim()) params2.set("description", text3);
+            const data3 = await graphRequest(`${GRAPH_VIDEO_BASE}/${encodeURIComponent(pageId)}/videos`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${pageToken}`,
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              body: params2.toString()
+            }, "video publish", fetchImpl);
+            return {
+              remotePostId: data3.id,
+              remoteUrl: facebookVideoUrl(pageId, data3.id)
+            };
+          }
+          const { blob: blob2, filename } = await readMediaBlob(video, opts);
+          const form = new FormData();
+          form.set("source", blob2, filename);
+          if (text3.trim()) form.set("description", text3);
+          const data2 = await graphRequest(`${GRAPH_VIDEO_BASE}/${encodeURIComponent(pageId)}/videos`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${pageToken}` },
+            body: form
+          }, "video publish", fetchImpl);
+          return {
+            remotePostId: data2.id,
+            remoteUrl: facebookVideoUrl(pageId, data2.id)
+          };
+        }
+        if (images.length === 1) {
+          const data2 = await uploadPhoto({
+            pageId,
+            pageToken,
+            media: images[0],
+            published: true,
+            caption: text3.trim() ? text3 : void 0,
+            fetchImpl,
+            opts
+          });
+          const remotePostId = data2.post_id || data2.id;
+          return {
+            remotePostId,
+            remoteUrl: facebookPostUrl(pageId, remotePostId)
+          };
+        }
+        if (images.length > 1) {
+          const photoIds = [];
+          for (const img of images) {
+            const uploaded = await uploadPhoto({
+              pageId,
+              pageToken,
+              media: img,
+              published: false,
+              fetchImpl,
+              opts
+            });
+            photoIds.push(uploaded.id);
+          }
+          const params2 = new URLSearchParams();
+          if (text3.trim()) params2.set("message", text3);
+          params2.set("attached_media", JSON.stringify(photoIds.map((id2) => ({ media_fbid: id2 }))));
+          const data2 = await graphRequest(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/feed`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${pageToken}`,
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            body: params2.toString()
+          }, "multi-photo publish", fetchImpl);
+          return {
+            remotePostId: data2.id,
+            remoteUrl: facebookPostUrl(pageId, data2.id)
+          };
+        }
+        const params = new URLSearchParams({ message: text3 });
+        const data = await graphRequest(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/feed`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${pageToken}`,
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          body: params.toString()
+        }, "publish", fetchImpl);
+        return {
+          remotePostId: data.id,
+          remoteUrl: facebookPostUrl(pageId, data.id)
+        };
+      }
+    };
+  }
+});
+
+// .svelte-kit/output/server/chunks/zernio.js
+function zernioProfileId(account) {
+  return typeof account.profileId === "string" ? account.profileId : account.profileId._id;
+}
+function zernioEntryAccountId(entry) {
+  return typeof entry.accountId === "string" ? entry.accountId : entry.accountId._id;
+}
+function apiMessageFrom(body) {
+  try {
+    const parsed = JSON.parse(body);
+    return typeof parsed.error === "string" && parsed.error ? parsed.error : null;
+  } catch {
+    return null;
+  }
+}
+function apiCodeFrom(body) {
+  try {
+    const parsed = JSON.parse(body);
+    return typeof parsed.code === "string" ? parsed.code : null;
+  } catch {
+    return null;
+  }
+}
+function isZernioAccountDead(account) {
+  return account.needsReconnection === true || account.isActive === false;
+}
+function zernioHttpError(prefix, status, body) {
+  const reason = apiMessageFrom(body) ?? body.slice(0, 300);
+  const detail = body.slice(0, 2e3);
+  if (status === 401) return new ProviderError(`Zernio ${prefix} failed (401): ${reason}`, {
+    status,
+    code: "auth",
+    detail
+  });
+  if (status === 429) return new ProviderError(`Zernio ${prefix} failed (429): ${reason}`, {
+    status,
+    code: "rate_limited",
+    detail
+  });
+  if (status >= 500) return new ProviderError(`Zernio ${prefix} failed (${status}): ${reason}`, {
+    status,
+    code: "upstream",
+    detail
+  });
+  if (status === 409) return new ProviderError("Zernio refused a duplicate: the same content was posted to this account in the last 24 hours", {
+    status,
+    code: "forbidden",
+    detail
+  });
+  if (status === 403) {
+    const code = apiCodeFrom(body);
+    if (code === "ACCOUNT_DISCONNECTED") return new ProviderError(`Zernio: ${reason}`, {
+      status,
+      code: "auth",
+      detail
+    });
+    const keyProblem = code === "insufficient_permissions" || /read-only/i.test(reason);
+    return new ProviderError(keyProblem ? `Zernio refused this request: ${reason}. The API key may be read-only or lack the publishing group` : `Zernio refused this request: ${reason}`, {
+      status,
+      code: "forbidden",
+      detail
+    });
+  }
+  return new ProviderError(`Zernio ${prefix} failed (${status}): ${reason}`, {
+    status,
+    code: "forbidden",
+    detail
+  });
+}
+async function probePublishAccess(opts) {
+  const res = await (opts.fetchImpl ?? providerFetch)(`${ZERNIO_API_BASE}/v1/posts`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${opts.apiKey}`,
+      Accept: "application/json",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      dryRun: true,
+      platforms: []
+    })
+  });
+  if (res.status === 401 || res.status === 403) throw zernioHttpError("publish check", res.status, await res.text());
+}
+function zernioApiMessage(err) {
+  if (err instanceof ProviderError && err.detail) {
+    const own2 = apiMessageFrom(err.detail);
+    if (own2) return own2;
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+async function request(opts) {
+  const res = await (opts.fetchImpl ?? providerFetch)(`${ZERNIO_API_BASE}${opts.path}`, {
+    method: opts.method ?? "GET",
+    headers: {
+      Authorization: `Bearer ${opts.apiKey}`,
+      Accept: "application/json",
+      ...opts.body === void 0 ? {} : { "Content-Type": "application/json" },
+      ...opts.headers ?? {}
+    },
+    ...opts.body === void 0 ? {} : { body: JSON.stringify(opts.body) }
+  });
+  if (!res.ok) throw zernioHttpError(opts.prefix, res.status, await res.text());
+  return await res.json();
+}
+async function listProfiles(opts) {
+  return (await request({
+    ...opts,
+    path: "/v1/profiles",
+    prefix: "list profiles"
+  })).profiles ?? [];
+}
+async function listAccounts(opts) {
+  const params = new URLSearchParams();
+  if (opts.profileId) params.set("profileId", opts.profileId);
+  if (opts.platform) params.set("platform", opts.platform);
+  return (await request({
+    apiKey: opts.apiKey,
+    fetchImpl: opts.fetchImpl,
+    path: `/v1/accounts?${params}`,
+    prefix: "list accounts"
+  })).accounts ?? [];
+}
+async function connectUrl(opts) {
+  const params = new URLSearchParams({
+    profileId: opts.profileId,
+    redirect_url: opts.redirectUrl
+  });
+  const data = await request({
+    apiKey: opts.apiKey,
+    fetchImpl: opts.fetchImpl,
+    path: `/v1/connect/${encodeURIComponent(opts.platform)}?${params}`,
+    prefix: "connect"
+  });
+  if (!data.authUrl) throw new ProviderError("Zernio connect returned no authorization URL");
+  let parsed;
+  try {
+    parsed = new URL(data.authUrl);
+  } catch {
+    throw new ProviderError("Zernio connect returned an invalid authorization URL");
+  }
+  if (parsed.protocol !== "https:") throw new ProviderError("Zernio connect returned a non-HTTPS authorization URL");
+  return data.authUrl;
+}
+function unwrapPost(data) {
+  if ("postId" in data && typeof data.postId === "string" && data.postId) return { _id: data.postId };
+  const post = "post" in data && data.post ? data.post : data;
+  if (!post || typeof post._id !== "string") throw new ProviderError("Zernio returned no post");
+  return post;
+}
+async function createPost(opts) {
+  return unwrapPost(await request({
+    apiKey: opts.apiKey,
+    fetchImpl: opts.fetchImpl,
+    path: "/v1/posts",
+    method: "POST",
+    body: opts.body,
+    headers: { "x-request-id": opts.requestId },
+    prefix: "create post"
+  }));
+}
+async function getPost(opts) {
+  return unwrapPost(await request({
+    apiKey: opts.apiKey,
+    fetchImpl: opts.fetchImpl,
+    path: `/v1/posts/${encodeURIComponent(opts.postId)}`,
+    prefix: "read post"
+  }));
+}
+var init_zernio = __esm({
+  ".svelte-kit/output/server/chunks/zernio.js"() {
+    "use strict";
+    init_x_limits();
+    init_types();
+    init_timed_fetch();
+    __name(zernioProfileId, "zernioProfileId");
+    __name(zernioEntryAccountId, "zernioEntryAccountId");
+    __name(apiMessageFrom, "apiMessageFrom");
+    __name(apiCodeFrom, "apiCodeFrom");
+    __name(isZernioAccountDead, "isZernioAccountDead");
+    __name(zernioHttpError, "zernioHttpError");
+    __name(probePublishAccess, "probePublishAccess");
+    __name(zernioApiMessage, "zernioApiMessage");
+    __name(request, "request");
+    __name(listProfiles, "listProfiles");
+    __name(listAccounts, "listAccounts");
+    __name(connectUrl, "connectUrl");
+    __name(unwrapPost, "unwrapPost");
+    __name(createPost, "createPost");
+    __name(getPost, "getPost");
+  }
+});
+
+// .svelte-kit/output/server/chunks/providers.js
 function sanitizeBlueskyPdsHost(raw, allowLocal = false) {
   let u = raw.trim().replace(/\/$/, "");
   if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
@@ -10659,13 +11083,6 @@ async function blueskyCreateSession(handle2, appPassword, pdsHost = DEFAULT_PDS,
     pdsHost: host,
     displayName,
     avatarUrl
-  };
-}
-function singlePost(content) {
-  const segments = content.thread && content.thread.length > 0 ? content.thread : [content];
-  return {
-    text: joinThreadTexts(segments.map((s2) => s2.text)),
-    media: segments.flatMap((s2) => s2.media ?? [])
   };
 }
 function parseMetaError(body) {
@@ -11800,7 +12217,7 @@ function validateSegmentMedia(media, meta) {
     code: "gif_with_images"
   });
   for (const m of media) {
-    if (isVideo(m)) continue;
+    if (isVideo$1(m)) continue;
     if (!X_IMAGE_MIMES.has((m.mime || "").toLowerCase())) issues.push({
       field: "media",
       message: "X images must be JPEG, PNG, GIF, or WebP",
@@ -12081,7 +12498,8 @@ async function uploadVideo(token, m, segmentIndex, fetchImpl, opts) {
   while (state.next < totalChunks) {
     if (callsLeft() < 10 || timeLeft() < 1e4) park(state, 15e3);
     const start = state.next * X_UPLOAD_CHUNK_BYTES;
-    const slice = await readVideoSlice(reader, storageKey, start, Math.min(state.size, start + X_UPLOAD_CHUNK_BYTES) - 1);
+    const end = Math.min(state.size, start + X_UPLOAD_CHUNK_BYTES) - 1;
+    const slice = await readVideoSlice(reader, storageKey, start, end);
     const form = new FormData();
     form.append("segment_index", String(state.next));
     form.append("media", new Blob([slice], { type: "video/mp4" }), "upload");
@@ -12130,6 +12548,300 @@ async function uploadVideo(token, m, segmentIndex, fetchImpl, opts) {
   if (proc.state && proc.state !== "succeeded") park(state, Math.max(15e3, (proc.checkAfterSecs ?? 30) * 1e3));
   await setAltText(token, state.mediaId, m.alt, fetchImpl);
   return state.mediaId;
+}
+function isValidTelegramBotToken(token) {
+  return BOT_TOKEN_RE.test(token.trim());
+}
+function normalizeTelegramChatId(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (NUMERIC_CHAT_ID_RE.test(trimmed)) return trimmed;
+  const urlMatch = /^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/([A-Za-z][A-Za-z0-9_]{3,})\/?$/i.exec(trimmed);
+  if (urlMatch) return `@${urlMatch[1]}`;
+  if (USERNAME_RE.test(trimmed)) return trimmed.startsWith("@") ? trimmed : `@${trimmed}`;
+  return "";
+}
+function telegramPostUrl(username, messageId) {
+  const clean = (username ?? "").replace(/^@/, "").trim();
+  if (!clean || !messageId) return void 0;
+  return `https://t.me/${encodeURIComponent(clean)}/${encodeURIComponent(String(messageId))}`;
+}
+async function callTelegram(botToken, method, init2, fetchImpl) {
+  const token = botToken.trim();
+  if (!isValidTelegramBotToken(token)) throw new ProviderError("Invalid Telegram bot token", {
+    status: 401,
+    code: "auth"
+  });
+  const res = await fetchImpl(`${TELEGRAM_API_BASE}/bot${token}/${method}`, init2);
+  const rawText = await res.text().catch(() => "");
+  let parsed;
+  try {
+    parsed = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    parsed = null;
+  }
+  if (res.ok && parsed?.ok && parsed.result !== void 0) return parsed.result;
+  const status = parsed?.error_code ?? res.status;
+  const description = parsed?.description?.trim() || `Telegram API error (${status})`;
+  const detail = rawText.slice(0, 600);
+  if (status === 401) throw new ProviderError(`Telegram rejected the bot token (${description})`, {
+    status: 401,
+    code: "auth",
+    detail
+  });
+  if (status === 403) throw new ProviderError(description, {
+    status: 403,
+    code: "forbidden",
+    detail
+  });
+  if (status === 429) {
+    const retryAfter = parsed?.parameters?.retry_after;
+    const retryAfterMs = typeof retryAfter === "number" && retryAfter > 0 ? retryAfter * 1e3 : void 0;
+    throw new ProviderError(description, {
+      status: 429,
+      code: "rate_limited",
+      retryAfterMs,
+      detail
+    });
+  }
+  if (status >= 500) throw new ProviderError(description, {
+    status,
+    code: "upstream",
+    detail
+  });
+  throw new ProviderError(description, {
+    status,
+    detail
+  });
+}
+async function telegramVerifyBotAndChat(args) {
+  const fetchImpl = args.fetchImpl ?? providerFetch;
+  const normalizedChat = normalizeTelegramChatId(args.chatId);
+  if (!normalizedChat) throw new ProviderError("Enter a Telegram channel @username, t.me link, or numeric chat ID (like -100\u2026)", { status: 400 });
+  const me = await callTelegram(args.botToken, "getMe", { method: "GET" }, fetchImpl);
+  const chat = await callTelegram(args.botToken, "getChat", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: normalizedChat })
+  }, fetchImpl);
+  if (chat.type === "channel" || chat.type === "supergroup" || chat.type === "group") {
+    const member = await callTelegram(args.botToken, "getChatMember", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chat.id,
+        user_id: me.id
+      })
+    }, fetchImpl);
+    if (chat.type === "channel") {
+      if (!(member.status === "administrator" || member.status === "creator") || member.can_post_messages === false) throw new ProviderError('Add this bot as an administrator of the channel with "Post Messages" permission', {
+        status: 403,
+        code: "forbidden"
+      });
+    } else if (member.status === "left" || member.status === "kicked") throw new ProviderError("Add this bot to the chat before connecting it", {
+      status: 403,
+      code: "forbidden"
+    });
+  }
+  const username = chat.username?.replace(/^@/, "").trim() || null;
+  const title = chat.title?.trim() || (username ? `@${username}` : String(chat.id));
+  return {
+    chatId: String(chat.id),
+    title,
+    username,
+    handle: username ? `@${username}` : String(chat.id),
+    chatType: chat.type,
+    botUsername: me.username ?? null
+  };
+}
+function extForMime(mime) {
+  const m = mime.toLowerCase();
+  if (m === "image/png") return "png";
+  if (m === "image/webp") return "webp";
+  if (m === "image/gif") return "gif";
+  if (m === "video/mp4") return "mp4";
+  return "jpg";
+}
+function toBlob(bytes2, mime) {
+  return new Blob([bytes2.buffer.slice(bytes2.byteOffset, bytes2.byteOffset + bytes2.byteLength)], { type: mime });
+}
+async function readStreamBytes(stream) {
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      chunks.push(value);
+      total += value.byteLength;
+    }
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+function youtubeCallbackUri(appUrl) {
+  return `${appUrl.replace(/\/+$/, "")}/api/connections/youtube/callback`;
+}
+function youtubeAuthorizeUrl(clientId, appUrl, state) {
+  return `${GOOGLE_AUTH_URL}?${new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: youtubeCallbackUri(appUrl),
+    response_type: "code",
+    scope: YOUTUBE_SCOPES.join(" "),
+    access_type: "offline",
+    prompt: "consent",
+    state
+  }).toString()}`;
+}
+function youtubeVideoUrl(videoId) {
+  return `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+}
+function normalizeYoutubePrivacy(value) {
+  if (value === "unlisted" || value === "private") return value;
+  return "public";
+}
+function deriveYoutubeTitle(text3, explicitTitle) {
+  const cleanExplicit = (explicitTitle ?? "").replace(/\s+/g, " ").trim();
+  if (cleanExplicit) return cleanExplicit.slice(0, 100);
+  const collapsed = (text3.split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? "").replace(/\s+/g, " ").trim();
+  if (collapsed) return collapsed.slice(0, 100);
+  return "Untitled video";
+}
+function classifyYoutubeError(action, status, parsed, rawText) {
+  let detail = rawText || `HTTP ${status}`;
+  let reasons = [];
+  if (parsed) {
+    if (typeof parsed.error === "string") {
+      detail = parsed.error_description ? `${parsed.error}: ${parsed.error_description}` : parsed.error;
+      reasons = [parsed.error];
+    } else if (parsed.error && typeof parsed.error === "object") {
+      detail = parsed.error.message || detail;
+      reasons = (parsed.error.errors ?? []).map((e) => e.reason).filter((r2) => Boolean(r2));
+    }
+  }
+  const message = `YouTube ${action} failed (${status}): ${detail}`;
+  if (status === 401 || reasons.includes("invalid_grant") || reasons.includes("authError")) return new ProviderError(message, {
+    status,
+    code: "auth",
+    detail
+  });
+  if (status === 429 || reasons.includes("quotaExceeded") || reasons.includes("rateLimitExceeded") || reasons.includes("userRateLimitExceeded")) return new ProviderError(message, {
+    status,
+    code: "rate_limited",
+    detail
+  });
+  if (status === 403) return new ProviderError(message, {
+    status,
+    code: "forbidden",
+    detail
+  });
+  if (status >= 500) return new ProviderError(message, {
+    status,
+    code: "upstream",
+    detail
+  });
+  return new ProviderError(message, {
+    status,
+    detail
+  });
+}
+async function googleJson(url4, init2, action, fetchImpl) {
+  const res = await fetchImpl(url4, init2);
+  const text3 = await res.text();
+  let parsed;
+  try {
+    parsed = JSON.parse(text3);
+  } catch {
+    parsed = null;
+  }
+  if (!res.ok) throw classifyYoutubeError(action, res.status, parsed, text3);
+  if (!parsed) throw new ProviderError(`YouTube ${action} returned an unexpected response`, {
+    status: res.status,
+    code: "upstream",
+    detail: text3
+  });
+  return parsed;
+}
+async function fetchMyChannel(accessToken, fetchImpl) {
+  const channel = (await googleJson(`${YOUTUBE_API_BASE}/channels?part=snippet&mine=true`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${accessToken}` }
+  }, "channel lookup", fetchImpl)).items?.[0];
+  if (!channel?.id) throw new ProviderError("No YouTube channel found on this Google account \u2014 create a YouTube channel first", { status: 400 });
+  const snippet = channel.snippet;
+  const title = snippet?.title?.trim() || "YouTube Channel";
+  const customUrl = snippet?.customUrl?.trim();
+  const handle2 = customUrl ? customUrl.startsWith("@") ? customUrl : `@${customUrl}` : title;
+  const avatarUrl = snippet?.thumbnails?.high?.url || snippet?.thumbnails?.medium?.url || snippet?.thumbnails?.default?.url;
+  return {
+    channelId: channel.id,
+    displayName: title,
+    handle: handle2,
+    avatarUrl
+  };
+}
+async function youtubeExchangeCode(input) {
+  const fetchImpl = input.fetchImpl ?? providerFetch;
+  const tokenRes = await googleJson(GOOGLE_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code: input.code,
+      client_id: input.clientId,
+      client_secret: input.clientSecret,
+      redirect_uri: youtubeCallbackUri(input.appUrl),
+      grant_type: "authorization_code"
+    }).toString()
+  }, "token exchange", fetchImpl);
+  if (!tokenRes.access_token) throw new ProviderError("YouTube token exchange returned no access token", { code: "upstream" });
+  const expiresAt = tokenRes.expires_in ? Date.now() + tokenRes.expires_in * 1e3 : void 0;
+  const channel = await fetchMyChannel(tokenRes.access_token, fetchImpl);
+  return {
+    accessToken: tokenRes.access_token,
+    refreshToken: tokenRes.refresh_token,
+    expiresAt,
+    tokenType: tokenRes.token_type || "Bearer",
+    scopes: tokenRes.scope ? tokenRes.scope.split(/\s+/) : [...YOUTUBE_SCOPES],
+    channelId: channel.channelId,
+    displayName: channel.displayName,
+    handle: channel.handle,
+    avatarUrl: channel.avatarUrl,
+    maxCharacters: YOUTUBE_MAX_CHARS
+  };
+}
+async function youtubeRefreshToken(creds, fetchImpl = providerFetch) {
+  if (!creds.refreshToken || !creds.clientId || !creds.clientSecret) return creds;
+  if ((typeof creds.expiresAt === "number" ? creds.expiresAt : 0) - Date.now() > 3e5) return creds;
+  const tokenRes = await googleJson(GOOGLE_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: creds.clientId,
+      client_secret: creds.clientSecret,
+      refresh_token: creds.refreshToken,
+      grant_type: "refresh_token"
+    }).toString()
+  }, "token refresh", fetchImpl);
+  if (!tokenRes.access_token) throw new ProviderError("YouTube token refresh returned no access token", { code: "auth" });
+  return {
+    ...creds,
+    accessToken: tokenRes.access_token,
+    tokenType: tokenRes.token_type || creds.tokenType || "Bearer",
+    expiresAt: tokenRes.expires_in ? Date.now() + tokenRes.expires_in * 1e3 : void 0
+  };
+}
+async function youtubeVerify(creds, fetchImpl = providerFetch) {
+  if (!creds.accessToken) throw new ProviderError("Missing YouTube access token \u2014 reconnect channel", { code: "auth" });
+  return fetchMyChannel(creds.accessToken, fetchImpl);
+}
+function isVideo2(m) {
+  return (m.mime || "").toLowerCase().startsWith("video/");
 }
 function existingPostIdFrom(err) {
   try {
@@ -12180,12 +12892,17 @@ async function buildZernioPostBody(opts) {
   if (segments.length === 1 || !supportsThreads(opts.platform)) {
     const text3 = segments.map((s2) => s2.text || "").filter(Boolean).join("\n\n");
     const mediaItems = await items(segments.flatMap((s2) => s2.media ?? []));
+    const youtubeData = opts.platform === "youtube" ? {
+      title: deriveYoutubeTitle(text3, opts.content.options?.youtubeTitle),
+      visibility: normalizeYoutubePrivacy(opts.content.options?.youtubePrivacy)
+    } : null;
+    const platformSpecificData = topicTag ? { topic_tag: topicTag } : youtubeData ? youtubeData : null;
     return {
       content: text3,
       ...mediaItems.length ? { mediaItems } : {},
-      platforms: [topicTag ? {
+      platforms: [platformSpecificData ? {
         ...target,
-        platformSpecificData: { topic_tag: topicTag }
+        platformSpecificData
       } : target],
       publishNow: true
     };
@@ -12326,7 +13043,7 @@ function providerFor(conn) {
 function estimateKeyFor(conn) {
   return isZernioConnection(conn.metaJson) ? "zernio" : conn.platform;
 }
-var MISSING_VIDEO_MESSAGE, DEFAULT_PDS, ACCESS_JWT_SKEW_MS, VIDEO_SERVICE, VIDEO_SERVICE_DID, VIDEO_JOB_POLLS, VIDEO_JOB_POLL_MS, MENTION_LOOKUP_MS, MENTION_CALL_MARGIN, blueskyProvider, GRAPH, SCOPES, PROFILE_FIELDS, POSTING_ACCOUNT_TYPES, REFRESH_SKEW_MS$3, PHOTO_POLLS, PHOTO_POLL_MS, REEL_POLLS, REEL_POLL_MS, POLL_RESERVE, DAILY_LIMIT_RETRY_MS, AUTH_CODES, RATE_CODES, TRANSIENT_CODES, MEDIA_FETCH_SUBCODES, DAILY_LIMIT_SUBCODE, RETRIED_MEDIA_CODES, instagramProvider, PERSONAL_ACCOUNT_MESSAGE, LINKEDIN_MAX_CHARS2, LINKEDIN_VIDEO_MIMES, LINKEDIN_VERSION, REFRESH_SKEW_MS$2, LINKEDIN_MAX_ALT_TEXT, VIDEO_RESERVE_CALLS, VIDEO_STATUS_POLLS$1, VIDEO_STATUS_POLL_MS$1, linkedinProvider, MAX_INSTANCE_REDIRECTS, MEDIA_PROCESS_POLL_ATTEMPTS, MEDIA_PROCESS_POLL_MS, MIME_EXTENSIONS, VIDEO_STATUS_POLLS, VIDEO_STATUS_POLL_MS, mastodonProvider, THREADS_IMAGE_MIMES, THREADS_API_VERSION, REFRESH_SKEW_MS$1, CONTAINER_STATUS_ATTEMPTS, CONTAINER_STATUS_POLL_MS, CAROUSEL_CHILD_ROUNDS, CAROUSEL_CHILD_CALL_BUDGET, CAROUSEL_STATUS_CONCURRENCY, CAROUSEL_PARENT_POLL_ATTEMPTS, MEDIA_FETCH_RETRY_DELAYS_MS, CAROUSEL_FETCH_RETRY_DELAYS_MS, CAROUSEL_NO_RETRY_ABOVE, THREADS_SEGMENT_DELAY_MS, PERMALINK_ATTEMPTS, PERMALINK_RETRY_DELAYS_MS, META_TRANSIENT_CODES, META_RATE_CODES, META_PERMISSION_TEXT, THREADS_PROFILE_FIELDS, threadsProvider, X_IMAGE_MIMES, X_UPLOAD_CHUNK_BYTES, X_MEDIA_POLL_ATTEMPTS, X_MEDIA_POLL_MAX_WAIT_MS, REFRESH_SKEW_MS, X_API, X_AUTHORIZE_URL, X_SCOPES, NON_PLAN_403, isVideo, X_VIDEO_RESERVE_CALLS, xProvider, providers$1, providers;
+var DEFAULT_PDS, ACCESS_JWT_SKEW_MS, VIDEO_SERVICE, VIDEO_SERVICE_DID, VIDEO_JOB_POLLS, VIDEO_JOB_POLL_MS, MENTION_LOOKUP_MS, MENTION_CALL_MARGIN, blueskyProvider, GRAPH, SCOPES, PROFILE_FIELDS, POSTING_ACCOUNT_TYPES, REFRESH_SKEW_MS$3, PHOTO_POLLS, PHOTO_POLL_MS, REEL_POLLS, REEL_POLL_MS, POLL_RESERVE, DAILY_LIMIT_RETRY_MS, AUTH_CODES, RATE_CODES, TRANSIENT_CODES, MEDIA_FETCH_SUBCODES, DAILY_LIMIT_SUBCODE, RETRIED_MEDIA_CODES, instagramProvider, PERSONAL_ACCOUNT_MESSAGE, LINKEDIN_MAX_CHARS2, LINKEDIN_VIDEO_MIMES, LINKEDIN_VERSION, REFRESH_SKEW_MS$2, LINKEDIN_MAX_ALT_TEXT, VIDEO_RESERVE_CALLS, VIDEO_STATUS_POLLS$1, VIDEO_STATUS_POLL_MS$1, linkedinProvider, MAX_INSTANCE_REDIRECTS, MEDIA_PROCESS_POLL_ATTEMPTS, MEDIA_PROCESS_POLL_MS, MIME_EXTENSIONS, VIDEO_STATUS_POLLS, VIDEO_STATUS_POLL_MS, mastodonProvider, THREADS_IMAGE_MIMES, THREADS_API_VERSION, REFRESH_SKEW_MS$1, CONTAINER_STATUS_ATTEMPTS, CONTAINER_STATUS_POLL_MS, CAROUSEL_CHILD_ROUNDS, CAROUSEL_CHILD_CALL_BUDGET, CAROUSEL_STATUS_CONCURRENCY, CAROUSEL_PARENT_POLL_ATTEMPTS, MEDIA_FETCH_RETRY_DELAYS_MS, CAROUSEL_FETCH_RETRY_DELAYS_MS, CAROUSEL_NO_RETRY_ABOVE, THREADS_SEGMENT_DELAY_MS, PERMALINK_ATTEMPTS, PERMALINK_RETRY_DELAYS_MS, META_TRANSIENT_CODES, META_RATE_CODES, META_PERMISSION_TEXT, THREADS_PROFILE_FIELDS, threadsProvider, X_IMAGE_MIMES, X_UPLOAD_CHUNK_BYTES, X_MEDIA_POLL_ATTEMPTS, X_MEDIA_POLL_MAX_WAIT_MS, REFRESH_SKEW_MS, X_API, X_AUTHORIZE_URL, X_SCOPES, NON_PLAN_403, isVideo$1, X_VIDEO_RESERVE_CALLS, xProvider, TELEGRAM_API_BASE, BOT_TOKEN_RE, NUMERIC_CHAT_ID_RE, USERNAME_RE, telegramProvider, GOOGLE_AUTH_URL, GOOGLE_TOKEN_URL, YOUTUBE_API_BASE, YOUTUBE_UPLOAD_URL, YOUTUBE_SCOPES, youtubeProvider, providers$1, providers;
 var init_providers = __esm({
   ".svelte-kit/output/server/chunks/providers.js"() {
     "use strict";
@@ -12334,25 +13051,14 @@ var init_providers = __esm({
     init_links();
     init_x_post_preview();
     init_media_limits();
-    init_zernio();
-    init_video_rules();
+    init_types();
+    init_facebook();
     init_timed_fetch();
     init_poll();
     init_threads_error();
-    init_thread_segments();
     init_bytes();
     init_platforms();
-    __name(isVideoAttachment, "isVideoAttachment");
-    __name(segmentVideo, "segmentVideo");
-    __name(videoFactsOf, "videoFactsOf");
-    __name(videoValidation, "videoValidation");
-    MISSING_VIDEO_MESSAGE = "The video file is missing from storage \u2014 attach it again";
-    __name(requireMediaReader, "requireMediaReader");
-    __name(readVideoSlice, "readVideoSlice");
-    __name(storedVideoSize, "storedVideoSize");
-    __name(fixedLengthBody, "fixedLengthBody");
-    __name(wrapStream, "wrapStream");
-    __name(pollVideo, "pollVideo");
+    init_zernio();
     DEFAULT_PDS = "https://bsky.social";
     __name(sanitizeBlueskyPdsHost, "sanitizeBlueskyPdsHost");
     __name(upstreamError, "upstreamError");
@@ -12472,7 +13178,6 @@ var init_providers = __esm({
       }
     };
     __name(blueskyCreateSession, "blueskyCreateSession");
-    __name(singlePost, "singlePost");
     GRAPH = `https://graph.instagram.com/v26.0`;
     SCOPES = ["instagram_business_basic", "instagram_business_content_publish"];
     PROFILE_FIELDS = "user_id,username,name,account_type,profile_picture_url";
@@ -13601,7 +14306,7 @@ var init_providers = __esm({
     __name(isLongPostRefusal, "isLongPostRefusal");
     __name(longPostRefused, "longPostRefused");
     __name(isGif, "isGif");
-    isVideo = isVideoAttachment;
+    isVideo$1 = isVideoAttachment;
     __name(isVideoLengthRefusal, "isVideoLengthRefusal");
     __name(videoTooLong, "videoTooLong");
     __name(validateSegmentMedia, "validateSegmentMedia");
@@ -13681,7 +14386,7 @@ var init_providers = __esm({
             const seg = segments[i];
             const segMedia = (seg.media ?? []).slice(0, 4);
             const video = segmentVideo(segMedia);
-            if (!video && segMedia.some(isVideo)) throw new Error("Videos cannot mix with images on the same post");
+            if (!video && segMedia.some(isVideo$1)) throw new Error("Videos cannot mix with images on the same post");
             const text3 = (seg.text || "").trim();
             if (!text3 && segMedia.length === 0) throw new Error("Segment needs text or media");
             const mediaIds = [];
@@ -13783,6 +14488,265 @@ var init_providers = __esm({
         };
       }
     };
+    TELEGRAM_API_BASE = "https://api.telegram.org";
+    BOT_TOKEN_RE = /^\d+:[A-Za-z0-9_-]{20,}$/;
+    NUMERIC_CHAT_ID_RE = /^-?\d+$/;
+    USERNAME_RE = /^@?[A-Za-z][A-Za-z0-9_]{3,}$/;
+    __name(isValidTelegramBotToken, "isValidTelegramBotToken");
+    __name(normalizeTelegramChatId, "normalizeTelegramChatId");
+    __name(telegramPostUrl, "telegramPostUrl");
+    __name(callTelegram, "callTelegram");
+    __name(telegramVerifyBotAndChat, "telegramVerifyBotAndChat");
+    __name(extForMime, "extForMime");
+    __name(toBlob, "toBlob");
+    __name(readStreamBytes, "readStreamBytes");
+    telegramProvider = {
+      id: "telegram",
+      capabilities: {
+        maxImages: 10,
+        maxImageBytes: TELEGRAM_MAX_IMAGE_BYTES,
+        supportsCW: false,
+        supportsVisibility: false,
+        supportsThreads: false
+      },
+      validate(content) {
+        const flat = singlePost(content);
+        const media = flat.media ?? [];
+        const text3 = flat.text ?? "";
+        const issues = [];
+        if (!text3.trim() && media.length === 0) issues.push({
+          field: "text",
+          message: "Post text or media is required",
+          code: "empty"
+        });
+        const maxChars = media.length > 0 ? TELEGRAM_MAX_CAPTION_CHARS : TELEGRAM_MAX_CHARS;
+        const textCheck = validateTelegramText(text3, maxChars);
+        if (!textCheck.ok) issues.push({
+          field: "text",
+          message: media.length > 0 ? `Telegram media captions are limited to ${TELEGRAM_MAX_CAPTION_CHARS} characters (${textCheck.length} used)` : textCheck.message || `Telegram max 4096 characters`,
+          code: "too_long"
+        });
+        const videos = media.filter((m) => (m.mime || "").toLowerCase().startsWith("video/"));
+        const images = media.filter((m) => !(m.mime || "").toLowerCase().startsWith("video/"));
+        if (videos.length > 1 || videos.length > 0 && images.length > 0) issues.push({
+          field: "media",
+          message: "Telegram takes either one video or up to 10 images per post",
+          code: "media_mix"
+        });
+        if (images.length > 10) issues.push({
+          field: "media",
+          message: `Telegram takes up to 10 images per post`,
+          code: "media_limit"
+        });
+        for (const img of images) if (mediaByteLength(img) > 1e7) issues.push({
+          field: "media",
+          message: `Image exceeds Telegram's ${TELEGRAM_MAX_IMAGE_BYTES / 1e6}MB limit`,
+          code: "media_size"
+        });
+        if (videos.length === 1 && images.length === 0) issues.push(...videoValidation("telegram", media, void 0, "media"));
+        return issues;
+      },
+      async publish(content, creds, meta, fetchImpl = providerFetch, opts) {
+        const botToken = creds.telegramBotToken?.trim();
+        const chatId = creds.telegramChatId?.trim() || meta?.telegramChatId?.trim();
+        if (!botToken || !chatId) throw new ProviderError("Telegram credentials incomplete \u2014 reconnect channel", {
+          status: 401,
+          code: "auth"
+        });
+        const flat = singlePost(content);
+        const text3 = flat.text ?? "";
+        const media = flat.media ?? [];
+        const username = creds.telegramChatUsername || meta?.telegramChatUsername;
+        if (media.length === 0) {
+          const msg = await callTelegram(botToken, "sendMessage", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              chat_id: chatId,
+              text: text3
+            })
+          }, fetchImpl);
+          return {
+            remotePostId: String(msg.message_id),
+            remoteUrl: telegramPostUrl(username, msg.message_id)
+          };
+        }
+        const videos = media.filter((m) => (m.mime || "").toLowerCase().startsWith("video/"));
+        if (videos.length === 1) {
+          const video = videos[0];
+          let videoBytes = video.bytes;
+          if (!videoBytes) {
+            const reader = requireMediaReader(opts?.mediaReader);
+            if (await storedVideoSize(reader, video.storageKey) > 5e7) throw new ProviderError("Telegram Bot API takes videos up to 50 MB", { status: 400 });
+            const opened = await reader.open(video.storageKey);
+            if (!opened) throw new ProviderError("Stored video missing", { status: 404 });
+            videoBytes = await readStreamBytes(opened.body);
+          }
+          const form2 = new FormData();
+          form2.set("chat_id", chatId);
+          form2.set("supports_streaming", "true");
+          if (text3) form2.set("caption", text3);
+          form2.set("video", toBlob(videoBytes, video.mime || "video/mp4"), "video.mp4");
+          const msg = await callTelegram(botToken, "sendVideo", {
+            method: "POST",
+            body: form2
+          }, fetchImpl);
+          return {
+            remotePostId: String(msg.message_id),
+            remoteUrl: telegramPostUrl(username, msg.message_id)
+          };
+        }
+        const requireBytes = /* @__PURE__ */ __name((m) => {
+          if (!m.bytes) throw new Error("Media requires bytes");
+          return m.bytes;
+        }, "requireBytes");
+        if (media.length === 1) {
+          const img = media[0];
+          const isGif2 = (img.mime || "").toLowerCase() === "image/gif";
+          const form2 = new FormData();
+          form2.set("chat_id", chatId);
+          if (text3) form2.set("caption", text3);
+          const field = isGif2 ? "animation" : "photo";
+          form2.set(field, toBlob(requireBytes(img), img.mime), `media.${extForMime(img.mime)}`);
+          const msg = await callTelegram(botToken, isGif2 ? "sendAnimation" : "sendPhoto", {
+            method: "POST",
+            body: form2
+          }, fetchImpl);
+          return {
+            remotePostId: String(msg.message_id),
+            remoteUrl: telegramPostUrl(username, msg.message_id)
+          };
+        }
+        const form = new FormData();
+        form.set("chat_id", chatId);
+        const descriptors = media.map((img, i) => {
+          const field = `file${i}`;
+          form.set(field, toBlob(requireBytes(img), img.mime), `${field}.${extForMime(img.mime)}`);
+          return {
+            type: "photo",
+            media: `attach://${field}`,
+            ...i === 0 && text3 ? { caption: text3 } : {}
+          };
+        });
+        form.set("media", JSON.stringify(descriptors));
+        const firstId = (await callTelegram(botToken, "sendMediaGroup", {
+          method: "POST",
+          body: form
+        }, fetchImpl))[0]?.message_id;
+        return {
+          remotePostId: firstId !== void 0 ? String(firstId) : void 0,
+          remoteUrl: telegramPostUrl(username, firstId)
+        };
+      }
+    };
+    GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+    GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+    YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3";
+    YOUTUBE_UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status";
+    YOUTUBE_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"];
+    __name(youtubeCallbackUri, "youtubeCallbackUri");
+    __name(youtubeAuthorizeUrl, "youtubeAuthorizeUrl");
+    __name(youtubeVideoUrl, "youtubeVideoUrl");
+    __name(normalizeYoutubePrivacy, "normalizeYoutubePrivacy");
+    __name(deriveYoutubeTitle, "deriveYoutubeTitle");
+    __name(classifyYoutubeError, "classifyYoutubeError");
+    __name(googleJson, "googleJson");
+    __name(fetchMyChannel, "fetchMyChannel");
+    __name(youtubeExchangeCode, "youtubeExchangeCode");
+    __name(youtubeRefreshToken, "youtubeRefreshToken");
+    __name(youtubeVerify, "youtubeVerify");
+    __name(isVideo2, "isVideo");
+    youtubeProvider = {
+      id: "youtube",
+      capabilities: {
+        maxImages: 0,
+        maxImageBytes: 0,
+        supportsCW: false,
+        supportsVisibility: true,
+        supportsThreads: false
+      },
+      async refreshIfNeeded(creds, fetchImpl = providerFetch) {
+        return youtubeRefreshToken(creds, fetchImpl);
+      },
+      validate(content, meta) {
+        const issues = [];
+        const flat = singlePost(content);
+        const text3 = flat.text || "";
+        const media = flat.media ?? [];
+        const textCheck = validateYoutubeText(text3, YOUTUBE_MAX_CHARS);
+        if (!textCheck.ok && textCheck.message) issues.push({
+          field: "text",
+          message: textCheck.message
+        });
+        const title = content.options?.youtubeTitle?.trim();
+        if (title && countGraphemes(title) > 100) issues.push({
+          field: "options",
+          message: `YouTube title max 100 characters`
+        });
+        for (const msg of youtubeMediaProblems(media)) issues.push({
+          field: "media",
+          message: msg
+        });
+        issues.push(...videoValidation("youtube", media, meta, "media"));
+        return issues;
+      },
+      async publish(content, creds, _meta, fetchImpl = providerFetch, opts) {
+        if (!creds.accessToken) throw new ProviderError("Missing YouTube credentials \u2014 reconnect channel", { code: "auth" });
+        const flat = singlePost(content);
+        const text3 = flat.text || "";
+        const media = flat.media ?? [];
+        const videos = media.filter(isVideo2);
+        if (videos.length !== 1 || media.length !== 1) throw new ProviderError("YouTube requires exactly one video (no images)", { status: 400 });
+        const video = videos[0];
+        if (!video.storageKey || !opts?.mediaReader) throw new ProviderError("YouTube upload requires stored video reader", { status: 400 });
+        const opened = await opts.mediaReader.open(video.storageKey);
+        if (!opened) throw new ProviderError("Stored video file is missing", { status: 400 });
+        const title = deriveYoutubeTitle(text3, content.options?.youtubeTitle);
+        const privacyStatus = normalizeYoutubePrivacy(content.options?.youtubePrivacy);
+        const mime = video.mime || "video/mp4";
+        const initRes = await fetchImpl(YOUTUBE_UPLOAD_URL, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${creds.accessToken}`,
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Type": mime,
+            "X-Upload-Content-Length": String(opened.size)
+          },
+          body: JSON.stringify({
+            snippet: {
+              title,
+              description: text3
+            },
+            status: { privacyStatus }
+          })
+        });
+        if (!initRes.ok) {
+          const errText = await initRes.text();
+          let parsed;
+          try {
+            parsed = JSON.parse(errText);
+          } catch {
+            parsed = null;
+          }
+          throw classifyYoutubeError("upload init", initRes.status, parsed, errText);
+        }
+        const uploadUrl = initRes.headers.get("location");
+        if (!uploadUrl) throw new ProviderError("YouTube resumable upload did not return an upload URL", { code: "upstream" });
+        const uploaded = await googleJson(uploadUrl, {
+          method: "PUT",
+          headers: {
+            "Content-Type": mime,
+            "Content-Length": String(opened.size)
+          },
+          body: opened.body
+        }, "video upload", fetchImpl);
+        if (!uploaded.id) throw new ProviderError("YouTube upload succeeded without returning a video ID", { code: "upstream" });
+        return {
+          remotePostId: uploaded.id,
+          remoteUrl: youtubeVideoUrl(uploaded.id)
+        };
+      }
+    };
     __name(existingPostIdFrom, "existingPostIdFrom");
     __name(createOrAdopt, "createOrAdopt");
     __name(mediaItemFor, "mediaItemFor");
@@ -13798,7 +14762,10 @@ var init_providers = __esm({
       linkedin: linkedinProvider,
       threads: threadsProvider,
       instagram: instagramProvider,
-      x: xProvider
+      x: xProvider,
+      telegram: telegramProvider,
+      facebook: facebookProvider,
+      youtube: youtubeProvider
     };
     __name(getProvider, "getProvider");
     __name(providerFor, "providerFor");
@@ -14039,6 +15006,15 @@ function publishCallEstimate(platform2, content) {
       platformCalls += images.length * 3 + 4;
       platformCalls -= videos.length * (VIDEO_START_CALLS - 3);
       storage = 0;
+      break;
+    case "telegram":
+      platformCalls += 1;
+      break;
+    case "facebook":
+      platformCalls += images.length > 1 ? images.length + 1 : 1;
+      break;
+    case "youtube":
+      platformCalls += 3;
       break;
     case "zernio":
       platformCalls = 9;
@@ -14495,7 +15471,7 @@ var init_publish = __esm({
     init_poll();
     init_threads_topic();
     init_video_rules();
-    init_zernio();
+    init_types();
     init_public_media();
     init_thread_segments();
     init_crypto();
@@ -14647,6 +15623,9 @@ function humanizedCause(raw) {
     if (isThreadsAuthFailure(s2)) return "Instagram refused with a permissions error \u2014 reconnect the account and retry";
     if (isThreadsMediaFetchFailure(s2)) return "Instagram could not download the image \u2014 retry to publish it";
   }
+  if (s2.startsWith("facebook")) {
+    if (isThreadsAuthFailure(s2)) return "Facebook refused with a permissions error \u2014 reconnect the account and retry";
+  }
   if (isThreadsAuthFailure(s2)) return "Threads refused with a permissions error \u2014 reconnect the account and retry";
   if (isThreadsMediaFetchFailure(s2)) return "Threads could not download the image \u2014 retry to publish it";
   if (/threads (container|publish) failed \(4(?!29)\d/.test(s2)) return "Threads could not create this post \u2014 check the post and the app setup, then retry";
@@ -14675,12 +15654,11 @@ function stripHtmlTail(raw) {
 function truncate(raw) {
   return raw.length > 180 ? raw.slice(0, 177) + "\u2026" : raw;
 }
-var OAUTH_PENDING_TTL_MS, OAUTH_CALLBACK_ERRORS;
+var OAUTH_CALLBACK_ERRORS;
 var init_human_error = __esm({
   ".svelte-kit/output/server/chunks/human-error.js"() {
     "use strict";
     init_threads_error();
-    OAUTH_PENDING_TTL_MS = 18e5;
     OAUTH_CALLBACK_ERRORS = {
       oauth_expired: `That connect attempt expired \u2014 a connect link is good for 30 minutes. Press Connect account and try again.`,
       missing_code: "The provider did not send an authorization code back. Start the connection again.",
@@ -22770,6 +23748,10 @@ async function envFromPlatform(platformEnv, options2 = {}) {
     THREADS_APP_SECRET: asString(platformEnv?.THREADS_APP_SECRET) ?? fallback2.THREADS_APP_SECRET,
     INSTAGRAM_APP_ID: asString(platformEnv?.INSTAGRAM_APP_ID) ?? fallback2.INSTAGRAM_APP_ID,
     INSTAGRAM_APP_SECRET: asString(platformEnv?.INSTAGRAM_APP_SECRET) ?? fallback2.INSTAGRAM_APP_SECRET,
+    FACEBOOK_APP_ID: asString(platformEnv?.FACEBOOK_APP_ID) ?? fallback2.FACEBOOK_APP_ID,
+    FACEBOOK_APP_SECRET: asString(platformEnv?.FACEBOOK_APP_SECRET) ?? fallback2.FACEBOOK_APP_SECRET,
+    YOUTUBE_CLIENT_ID: asString(platformEnv?.YOUTUBE_CLIENT_ID) ?? fallback2.YOUTUBE_CLIENT_ID,
+    YOUTUBE_CLIENT_SECRET: asString(platformEnv?.YOUTUBE_CLIENT_SECRET) ?? fallback2.YOUTUBE_CLIENT_SECRET,
     X_CLIENT_ID: asString(platformEnv?.X_CLIENT_ID) ?? fallback2.X_CLIENT_ID,
     X_CLIENT_SECRET: asString(platformEnv?.X_CLIENT_SECRET) ?? fallback2.X_CLIENT_SECRET,
     RESEND_API_KEY: asString(platformEnv?.RESEND_API_KEY) ?? fallback2.RESEND_API_KEY,
@@ -23254,6 +24236,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS draft_shares_draft_uq ON draft_shares (draft_i
       THREADS_APP_SECRET: string().min(1).optional(),
       INSTAGRAM_APP_ID: string().min(1).optional(),
       INSTAGRAM_APP_SECRET: string().min(1).optional(),
+      FACEBOOK_APP_ID: string().min(1).optional(),
+      FACEBOOK_APP_SECRET: string().min(1).optional(),
+      YOUTUBE_CLIENT_ID: string().min(1).optional(),
+      YOUTUBE_CLIENT_SECRET: string().min(1).optional(),
       X_CLIENT_ID: string().min(1).optional(),
       X_CLIENT_SECRET: string().min(1).optional(),
       RESEND_API_KEY: string().min(1).optional(),
@@ -24551,7 +25537,7 @@ function is_prerendering(state) {
   return !!state.prerendering || state.prerender_default === true;
 }
 function with_version_header(response) {
-  response.headers.set("x-sveltekit-version", "1796537280002");
+  response.headers.set("x-sveltekit-version", "1796550889810");
   return response;
 }
 function throw_devalue_error(event, error3) {
@@ -27172,7 +28158,7 @@ function server_data_serializer(event, state) {
   let promise_id = 1;
   let max_nodes = -1;
   const iterator = create_async_iterator();
-  const global = "__sveltekit_x65afp";
+  const global = "__sveltekit_1kslbto";
   const defer = is_devalue_5 ? (_, id2) => `${global}.defer(${id2})` : (js2, id2) => js2`globalThis[${global}].defer(${id2})`;
   function get_replacer(index23) {
     return /* @__PURE__ */ __name(function replacer$1(thing, js2) {
@@ -27950,7 +28936,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       "crossorigin"
     ]);
   }
-  const global = "__sveltekit_x65afp";
+  const global = "__sveltekit_1kslbto";
   const { data, chunks } = data_serializer.get_data(csp);
   if (page_config.ssr && page_config.csr) body += `
 			${fetched.map((item) => serialize_data(item, resolve_opts.filterSerializedResponseHeaders, is_prerendering(state))).join("\n			")}`;
@@ -27975,7 +28961,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       }
     }
     const blocks = [];
-    const properties = [`base: ${base_expression}`, `version: ${s("1796537280002")}`];
+    const properties = [`base: ${base_expression}`, `version: ${s("1796550889810")}`];
     if (assets) properties.push(`assets: ${s(assets)}`);
     if (client.uses_env_dynamic_public) properties.push(`env: ${load_env_eagerly ? "null" : uneval(rendered_env)}`);
     if (chunks) {
@@ -31040,8 +32026,8 @@ var init__ = __esm({
     component = /* @__PURE__ */ __name(async () => component_cache ??= (await Promise.resolve().then(() => (init_layout_svelte(), layout_svelte_exports))).default, "component");
     universal_id = "src/routes/+layout.ts";
     server_id = "src/routes/+layout.server.ts";
-    imports = ["_app/immutable/nodes/0.BzyJ8nE9.js", "_app/immutable/chunks/BLXQ4ufn.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/BiDv2Qmm.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/CsAg9jbP.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BZdsXLkI.js"];
-    stylesheets = ["_app/immutable/assets/0.Bh_tLQBM.css"];
+    imports = ["_app/immutable/nodes/0.N7VT-2WV.js", "_app/immutable/chunks/BLXQ4ufn.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/BfjIAUpa.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BM5Cun6w.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/CPKY05aS.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BZdsXLkI.js"];
+    stylesheets = ["_app/immutable/assets/0.0I5osJIU.css"];
     fonts = [];
   }
 });
@@ -31285,7 +32271,7 @@ var init__4 = __esm({
     "use strict";
     index5 = 3;
     component4 = /* @__PURE__ */ __name(async () => component_cache4 ??= (await Promise.resolve().then(() => (init_layout_svelte2(), layout_svelte_exports2))).default, "component");
-    imports4 = ["_app/immutable/nodes/3.D0y8bQdt.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/DV6Hp1mK.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BZdsXLkI.js"];
+    imports4 = ["_app/immutable/nodes/3.BQkloZwg.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BZdsXLkI.js"];
     stylesheets4 = [];
     fonts4 = [];
   }
@@ -32521,6 +33507,26 @@ var init_platform_setup = __esm({
         docsAnchor: "instagram",
         note: "Only Business and Creator accounts can post through the API."
       },
+      facebook: {
+        secrets: ["FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"],
+        callbackPath: "/api/connections/facebook/callback",
+        consoleUrl: "https://developers.facebook.com/apps/",
+        consoleName: "Meta for Developers",
+        consoleRequirement: "Create an app with the Manage everything on your Page use case (or add Facebook Login for Business), add the pages_show_list, pages_read_engagement and pages_manage_posts permissions, and add the redirect URI under Valid OAuth Redirect URIs.",
+        redirectField: "Facebook Login \u2192 Settings \u2192 Valid OAuth Redirect URIs",
+        docsAnchor: "facebook",
+        note: "Connects a Facebook Page you manage (personal profiles cannot post through the API)."
+      },
+      youtube: {
+        secrets: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"],
+        callbackPath: "/api/connections/youtube/callback",
+        consoleUrl: "https://console.cloud.google.com/apis/credentials",
+        consoleName: "Google Cloud Console",
+        consoleRequirement: "Enable the YouTube Data API v3, configure the OAuth consent screen (add yourself as a test user while in testing), then create an OAuth client ID of type Web application.",
+        redirectField: "Authorized redirect URIs",
+        docsAnchor: "youtube",
+        note: "Video only \u2014 vertical videos up to 3 minutes are published as Shorts."
+      },
       x: {
         secrets: ["X_CLIENT_ID"],
         optionalSecrets: ["X_CLIENT_SECRET"],
@@ -32541,9 +33547,12 @@ var init_platform_setup = __esm({
     CONNECT_ORDER = [
       "bluesky",
       "mastodon",
+      "telegram",
       "linkedin",
       "threads",
       "instagram",
+      "facebook",
+      "youtube",
       "x"
     ];
     __name(joinPlatformNames, "joinPlatformNames");
@@ -32829,6 +33838,8 @@ var init_page_server_ts2 = __esm({
             linkedin: false,
             threads: false,
             instagram: false,
+            facebook: false,
+            youtube: false,
             x: false
           },
           secrets: {},
@@ -32836,12 +33847,16 @@ var init_page_server_ts2 = __esm({
             linkedin: null,
             threads: null,
             instagram: null,
+            facebook: null,
+            youtube: null,
             x: null
           },
           savedClientIds: {
             linkedin: null,
             threads: null,
             instagram: null,
+            facebook: null,
+            youtube: null,
             x: null
           },
           appUrl: locals.env.APP_URL,
@@ -32968,7 +33983,10 @@ var init_platform_marks = __esm({
       linkedin: "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z",
       threads: "M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z",
       instagram: "M7 0h10a7 7 0 0 1 7 7v10a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7V7a7 7 0 0 1 7-7zm0 2.16a4.84 4.84 0 0 0-4.84 4.84v10A4.84 4.84 0 0 0 7 21.84h10a4.84 4.84 0 0 0 4.84-4.84V7A4.84 4.84 0 0 0 17 2.16zM12 5.84a6.16 6.16 0 1 1 0 12.32 6.16 6.16 0 1 1 0-12.32zM12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8zm6.406-3.846a1.44 1.44 0 1 1 0 2.88 1.44 1.44 0 1 1 0-2.88z",
-      mastodon: "M23.268 5.313c-.35-2.578-2.617-4.61-5.304-5.004C17.51.242 15.792 0 11.813 0h-.03c-3.98 0-4.835.242-5.288.309C3.882.692 1.496 2.518.917 5.127.64 6.412.61 7.837.661 9.143c.074 1.874.088 3.745.26 5.611.118 1.24.325 2.47.62 3.68.55 2.237 2.777 4.098 4.96 4.857 2.336.792 4.849.923 7.256.38.265-.061.527-.132.786-.213.585-.184 1.27-.39 1.774-.753a.057.057 0 0 0 .023-.043v-1.809a.052.052 0 0 0-.02-.041.053.053 0 0 0-.046-.01 20.282 20.282 0 0 1-4.709.545c-2.73 0-3.463-1.284-3.674-1.818a5.593 5.593 0 0 1-.319-1.433.053.053 0 0 1 .066-.054c1.517.363 3.072.546 4.632.546.376 0 .75 0 1.125-.01 1.57-.044 3.224-.124 4.768-.422.038-.008.077-.015.11-.024 2.435-.464 4.753-1.92 4.989-5.604.008-.145.03-1.52.03-1.67.002-.512.167-3.63-.024-5.545zm-3.748 9.195h-2.561V8.29c0-1.309-.55-1.976-1.67-1.976-1.23 0-1.846.79-1.846 2.35v3.403h-2.546V8.663c0-1.56-.617-2.35-1.848-2.35-1.112 0-1.668.668-1.67 1.977v6.218H4.822V8.102c0-1.31.337-2.35 1.011-3.12.696-.77 1.608-1.164 2.74-1.164 1.311 0 2.302.5 2.962 1.498l.638 1.06.638-1.06c.66-.999 1.65-1.498 2.96-1.498 1.13 0 2.043.395 2.74 1.164.675.77 1.012 1.81 1.012 3.12z"
+      mastodon: "M23.268 5.313c-.35-2.578-2.617-4.61-5.304-5.004C17.51.242 15.792 0 11.813 0h-.03c-3.98 0-4.835.242-5.288.309C3.882.692 1.496 2.518.917 5.127.64 6.412.61 7.837.661 9.143c.074 1.874.088 3.745.26 5.611.118 1.24.325 2.47.62 3.68.55 2.237 2.777 4.098 4.96 4.857 2.336.792 4.849.923 7.256.38.265-.061.527-.132.786-.213.585-.184 1.27-.39 1.774-.753a.057.057 0 0 0 .023-.043v-1.809a.052.052 0 0 0-.02-.041.053.053 0 0 0-.046-.01 20.282 20.282 0 0 1-4.709.545c-2.73 0-3.463-1.284-3.674-1.818a5.593 5.593 0 0 1-.319-1.433.053.053 0 0 1 .066-.054c1.517.363 3.072.546 4.632.546.376 0 .75 0 1.125-.01 1.57-.044 3.224-.124 4.768-.422.038-.008.077-.015.11-.024 2.435-.464 4.753-1.92 4.989-5.604.008-.145.03-1.52.03-1.67.002-.512.167-3.63-.024-5.545zm-3.748 9.195h-2.561V8.29c0-1.309-.55-1.976-1.67-1.976-1.23 0-1.846.79-1.846 2.35v3.403h-2.546V8.663c0-1.56-.617-2.35-1.848-2.35-1.112 0-1.668.668-1.67 1.977v6.218H4.822V8.102c0-1.31.337-2.35 1.011-3.12.696-.77 1.608-1.164 2.74-1.164 1.311 0 2.302.5 2.962 1.498l.638 1.06.638-1.06c.66-.999 1.65-1.498 2.96-1.498 1.13 0 2.043.395 2.74 1.164.675.77 1.012 1.81 1.012 3.12z",
+      telegram: "M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z",
+      facebook: "M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z",
+      youtube: "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"
     };
     __name(platformMark, "platformMark");
   }
@@ -33004,7 +34022,10 @@ function AccountAvatar($$renderer, $$props) {
       linkedin: "#0a66c2",
       threads: "#000000",
       instagram: "#e4405f",
-      x: "#000000"
+      facebook: "#1877f2",
+      youtube: "#ff0000",
+      x: "#000000",
+      telegram: "#26a5e4"
     };
     const badgeLabel = {
       bluesky: "Bluesky",
@@ -33012,7 +34033,10 @@ function AccountAvatar($$renderer, $$props) {
       linkedin: "LinkedIn",
       threads: "Threads",
       instagram: "Instagram",
-      x: "X"
+      facebook: "Facebook",
+      youtube: "YouTube",
+      x: "X",
+      telegram: "Telegram"
     };
     const bg = derived2(() => badgeBg[platform2] ?? "#6b7280");
     const label = derived2(() => badgeLabel[platform2] ?? platform2);
@@ -33082,6 +34106,8 @@ function _page2($$renderer, $$props) {
       linkedin: true,
       threads: true,
       instagram: true,
+      facebook: true,
+      youtube: true,
       x: true
     };
     data.secrets;
@@ -33121,6 +34147,8 @@ function _page2($$renderer, $$props) {
           linkedin: payload2.configured.linkedin !== false,
           threads: payload2.configured.threads !== false,
           instagram: payload2.configured.instagram !== false,
+          facebook: payload2.configured.facebook !== false,
+          youtube: payload2.configured.youtube !== false,
           x: payload2.configured.x !== false
         };
         if (payload2.secrets && typeof payload2.secrets === "object") payload2.secrets;
@@ -33276,7 +34304,10 @@ var init_page_svelte2 = __esm({
     init_server();
     init_index_server();
     init_state();
+    init_chevron_down();
+    init_Icon();
     init_plus();
+    init_x();
     init_ConfirmDialog();
     init_CopyButton();
     init_AccountAvatar();
@@ -33287,6 +34318,16 @@ var init_page_svelte2 = __esm({
     init_session_expired();
     init_dialog_focus();
     init_x_limits();
+    ({
+      "name": "plug",
+      "size": 24,
+      "node": [
+        ["path", { "d": "M12 22v-5" }],
+        ["path", { "d": "M15 8V2" }],
+        ["path", { "d": "M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z" }],
+        ["path", { "d": "M9 8V2" }]
+      ]
+    }).node;
     __name(accountSwitch, "accountSwitch");
     __name(_page2, "_page");
   }
@@ -33311,7 +34352,7 @@ var init__6 = __esm({
     index7 = 5;
     component6 = /* @__PURE__ */ __name(async () => component_cache6 ??= (await Promise.resolve().then(() => (init_page_svelte2(), page_svelte_exports2))).default, "component");
     server_id3 = "src/routes/accounts/+page.server.ts";
-    imports6 = ["_app/immutable/nodes/5.BWj5-jVy.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BGW1aLHy.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/BG24x07h.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js"];
+    imports6 = ["_app/immutable/nodes/5.CCqM0N7t.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/CPKY05aS.js", "_app/immutable/chunks/D20gE_Xc.js"];
     stylesheets6 = [];
     fonts6 = [];
   }
@@ -33530,7 +34571,10 @@ var init_posts_notice = __esm({
       linkedin: "text-blue-600",
       threads: "text-stone-900",
       instagram: "text-pink-600",
-      x: "text-stone-900"
+      facebook: "text-blue-600",
+      youtube: "text-red-600",
+      x: "text-stone-900",
+      telegram: "text-sky-500"
     };
     __name(platformColorClass, "platformColorClass");
     __name(toDatetimeLocalValue, "toDatetimeLocalValue");
@@ -63353,13 +64397,19 @@ function isOverSelectedPlatformLimit(params) {
   const linkedinMax = params.linkedinMax ?? PLATFORM_LIMITS.linkedin;
   const threadsMax = params.threadsMax ?? PLATFORM_LIMITS.threads;
   const instagramMax = params.instagramMax ?? PLATFORM_LIMITS.instagram;
+  const facebookMax = params.facebookMax ?? PLATFORM_LIMITS.facebook;
+  const youtubeMax = params.youtubeMax ?? PLATFORM_LIMITS.youtube;
   const xMax = params.xMax ?? PLATFORM_LIMITS.x;
+  const telegramMax = params.telegramMax ?? PLATFORM_LIMITS.telegram;
   if (selected.has("bluesky") && params.blueskyLen > blueskyMax) return true;
   if (selected.has("mastodon") && params.mastodonLen > mastodonMax) return true;
   if (selected.has("linkedin") && (params.linkedinLen ?? 0) > linkedinMax) return true;
   if (selected.has("threads") && (params.threadsLen ?? 0) > threadsMax) return true;
   if (selected.has("instagram") && (params.instagramLen ?? 0) > instagramMax) return true;
+  if (selected.has("facebook") && (params.facebookLen ?? 0) > facebookMax) return true;
+  if (selected.has("youtube") && (params.youtubeLen ?? 0) > youtubeMax) return true;
   if (selected.has("x") && (params.xLen ?? 0) > xMax) return true;
+  if (selected.has("telegram") && (params.telegramLen ?? 0) > telegramMax) return true;
   return false;
 }
 function blobReader(blob2) {
@@ -63616,15 +64666,15 @@ function MediaLibrary($$renderer, $$props) {
     let files = [];
     let picked = [];
     let broken = [];
-    const isVideo2 = /* @__PURE__ */ __name((f) => f.mime.toLowerCase().startsWith("video/"), "isVideo");
+    const isVideo3 = /* @__PURE__ */ __name((f) => f.mime.toLowerCase().startsWith("video/"), "isVideo");
     const isAnimated = /* @__PURE__ */ __name((f) => f.mime.toLowerCase() === "image/gif" || Boolean(f.meta?.animated), "isAnimated");
     const pickedFiles = derived2(() => picked.flatMap((key) => files.filter((f) => f.storageKey === key).slice(0, 1)));
-    const pickedVideo = derived2(() => pickedFiles().some(isVideo2));
+    const pickedVideo = derived2(() => pickedFiles().some(isVideo3));
     function blocked(f) {
       if (picked.includes(f.storageKey)) return null;
       if (broken.includes(f.storageKey)) return "This file could not be loaded";
       if (card.video) return "This post has a video, which goes on its own";
-      if (isVideo2(f)) {
+      if (isVideo3(f)) {
         if (card.images > 0) return "A video needs a post of its own";
         if (picked.length) return "A video goes on its own";
         return null;
@@ -63635,7 +64685,7 @@ function MediaLibrary($$renderer, $$props) {
     }
     __name(blocked, "blocked");
     const cardNotice = derived2(() => card.video ? "This post has a video, which goes on its own." : card.room === 0 ? `This post already has 4 images. Remove one to attach another.` : null);
-    const describe = /* @__PURE__ */ __name((f) => f.altText || (isVideo2(f) ? "Video without a description" : "Image without alt text"), "describe");
+    const describe = /* @__PURE__ */ __name((f) => f.altText || (isVideo3(f) ? "Video without a description" : "Image without alt text"), "describe");
     const attachLabel = derived2(() => busy ? "Attaching\u2026" : picked.length > 1 ? `Attach ${picked.length}` : pickedVideo() ? "Attach video" : "Attach");
     $$renderer2.push(`<div role="presentation" class="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4"><div role="dialog" aria-modal="true" aria-labelledby="media-library-title" aria-describedby="media-library-body" data-testid="media-library" class="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-[1.5rem] border border-stone-200/80 bg-white/95 p-5 shadow-[0_16px_40px_-12px_rgb(28_25_23/0.15)] backdrop-blur-xl"><h2 id="media-library-title" class="text-sm font-semibold">Your media</h2> <p id="media-library-body" class="mt-1 text-xs text-[var(--muted)]">Images and videos used in your posts. Attaching one stores nothing new, and you can change its
 			alt text in this post without changing the others.</p> <div class="mt-3 min-h-0 flex-1 overflow-y-auto">`);
@@ -63649,13 +64699,13 @@ function MediaLibrary($$renderer, $$props) {
         let f = each_array[$$index];
         const reason = blocked(f);
         const on = picked.includes(f.storageKey);
-        const cover = isVideo2(f) ? coverUrl(f) : null;
+        const cover = isVideo3(f) ? coverUrl(f) : null;
         $$renderer2.push(`<li><button type="button" data-testid="media-library-file"${attr("data-key", f.storageKey)}${attr("aria-pressed", on)}${attr("aria-label", reason ? `${describe(f)}. ${reason}` : describe(f))}${attr("title", reason ?? f.altText ?? void 0)}${attr("aria-disabled", reason ? "true" : void 0)}${attr("disabled", busy, true)} class="relative block aspect-square w-full overflow-hidden rounded-xl border border-stone-200/80 bg-stone-100 transition hover:border-stone-400 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40">`);
         if (broken.includes(f.storageKey)) {
           $$renderer2.push(`<!--[0--><span class="flex h-full w-full items-center justify-center text-stone-400">`);
           Image_off($$renderer2, { class: "h-5 w-5" });
           $$renderer2.push(`<!----></span>`);
-        } else if (isVideo2(f)) {
+        } else if (isVideo3(f)) {
           $$renderer2.push("<!--[1-->");
           if (cover) $$renderer2.push(`<!--[0--><img${attr("src", cover)} alt="" loading="lazy" class="h-full w-full object-cover" onerror="this.__e=event"/>`);
           else $$renderer2.push(`<!--[-1--><span class="block h-full w-full bg-stone-800"></span>`);
@@ -63713,7 +64763,7 @@ function SharePreview($$renderer, $$props) {
 }
 function PlatformToolbar($$renderer, $$props) {
   $$renderer.component(($$renderer2) => {
-    let { activeTab, platformTabs, overrideCandidates, canAddOverride, editLocked, isAddOverrideOpen = void 0, showPostOptions, isPostOptionsOpen = void 0, postOptionsError, postOptionsSummary, showMastoOptions, showThreadsOptions, mastoVisibility, mastoCW, threadsTopic, threadsTopicLength, threadsTopicError, threadsPostCount, canShare, draftId, saveIndicator, saving, onSelectTab, onResetToGlobal, onAddOverride, onMastoVisibilityChange, onMastoCWInput, onThreadsTopicInput, ensureSaved, onRetrySave } = $$props;
+    let { activeTab, platformTabs, overrideCandidates, canAddOverride, editLocked, isAddOverrideOpen = void 0, showPostOptions, isPostOptionsOpen = void 0, postOptionsError, postOptionsSummary, showMastoOptions, showThreadsOptions, showYoutubeOptions, mastoVisibility, mastoCW, threadsTopic, threadsTopicLength, threadsTopicError, threadsPostCount, youtubeTitle, youtubeTitleLength, youtubeTitleError, youtubePrivacy, canShare, draftId, saveIndicator, saving, onSelectTab, onResetToGlobal, onAddOverride, onMastoVisibilityChange, onMastoCWInput, onThreadsTopicInput, onYoutubeTitleInput, onYoutubePrivacyChange, ensureSaved, onRetrySave } = $$props;
     $$renderer2.push(`<div class="relative mb-8 flex flex-wrap items-center gap-2 pt-2"><button type="button" data-testid="editor-tab-global"${attr("aria-pressed", activeTab === "global")}${attr_class(`flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-bold whitespace-nowrap transition-all ${activeTab === "global" ? "bg-stone-900 text-white shadow-md" : "border border-stone-200/80 bg-white text-stone-500 hover:border-stone-300 hover:text-stone-900 hover:shadow-sm"}`)}>Global</button> <!--[-->`);
     const each_array = ensure_array_like(platformTabs);
     for (let $$index = 0, $$length = each_array.length; $$index < $$length; $$index++) {
@@ -63801,6 +64851,33 @@ function PlatformToolbar($$renderer, $$props) {
           if (threadsPostCount > 1) $$renderer2.push(`<!--[0--><p data-testid="threads-topic-first-post">Applies to the first post.</p>`);
           else $$renderer2.push("<!--[-1-->");
           $$renderer2.push(`<!--]--></div></section>`);
+        } else $$renderer2.push("<!--[-1-->");
+        $$renderer2.push(`<!--]--> `);
+        if ((showMastoOptions || showThreadsOptions) && showYoutubeOptions) $$renderer2.push(`<!--[0--><hr class="border-stone-100"/>`);
+        else $$renderer2.push("<!--[-1-->");
+        $$renderer2.push(`<!--]--> `);
+        if (showYoutubeOptions) {
+          $$renderer2.push(`<!--[0--><section class="space-y-3" data-testid="youtube-options"><h3 class="text-[10px] font-bold tracking-widest text-stone-500 uppercase">YouTube</h3> <label class="flex flex-col gap-1.5 text-[11px] font-bold text-stone-500">Video title <input type="text" data-testid="youtube-title"${attr("value", youtubeTitle)} placeholder="Defaults to first line of post" aria-label="YouTube video title (optional)"${attr("aria-invalid", youtubeTitleError !== null)}${attr("aria-describedby", youtubeTitleError ? "youtube-title-error" : void 0)} class="w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-[12px] font-medium text-stone-900 placeholder:text-stone-500 focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base"/></label> <div class="flex flex-col gap-1 text-[11px] font-medium text-stone-500"><p${attr_class(`self-end ${youtubeTitleLength > 100 ? "text-red-600" : ""}`)} data-testid="youtube-title-count">${escape_html(youtubeTitleLength)}/${escape_html(100)}</p> `);
+          if (youtubeTitleError) $$renderer2.push(`<!--[0--><p id="youtube-title-error" data-testid="youtube-title-error" class="text-red-600" role="alert">${escape_html(youtubeTitleError)}</p>`);
+          else $$renderer2.push("<!--[-1-->");
+          $$renderer2.push(`<!--]--></div> <label class="flex flex-col gap-1.5 text-[11px] font-bold text-stone-500">Visibility `);
+          $$renderer2.select({
+            "data-testid": "youtube-privacy",
+            value: youtubePrivacy,
+            onchange: /* @__PURE__ */ __name((e) => onYoutubePrivacyChange(e.currentTarget.value), "onchange"),
+            class: "w-full rounded-lg border border-stone-200 bg-stone-50 px-3 py-1.5 text-[12px] font-medium text-stone-900 focus:border-stone-400 focus:bg-white focus:outline-none pointer-coarse:text-base"
+          }, ($$renderer3) => {
+            $$renderer3.option({ value: "public" }, ($$renderer4) => {
+              $$renderer4.push(`Public`);
+            });
+            $$renderer3.option({ value: "unlisted" }, ($$renderer4) => {
+              $$renderer4.push(`Unlisted`);
+            });
+            $$renderer3.option({ value: "private" }, ($$renderer4) => {
+              $$renderer4.push(`Private`);
+            });
+          });
+          $$renderer2.push(`</label></section>`);
         } else $$renderer2.push("<!--[-1-->");
         $$renderer2.push(`<!--]--></div>`);
       } else $$renderer2.push("<!--[-1-->");
@@ -64223,7 +65300,18 @@ function Editor($$renderer, $$props) {
       return parseThreadsTopic(stored) ?? "";
     }
     __name(storedThreadsTopic, "storedThreadsTopic");
+    function storedYoutubeOptions(variants) {
+      const opts = variants?.find((v) => v.platform === "youtube")?.optionsJson;
+      const title = typeof opts?.youtubeTitle === "string" ? opts.youtubeTitle : "";
+      const rawPrivacy = opts?.youtubePrivacy;
+      return {
+        title,
+        privacy: rawPrivacy === "unlisted" || rawPrivacy === "private" ? rawPrivacy : "public"
+      };
+    }
+    __name(storedYoutubeOptions, "storedYoutubeOptions");
     const seededThreadsTopic = storedThreadsTopic(seededDraft?.variants);
+    const seededYoutube = storedYoutubeOptions(seededDraft?.variants);
     (() => {
       const saved = seededDraft?.selectedConnectionIds;
       if (Array.isArray(saved)) return saved;
@@ -64263,6 +65351,8 @@ function Editor($$renderer, $$props) {
     let mastoCW = seededCw;
     let mastoPoll = seededPoll;
     let threadsTopic = seededThreadsTopic;
+    let youtubeTitle = seededYoutube.title;
+    let youtubePrivacy = seededYoutube.privacy;
     let uploadingSegment = null;
     let uploadingLabel = "";
     let uploadQueue = [];
@@ -64401,7 +65491,10 @@ function Editor($$renderer, $$props) {
       const linkedinText = effectivePlatformBody(baseBody, overrides, "linkedin");
       const threadsText = effectivePlatformBody(baseBody, overrides, "threads");
       const instagramText = effectivePlatformBody(baseBody, overrides, "instagram");
+      const facebookText = effectivePlatformBody(baseBody, overrides, "facebook");
+      const youtubeText = effectivePlatformBody(baseBody, overrides, "youtube");
       const xText = effectivePlatformBody(baseBody, overrides, "x");
+      const telegramText = effectivePlatformBody(baseBody, overrides, "telegram");
       const linkedinFlat = flattenThreadBody(linkedinText);
       return {
         bluesky: {
@@ -64424,9 +65517,21 @@ function Editor($$renderer, $$props) {
           len: countGraphemes(flattenThreadBody(instagramText)),
           max: PLATFORM_LIMITS.instagram
         },
+        facebook: {
+          len: countGraphemes(flattenThreadBody(facebookText)),
+          max: PLATFORM_LIMITS.facebook
+        },
+        youtube: {
+          len: countGraphemes(flattenThreadBody(youtubeText)),
+          max: PLATFORM_LIMITS.youtube
+        },
         x: {
           len: maxThreadSegmentLength(xText, xWeightedLength),
           max: platformMax("x", accountsFor("x"))
+        },
+        telegram: {
+          len: countGraphemes(flattenThreadBody(telegramText)),
+          max: media.length > 0 ? 1024 : PLATFORM_LIMITS.telegram
         }
       };
     });
@@ -64466,6 +65571,10 @@ function Editor($$renderer, $$props) {
         hasJpegCopy: jpegCopyExpected(m.meta, canMakeJpegCopies)
       })))[0] ?? null;
     });
+    const youtubeMediaProblem = derived2(() => {
+      if (!selectedPlatforms().has("youtube")) return null;
+      return youtubeMediaProblems(media)[0] ?? null;
+    });
     const overSelectedLimit = derived2(() => isOverSelectedPlatformLimit({
       selectedPlatforms: selectedPlatforms(),
       blueskyLen: counters().bluesky.len,
@@ -64478,8 +65587,14 @@ function Editor($$renderer, $$props) {
       threadsMax: counters().threads.max,
       instagramLen: counters().instagram.len,
       instagramMax: counters().instagram.max,
+      facebookLen: counters().facebook.len,
+      facebookMax: counters().facebook.max,
+      youtubeLen: counters().youtube.len,
+      youtubeMax: counters().youtube.max,
       xLen: counters().x.len,
-      xMax: counters().x.max
+      xMax: counters().x.max,
+      telegramLen: counters().telegram.len,
+      telegramMax: counters().telegram.max
     }) || threadsLinksOver() || linkedinMediaOver() || blueskyBytesOver() > 0 && selectedPlatforms().has("bluesky"));
     const overLimitMessage = derived2(() => {
       const perPost = {
@@ -64530,8 +65645,12 @@ function Editor($$renderer, $$props) {
     });
     const selectedThreadsAccounts = derived2(() => selectedAccounts().filter((account) => account.platform === "threads"));
     const showThreadsOptions = derived2(() => selectedThreadsAccounts().length > 0);
-    const showPostOptions = derived2(() => showMastoOptions() || showThreadsOptions());
-    const postOptionsError = derived2(() => showThreadsOptions() && threadsTopicError() !== null);
+    const selectedYoutubeAccounts = derived2(() => selectedAccounts().filter((account) => account.platform === "youtube"));
+    const showYoutubeOptions = derived2(() => selectedYoutubeAccounts().length > 0);
+    const youtubeTitleLength = derived2(() => countGraphemes(youtubeTitle.trim()));
+    const youtubeTitleError = derived2(() => youtubeTitleLength() > 100 ? `YouTube title max 100 characters` : null);
+    const showPostOptions = derived2(() => showMastoOptions() || showThreadsOptions() || showYoutubeOptions());
+    const postOptionsError = derived2(() => showThreadsOptions() && threadsTopicError() !== null || showYoutubeOptions() && youtubeTitleError() !== null);
     const postOptionsSummary = derived2(() => {
       const parts = [];
       if (showMastoOptions()) {
@@ -64540,6 +65659,10 @@ function Editor($$renderer, $$props) {
       }
       const topic = showThreadsOptions() ? parseThreadsTopic(threadsTopic) : null;
       if (topic) parts.push(topic);
+      if (showYoutubeOptions()) {
+        if (youtubePrivacy !== "public") parts.push(youtubePrivacy === "unlisted" ? "Unlisted" : "Private");
+        if (youtubeTitle.trim()) parts.push("Title");
+      }
       return parts.join(" \xB7 ");
     });
     const threadsTopicLength = derived2(() => countGraphemes(normalizeThreadsTopic(threadsTopic)));
@@ -64554,6 +65677,8 @@ function Editor($$renderer, $$props) {
         c: mastoCW,
         p: mastoPoll,
         t: threadsTopic,
+        yt: youtubeTitle,
+        yp: youtubePrivacy,
         s: [...selected].sort(),
         m: media.map((m) => ({
           i: m.id,
@@ -64604,6 +65729,8 @@ function Editor($$renderer, $$props) {
       mastoCW = "";
       mastoPoll = null;
       threadsTopic = "";
+      youtubeTitle = "";
+      youtubePrivacy = "public";
       activeTab = "global";
       scheduleOpen = false;
       loadedSchedule = null;
@@ -64639,6 +65766,8 @@ function Editor($$renderer, $$props) {
       mastoCW,
       mastoPoll,
       threadsTopic,
+      youtubeTitle,
+      youtubePrivacy,
       selectedConnectionIds: [...selected]
     }, navigate = true) {
       const generation = editorGeneration;
@@ -64680,19 +65809,26 @@ function Editor($$renderer, $$props) {
       mastoCW,
       mastoPoll,
       threadsTopic,
+      youtubeTitle,
+      youtubePrivacy,
       selectedConnectionIds: [...selected]
     }, stored = storedVariants) {
       const toSave = customizedBodiesForSave(snap.baseBody, snap.overrides, PLATFORM_ORDER);
       const pending2 = PLATFORM_ORDER.map((platform2) => {
         const customized = isPlatformCustomized(snap.overrides, platform2);
         const topicTag = platform2 === "threads" ? parseThreadsTopic(snap.threadsTopic) : null;
+        const ytTitle = platform2 === "youtube" && snap.youtubeTitle.trim() && countGraphemes(snap.youtubeTitle.trim()) <= 100 ? snap.youtubeTitle.trim() : null;
+        const ytOptions = platform2 === "youtube" && (Boolean(ytTitle) || snap.youtubePrivacy !== "public");
         const options2 = platform2 === "mastodon" ? {
           visibility: snap.mastoVisibility,
           spoilerText: snap.mastoCW || void 0,
           poll: snap.mastoPoll ?? void 0
-        } : topicTag ? { topicTag } : {};
+        } : topicTag ? { topicTag } : ytOptions ? {
+          ...ytTitle ? { youtubeTitle: ytTitle } : {},
+          ...snap.youtubePrivacy !== "public" ? { youtubePrivacy: snap.youtubePrivacy } : {}
+        } : {};
         const mastodonOptions = platform2 === "mastodon" && Boolean(snap.mastoCW || snap.mastoVisibility !== "public" || snap.mastoPoll);
-        if (customized || mastodonOptions || topicTag) {
+        if (customized || mastodonOptions || topicTag || ytOptions) {
           stored.add(platform2);
           return {
             platform: platform2,
@@ -64757,6 +65893,8 @@ function Editor($$renderer, $$props) {
         mastoCW,
         mastoPoll,
         threadsTopic,
+        youtubeTitle,
+        youtubePrivacy,
         selectedConnectionIds: [...selected]
       };
       try {
@@ -64822,6 +65960,7 @@ function Editor($$renderer, $$props) {
       if (instagramTextProblem() && to("instagram")) return instagramTextProblem();
       if (linkedinMediaOver() && to("linkedin")) return linkedinMediaProblem() ?? "LinkedIn cannot take this media";
       if (instagramMediaProblem() && to("instagram")) return instagramMediaProblem();
+      if (youtubeMediaProblem() && to("youtube")) return youtubeMediaProblem();
       const targetPlatforms = connectionIds2.map(platformOf).filter((p) => p !== void 0);
       for (const p of targetPlatforms) {
         const typeProblem = imageTypeProblem(p, media);
@@ -64834,6 +65973,7 @@ function Editor($$renderer, $$props) {
       if (overSelectedLimit()) return overLimitMessage();
       if (mastoPoll && mastoPollError() && to("mastodon")) return mastoPollError();
       if (threadsTopicError() && selectedThreadsAccounts().length > 0) return threadsTopicError();
+      if (youtubeTitleError() && selectedYoutubeAccounts().length > 0) return youtubeTitleError();
       return null;
     }
     __name(firstPublishProblem, "firstPublishProblem");
@@ -65507,6 +66647,11 @@ function Editor($$renderer, $$props) {
         level: "error",
         message: instagramMediaProblem()
       });
+      if (threadWide && youtubeMediaProblem() && !rows.has("youtube")) rows.set("youtube", {
+        platform: "youtube",
+        level: "error",
+        message: youtubeMediaProblem()
+      });
       return [...rows.values()];
     }
     __name(fitProblems, "fitProblems");
@@ -65801,12 +66946,17 @@ function Editor($$renderer, $$props) {
         postOptionsSummary: postOptionsSummary(),
         showMastoOptions: showMastoOptions(),
         showThreadsOptions: showThreadsOptions(),
+        showYoutubeOptions: showYoutubeOptions(),
         mastoVisibility,
         mastoCW,
         threadsTopic,
         threadsTopicLength: threadsTopicLength(),
         threadsTopicError: threadsTopicError(),
         threadsPostCount: threadsPostCount(),
+        youtubeTitle,
+        youtubeTitleLength: youtubeTitleLength(),
+        youtubeTitleError: youtubeTitleError(),
+        youtubePrivacy,
         canShare: canShare(),
         draftId,
         saveIndicator: saveIndicator(),
@@ -65826,6 +66976,14 @@ function Editor($$renderer, $$props) {
           threadsTopic = value;
           markDirty();
         }, "onThreadsTopicInput"),
+        onYoutubeTitleInput: /* @__PURE__ */ __name((value) => {
+          youtubeTitle = value;
+          markDirty();
+        }, "onYoutubeTitleInput"),
+        onYoutubePrivacyChange: /* @__PURE__ */ __name((value) => {
+          youtubePrivacy = value;
+          markDirty();
+        }, "onYoutubePrivacyChange"),
         ensureSaved: persistForAction,
         onRetrySave: /* @__PURE__ */ __name(() => void persistAll(), "onRetrySave"),
         get isAddOverrideOpen() {
@@ -66464,7 +67622,10 @@ var init_page_svelte3 = __esm({
       linkedin: 3e3,
       threads: 500,
       instagram: 2200,
-      x: 280
+      facebook: 63206,
+      youtube: 5e3,
+      x: 280,
+      telegram: 4096
     };
     __name(platformLimit, "platformLimit");
     __name(isOverSelectedPlatformLimit, "isOverSelectedPlatformLimit");
@@ -66576,7 +67737,7 @@ var init__7 = __esm({
     index8 = 6;
     component7 = /* @__PURE__ */ __name(async () => component_cache7 ??= (await Promise.resolve().then(() => (init_page_svelte3(), page_svelte_exports3))).default, "component");
     server_id4 = "src/routes/compose/+page.server.ts";
-    imports7 = ["_app/immutable/nodes/6.D8I1uOXy.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/EWxP0cHX.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/DlZpFql1.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CsAg9jbP.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BiDv2Qmm.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/QB6biFfF.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/BGW1aLHy.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/BG24x07h.js", "_app/immutable/chunks/DNo3k2Ug.js"];
+    imports7 = ["_app/immutable/nodes/6.C9xJ2j4p.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/DGDId0qL.js", "_app/immutable/chunks/CPKY05aS.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/DlZpFql1.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BM5Cun6w.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BfjIAUpa.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CYXN7hcr.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/DNo3k2Ug.js"];
     stylesheets7 = [];
     fonts7 = [];
   }
@@ -66827,6 +67988,7 @@ function categorizeFailure(platform2, message) {
   const isThreads = platform2 === "threads" || !platform2 && s2.includes("threads");
   const isLinkedIn = platform2 === "linkedin" || !platform2 && s2.includes("linkedin");
   const isInstagram = platform2 === "instagram" || !platform2 && s2.includes("instagram");
+  const isFacebook = platform2 === "facebook" || !platform2 && s2.includes("facebook");
   if (isThreads) {
     if (isThreadsMediaFetchFailure(raw)) return "Threads media timeout";
     if (isThreadsAuthFailure(raw)) return "Threads permission";
@@ -66838,6 +68000,9 @@ function categorizeFailure(platform2, message) {
     if (isThreadsAuthFailure(raw)) return "Instagram permission";
     if (s2.includes("100 posts a day")) return "Instagram daily limit";
     if (s2.includes("needs a photo or video")) return "Instagram needs media";
+  }
+  if (isFacebook) {
+    if (isThreadsAuthFailure(raw)) return "Facebook permission";
   }
   if (isLinkedIn) {
     if (s2.includes("does not support threads") || s2.includes("single post")) return "LinkedIn threads unsupported";
@@ -67375,7 +68540,7 @@ var init__10 = __esm({
     index11 = 9;
     component8 = /* @__PURE__ */ __name(async () => component_cache8 ??= (await Promise.resolve().then(() => (init_page_svelte4(), page_svelte_exports4))).default, "component");
     server_id7 = "src/routes/insights/+page.server.ts";
-    imports10 = ["_app/immutable/nodes/9.kGrauQoX.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/BGW1aLHy.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports10 = ["_app/immutable/nodes/9.Gli7eOvt.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets10 = [];
     fonts10 = [];
   }
@@ -67544,7 +68709,7 @@ var init__12 = __esm({
     index13 = 11;
     component10 = /* @__PURE__ */ __name(async () => component_cache10 ??= (await Promise.resolve().then(() => (init_page_svelte6(), page_svelte_exports6))).default, "component");
     server_id9 = "src/routes/login/setup-2fa/+page.server.ts";
-    imports12 = ["_app/immutable/nodes/11.CPX0qWjr.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DjjgCP-l.js"];
+    imports12 = ["_app/immutable/nodes/11.BfQAvchr.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/BY_72zN0.js"];
     stylesheets12 = [];
     fonts12 = [];
   }
@@ -67948,7 +69113,7 @@ var init__15 = __esm({
     index16 = 14;
     component12 = /* @__PURE__ */ __name(async () => component_cache12 ??= (await Promise.resolve().then(() => (init_page_svelte8(), page_svelte_exports8))).default, "component");
     server_id12 = "src/routes/p/[token]/+page.server.ts";
-    imports15 = ["_app/immutable/nodes/14.DpdArzKz.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/QB6biFfF.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CsAg9jbP.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/mjIojUb5.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports15 = ["_app/immutable/nodes/14.CF1Tb68u.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/CYXN7hcr.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/BM5Cun6w.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/CPKY05aS.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BELWxLhM.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets15 = [];
     fonts15 = [];
   }
@@ -68639,6 +69804,7 @@ function _page9($$renderer, $$props) {
     const selectedAccount = derived2(() => accounts().find((a) => a.id === accountFilter()) ?? null);
     function accountFilterLabel(account) {
       if (account.platform === "linkedin") return account.displayName?.trim() || "LinkedIn";
+      if (account.platform === "telegram" && account.displayName?.trim() && (!account.handle || /^-?\d+$/.test(account.handle))) return account.displayName.trim();
       return account.handle ? displayHandle(account.handle) : platformName(account.platform);
     }
     __name(accountFilterLabel, "accountFilterLabel");
@@ -69333,7 +70499,7 @@ var init__16 = __esm({
     index17 = 15;
     component13 = /* @__PURE__ */ __name(async () => component_cache13 ??= (await Promise.resolve().then(() => (init_page_svelte9(), page_svelte_exports9))).default, "component");
     server_id13 = "src/routes/posts/+page.server.ts";
-    imports16 = ["_app/immutable/nodes/15.DeQkVuc3.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/EWxP0cHX.js", "_app/immutable/chunks/DwIMLckj.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/D_ZcqcLQ.js", "_app/immutable/chunks/BDR9nvl1.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/BiDv2Qmm.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/CsAg9jbP.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/QB6biFfF.js", "_app/immutable/chunks/mjIojUb5.js", "_app/immutable/chunks/BG24x07h.js", "_app/immutable/chunks/DfK8EbmR.js"];
+    imports16 = ["_app/immutable/nodes/15.DUj9o794.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DGDId0qL.js", "_app/immutable/chunks/CPKY05aS.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/D_ZcqcLQ.js", "_app/immutable/chunks/BDR9nvl1.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/BfjIAUpa.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BM5Cun6w.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CYXN7hcr.js", "_app/immutable/chunks/BELWxLhM.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/KDymg1aD.js"];
     stylesheets16 = [];
     fonts16 = [];
   }
@@ -69583,7 +70749,7 @@ var init__17 = __esm({
     "use strict";
     index18 = 16;
     component14 = /* @__PURE__ */ __name(async () => component_cache14 ??= (await Promise.resolve().then(() => (init_page_svelte10(), page_svelte_exports10))).default, "component");
-    imports17 = ["_app/immutable/nodes/16.ZJHlOUud.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/DV6Hp1mK.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BDR9nvl1.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DlZpFql1.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js"];
+    imports17 = ["_app/immutable/nodes/16.2acwcqgP.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BDR9nvl1.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DlZpFql1.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js"];
     stylesheets17 = [];
     fonts17 = [];
   }
@@ -69825,7 +70991,7 @@ var init__18 = __esm({
     "use strict";
     index19 = 17;
     component15 = /* @__PURE__ */ __name(async () => component_cache15 ??= (await Promise.resolve().then(() => (init_page_svelte11(), page_svelte_exports11))).default, "component");
-    imports18 = ["_app/immutable/nodes/17.BOfHXpiz.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/DV6Hp1mK.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/CfQZ6vbA.js"];
+    imports18 = ["_app/immutable/nodes/17.BxUa6UNX.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/CfQZ6vbA.js"];
     stylesheets18 = [];
     fonts18 = [];
   }
@@ -70223,7 +71389,7 @@ function UpdatesCard($$renderer, $$props) {
       description: "Install a new release, or go back to the one before, without leaving CogSend.",
       id: "instance",
       children: /* @__PURE__ */ __name(($$renderer3) => {
-        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.33.1")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
+        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.34.0")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
         $$renderer3.push(`<!--[-1-->Checking for updates\u2026`);
         $$renderer3.push(`<!--]--></p></div> `);
         $$renderer3.push(`<!--[0--><button type="button"${attr("disabled", releaseBusy, true)} class="shrink-0 rounded-full bg-stone-100 px-4 py-1.5 text-[12px] font-bold text-stone-700 transition-all hover:bg-stone-200 disabled:opacity-50">${escape_html("Check for updates")}</button>`);
@@ -70279,7 +71445,7 @@ var init__19 = __esm({
     "use strict";
     index20 = 18;
     component16 = /* @__PURE__ */ __name(async () => component_cache16 ??= (await Promise.resolve().then(() => (init_page_svelte12(), page_svelte_exports12))).default, "component");
-    imports19 = ["_app/immutable/nodes/18.DpTDy-5f.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/DV6Hp1mK.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports19 = ["_app/immutable/nodes/18.Dih0Jo_5.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets19 = [];
     fonts19 = [];
   }
@@ -70396,7 +71562,7 @@ var init__20 = __esm({
     "use strict";
     index21 = 19;
     component17 = /* @__PURE__ */ __name(async () => component_cache17 ??= (await Promise.resolve().then(() => (init_page_svelte13(), page_svelte_exports13))).default, "component");
-    imports20 = ["_app/immutable/nodes/19.BqXVzCbz.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/BGW1aLHy.js", "_app/immutable/chunks/DfK8EbmR.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/lyktyNIf.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/DV6Hp1mK.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js"];
+    imports20 = ["_app/immutable/nodes/19.BPyFqYKQ.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js"];
     stylesheets20 = [];
     fonts20 = [];
   }
@@ -70630,7 +71796,7 @@ var init__21 = __esm({
     "use strict";
     index22 = 20;
     component18 = /* @__PURE__ */ __name(async () => component_cache18 ??= (await Promise.resolve().then(() => (init_page_svelte14(), page_svelte_exports14))).default, "component");
-    imports21 = ["_app/immutable/nodes/20.C6FP5VoN.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/DjjgCP-l.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/DV6Hp1mK.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js"];
+    imports21 = ["_app/immutable/nodes/20.DIz6Ep1e.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js"];
     stylesheets21 = [];
     fonts21 = [];
   }
@@ -71556,6 +72722,15 @@ var init_server_ts13 = __esm({
   }
 });
 
+// .svelte-kit/output/server/chunks/oauth-pending.js
+var OAUTH_PENDING_TTL_MS;
+var init_oauth_pending = __esm({
+  ".svelte-kit/output/server/chunks/oauth-pending.js"() {
+    "use strict";
+    OAUTH_PENDING_TTL_MS = 18e5;
+  }
+});
+
 // .svelte-kit/output/server/chunks/platform-setup2.js
 function platformNotConfigured(id2) {
   return fail(`${platformName(id2)} is not enabled on this instance`, 409, {
@@ -71574,17 +72749,266 @@ var init_platform_setup2 = __esm({
   }
 });
 
-// .svelte-kit/output/server/entries/endpoints/api/connections/instagram/_server.ts.js
+// .svelte-kit/output/server/entries/endpoints/api/connections/facebook/_server.ts.js
 var server_ts_exports14 = {};
 __export(server_ts_exports14, {
   POST: () => POST9
 });
 var POST9;
 var init_server_ts14 = __esm({
+  ".svelte-kit/output/server/entries/endpoints/api/connections/facebook/_server.ts.js"() {
+    "use strict";
+    init_bytes();
+    init_oauth_pending();
+    init_auth();
+    init_crypto();
+    init_client();
+    init_http();
+    init_oauth_state();
+    init_platform_credentials();
+    init_platform_setup2();
+    init_facebook();
+    init_providers();
+    init_require();
+    POST9 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
+      try {
+        const user = requireSession(locals.user, locals.authMethod);
+        const credentials = await resolvePlatformCredentials(locals.db, locals.env, "facebook");
+        const appId = credentials?.values.FACEBOOK_APP_ID;
+        const appSecret = credentials?.values.FACEBOOK_APP_SECRET;
+        if (!appId || !appSecret) return platformNotConfigured("facebook");
+        const state = randomHex(16);
+        const sessionId = cookies.get("cog_session") ?? `machine:${user.id}`;
+        const bound = await bindOAuthState({
+          secret: locals.env.AUTH_SECRET,
+          pendingId: state,
+          sessionId
+        });
+        await locals.db.insert(oauthPending).values({
+          id: state,
+          userId: user.id,
+          instanceUrl: "facebook",
+          clientId: appId,
+          clientSecretEnc: await encryptSecret(appSecret, locals.env.APP_ENCRYPTION_KEY),
+          expiresAt: new Date(Date.now() + OAUTH_PENDING_TTL_MS),
+          createdAt: /* @__PURE__ */ new Date()
+        });
+        return ok({ authorizeUrl: facebookAuthorizeUrl(appId, locals.env.APP_URL, bound) });
+      } catch (err) {
+        return handleError(err);
+      }
+    }, "POST");
+  }
+});
+
+// .svelte-kit/output/server/chunks/facebook-pages.js
+async function upsertFacebookPageConnection(input) {
+  const handle2 = input.page.username ? `@${input.page.username}` : input.page.name;
+  const encrypted = await encryptJson({
+    accessToken: input.page.accessToken,
+    fbPageAccessToken: input.page.accessToken,
+    fbPageId: input.page.id,
+    fbPageUsername: input.page.username,
+    clientId: input.clientId,
+    scopes: [...FACEBOOK_SCOPES]
+  }, input.encryptionKey);
+  const meta = {
+    fbPageId: input.page.id,
+    fbPageUsername: input.page.username,
+    maxCharacters: FACEBOOK_MAX_CHARS
+  };
+  const now = /* @__PURE__ */ new Date();
+  const data = {
+    displayName: input.page.name,
+    handle: handle2,
+    avatarUrl: input.page.avatarUrl ?? null,
+    credentialsEncrypted: encrypted,
+    metaJson: JSON.stringify(meta),
+    status: "active",
+    updatedAt: now
+  };
+  const candidates = await input.db.select().from(connections).where(and(eq(connections.userId, input.userId), eq(connections.platform, "facebook")));
+  const existing = findExistingConnection(candidates, handle2, input.page.id, "fbPageId");
+  if (existing) await input.db.update(connections).set(data).where(eq(connections.id, existing.id));
+  else await input.db.insert(connections).values({
+    id: newId(),
+    userId: input.userId,
+    platform: "facebook",
+    ...data,
+    createdAt: now
+  });
+}
+var init_facebook_pages = __esm({
+  ".svelte-kit/output/server/chunks/facebook-pages.js"() {
+    "use strict";
+    init_client();
+    init_x_limits();
+    init_crypto();
+    init_oauth_callback();
+    init_facebook();
+    __name(upsertFacebookPageConnection, "upsertFacebookPageConnection");
+  }
+});
+
+// .svelte-kit/output/server/entries/endpoints/api/connections/facebook/callback/_server.ts.js
+var server_ts_exports15 = {};
+__export(server_ts_exports15, {
+  GET: () => GET6
+});
+var GET6;
+var init_server_ts15 = __esm({
+  ".svelte-kit/output/server/entries/endpoints/api/connections/facebook/callback/_server.ts.js"() {
+    "use strict";
+    init_exports();
+    init_client();
+    init_bytes();
+    init_oauth_pending();
+    init_auth();
+    init_crypto();
+    init_facebook_pages();
+    init_oauth_callback();
+    init_facebook();
+    init_oauth_state();
+    init_providers();
+    GET6 = /* @__PURE__ */ __name(async ({ url: url4, locals, cookies }) => {
+      const appUrl = locals.env.APP_URL.replace(/\/$/, "");
+      const code = url4.searchParams.get("code");
+      const state = url4.searchParams.get("state");
+      const error3 = url4.searchParams.get("error");
+      if (error3) redirect(302, `${appUrl}/accounts?error=${encodeURIComponent(error3)}`, toAppOrigin(appUrl));
+      if (!code || !state) redirect(302, `${appUrl}/accounts?error=missing_code`, toAppOrigin(appUrl));
+      const candidate = splitOAuthState(state);
+      const pending2 = candidate ? await first(locals.db.select().from(oauthPending).where(eq(oauthPending.id, candidate))) : null;
+      const sessionId = cookies.get("cog_session") ?? (pending2 ? `machine:${pending2.userId}` : null);
+      const pendingId = await verifyOAuthState({
+        secret: locals.env.AUTH_SECRET,
+        state,
+        sessionId
+      });
+      if (!pending2 || !pendingId || pending2.id !== pendingId || pending2.expiresAt < /* @__PURE__ */ new Date() || pending2.instanceUrl !== "facebook") {
+        if (pending2) await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
+        redirect(302, `${appUrl}/accounts?error=oauth_expired`, toAppOrigin(appUrl));
+      }
+      try {
+        const appSecret = await decryptSecret(pending2.clientSecretEnc, locals.env.APP_ENCRYPTION_KEY);
+        const { pages } = await facebookExchangeCode({
+          appId: pending2.clientId,
+          appSecret,
+          code,
+          appUrl: locals.env.APP_URL
+        });
+        await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
+        if (pages.length === 0) redirect(302, `${appUrl}/accounts?error=${encodeURIComponent("No Facebook Pages found on this account \u2014 create or manage a Facebook Page first")}`, toAppOrigin(appUrl));
+        if (pages.length === 1) {
+          await upsertFacebookPageConnection({
+            db: locals.db,
+            userId: pending2.userId,
+            clientId: pending2.clientId,
+            encryptionKey: locals.env.APP_ENCRYPTION_KEY,
+            page: pages[0]
+          });
+          redirect(302, `${appUrl}/accounts?connected=facebook`, toAppOrigin(appUrl));
+        }
+        const pickId = randomHex(16);
+        await locals.db.insert(oauthPending).values({
+          id: pickId,
+          userId: pending2.userId,
+          instanceUrl: "facebook_pages",
+          clientId: pending2.clientId,
+          clientSecretEnc: await encryptJson(pages, locals.env.APP_ENCRYPTION_KEY),
+          expiresAt: new Date(Date.now() + OAUTH_PENDING_TTL_MS),
+          createdAt: /* @__PURE__ */ new Date()
+        });
+        redirect(302, `${appUrl}/accounts?fb_pick=${encodeURIComponent(pickId)}`, toAppOrigin(appUrl));
+      } catch (e) {
+        if (isRedirect(e)) throw e;
+        const message = e instanceof Error ? e.message : "oauth_failed";
+        redirect(302, `${appUrl}/accounts?error=${encodeURIComponent(message)}`, toAppOrigin(appUrl));
+      }
+    }, "GET");
+  }
+});
+
+// .svelte-kit/output/server/entries/endpoints/api/connections/facebook/pages/_server.ts.js
+var server_ts_exports16 = {};
+__export(server_ts_exports16, {
+  GET: () => GET7,
+  POST: () => POST10
+});
+var GET7, POST10;
+var init_server_ts16 = __esm({
+  ".svelte-kit/output/server/entries/endpoints/api/connections/facebook/pages/_server.ts.js"() {
+    "use strict";
+    init_client();
+    init_crypto();
+    init_http();
+    init_require();
+    init_facebook_pages();
+    GET7 = /* @__PURE__ */ __name(async ({ url: url4, locals }) => {
+      try {
+        const user = requireSession(locals.user, locals.authMethod);
+        const pendingId = url4.searchParams.get("pending")?.trim();
+        if (!pendingId) return fail("Missing pending selection id", 400);
+        const pending2 = await first(locals.db.select().from(oauthPending).where(and(eq(oauthPending.id, pendingId), eq(oauthPending.userId, user.id), eq(oauthPending.instanceUrl, "facebook_pages"))));
+        if (!pending2 || pending2.expiresAt < /* @__PURE__ */ new Date()) {
+          if (pending2) await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
+          return fail("Page selection expired \u2014 connect Facebook again", 410);
+        }
+        const pages = await decryptJson(pending2.clientSecretEnc, locals.env.APP_ENCRYPTION_KEY);
+        return ok({ pages: pages.map((p) => ({
+          id: p.id,
+          name: p.name,
+          username: p.username ?? null,
+          avatarUrl: p.avatarUrl ?? null
+        })) });
+      } catch (err) {
+        return handleError(err);
+      }
+    }, "GET");
+    POST10 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+      try {
+        const user = requireSession(locals.user, locals.authMethod);
+        const body = await request2.json().catch(() => null);
+        const pendingId = typeof body?.pendingId === "string" ? body.pendingId.trim() : "";
+        const pageIds = Array.isArray(body?.pageIds) ? body.pageIds.filter((id2) => typeof id2 === "string" && id2.trim().length > 0) : [];
+        if (!pendingId) return fail("Missing pending selection id", 400);
+        if (pageIds.length === 0) return fail("Select at least one Facebook Page", 400);
+        const pending2 = await first(locals.db.select().from(oauthPending).where(and(eq(oauthPending.id, pendingId), eq(oauthPending.userId, user.id), eq(oauthPending.instanceUrl, "facebook_pages"))));
+        if (!pending2 || pending2.expiresAt < /* @__PURE__ */ new Date()) {
+          if (pending2) await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
+          return fail("Page selection expired \u2014 connect Facebook again", 410);
+        }
+        const pages = await decryptJson(pending2.clientSecretEnc, locals.env.APP_ENCRYPTION_KEY);
+        const wanted = new Set(pageIds);
+        const chosen = pages.filter((p) => wanted.has(p.id));
+        if (chosen.length === 0) return fail("Selected Page not found", 400);
+        for (const page2 of chosen) await upsertFacebookPageConnection({
+          db: locals.db,
+          userId: user.id,
+          clientId: pending2.clientId,
+          encryptionKey: locals.env.APP_ENCRYPTION_KEY,
+          page: page2
+        });
+        await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
+        return ok({ connected: chosen.length });
+      } catch (err) {
+        return handleError(err);
+      }
+    }, "POST");
+  }
+});
+
+// .svelte-kit/output/server/entries/endpoints/api/connections/instagram/_server.ts.js
+var server_ts_exports17 = {};
+__export(server_ts_exports17, {
+  POST: () => POST11
+});
+var POST11;
+var init_server_ts17 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/instagram/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_human_error();
+    init_oauth_pending();
     init_crypto();
     init_client();
     init_http();
@@ -71594,7 +73018,7 @@ var init_server_ts14 = __esm({
     init_auth();
     init_oauth_state();
     init_require();
-    POST9 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
+    POST11 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const credentials = await resolvePlatformCredentials(locals.db, locals.env, "instagram");
@@ -71626,18 +73050,18 @@ var init_server_ts14 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/instagram/callback/_server.ts.js
-var server_ts_exports15 = {};
-__export(server_ts_exports15, {
-  GET: () => GET6
+var server_ts_exports18 = {};
+__export(server_ts_exports18, {
+  GET: () => GET8
 });
-var GET6;
-var init_server_ts15 = __esm({
+var GET8;
+var init_server_ts18 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/instagram/callback/_server.ts.js"() {
     "use strict";
     init_oauth_callback();
     init_crypto();
     init_providers();
-    GET6 = createOAuthCallback({
+    GET8 = createOAuthCallback({
       platform: "instagram",
       pendingMarker: "instagram",
       accountIdKey: "igUserId",
@@ -71674,16 +73098,16 @@ var init_server_ts15 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/linkedin/_server.ts.js
-var server_ts_exports16 = {};
-__export(server_ts_exports16, {
-  POST: () => POST10
+var server_ts_exports19 = {};
+__export(server_ts_exports19, {
+  POST: () => POST12
 });
-var POST10;
-var init_server_ts16 = __esm({
+var POST12;
+var init_server_ts19 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/linkedin/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_human_error();
+    init_oauth_pending();
     init_crypto();
     init_client();
     init_http();
@@ -71693,7 +73117,7 @@ var init_server_ts16 = __esm({
     init_auth();
     init_oauth_state();
     init_require();
-    POST10 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
+    POST12 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const credentials = await resolvePlatformCredentials(locals.db, locals.env, "linkedin");
@@ -71725,18 +73149,18 @@ var init_server_ts16 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/linkedin/callback/_server.ts.js
-var server_ts_exports17 = {};
-__export(server_ts_exports17, {
-  GET: () => GET7
+var server_ts_exports20 = {};
+__export(server_ts_exports20, {
+  GET: () => GET9
 });
-var GET7;
-var init_server_ts17 = __esm({
+var GET9;
+var init_server_ts20 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/linkedin/callback/_server.ts.js"() {
     "use strict";
     init_oauth_callback();
     init_crypto();
     init_providers();
-    GET7 = createOAuthCallback({
+    GET9 = createOAuthCallback({
       platform: "linkedin",
       pendingMarker: "linkedin",
       accountIdKey: "personUrn",
@@ -71774,25 +73198,25 @@ var init_server_ts17 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/mastodon/_server.ts.js
-var server_ts_exports18 = {};
-__export(server_ts_exports18, {
-  POST: () => POST11
+var server_ts_exports21 = {};
+__export(server_ts_exports21, {
+  POST: () => POST13
 });
-var POST11;
-var init_server_ts18 = __esm({
+var POST13;
+var init_server_ts21 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/mastodon/_server.ts.js"() {
     "use strict";
     init_auth();
     init_bytes();
-    init_human_error();
+    init_oauth_pending();
     init_crypto();
     init_client();
     init_http();
     init_providers();
     init_oauth_state();
-    init_require();
     init_timed_fetch();
-    POST11 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies }) => {
+    init_require();
+    POST13 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => null);
@@ -71833,20 +73257,20 @@ var init_server_ts18 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/mastodon/callback/_server.ts.js
-var server_ts_exports19 = {};
-__export(server_ts_exports19, {
-  GET: () => GET8
+var server_ts_exports22 = {};
+__export(server_ts_exports22, {
+  GET: () => GET10
 });
-var GET8;
-var init_server_ts19 = __esm({
+var GET10;
+var init_server_ts22 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/mastodon/callback/_server.ts.js"() {
     "use strict";
     init_auth();
     init_oauth_callback();
     init_crypto();
-    init_providers();
     init_timed_fetch();
-    GET8 = createOAuthCallback({
+    init_providers();
+    GET10 = createOAuthCallback({
       platform: "mastodon",
       matchInstanceUrl: true,
       async complete({ pending: pending2, code, env: env3 }) {
@@ -71876,17 +73300,91 @@ var init_server_ts19 = __esm({
   }
 });
 
-// .svelte-kit/output/server/entries/endpoints/api/connections/threads/_server.ts.js
-var server_ts_exports20 = {};
-__export(server_ts_exports20, {
-  POST: () => POST12
+// .svelte-kit/output/server/entries/endpoints/api/connections/telegram/_server.ts.js
+var server_ts_exports23 = {};
+__export(server_ts_exports23, {
+  POST: () => POST14
 });
-var POST12;
-var init_server_ts20 = __esm({
+var POST14;
+var init_server_ts23 = __esm({
+  ".svelte-kit/output/server/entries/endpoints/api/connections/telegram/_server.ts.js"() {
+    "use strict";
+    init_client();
+    init_crypto();
+    init_http();
+    init_oauth_callback();
+    init_providers();
+    init_types();
+    init_require();
+    POST14 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+      try {
+        const user = requireSession(locals.user, locals.authMethod);
+        const body = await request2.json().catch(() => null);
+        if (!body || typeof body !== "object") return fail("Invalid JSON body", 400);
+        const botToken = String(body.botToken || "").trim();
+        const chatId = String(body.chatId || "").trim();
+        if (!botToken || !chatId) return fail("botToken and chatId required");
+        let verified;
+        try {
+          verified = await telegramVerifyBotAndChat({
+            botToken,
+            chatId
+          });
+        } catch (err) {
+          if (err instanceof ProviderError && (err.status === 400 || err.status === 401 || err.status === 403)) return fail(err.message, 400);
+          throw err;
+        }
+        const encrypted = await encryptJson({
+          telegramBotToken: botToken,
+          telegramChatId: verified.chatId,
+          ...verified.username ? { telegramChatUsername: verified.username } : {}
+        }, locals.env.APP_ENCRYPTION_KEY);
+        const existing = findExistingConnection(await locals.db.select().from(connections).where(and(eq(connections.userId, user.id), eq(connections.platform, "telegram"))), verified.handle, verified.chatId, "telegramChatId");
+        const now = /* @__PURE__ */ new Date();
+        const data = {
+          displayName: verified.title,
+          handle: verified.handle,
+          avatarUrl: null,
+          credentialsEncrypted: encrypted,
+          metaJson: JSON.stringify({
+            telegramChatId: verified.chatId,
+            ...verified.username ? { telegramChatUsername: verified.username } : {}
+          }),
+          status: "active",
+          updatedAt: now
+        };
+        const connection = existing ? (await locals.db.update(connections).set(data).where(eq(connections.id, existing.id)).returning())[0] : (await locals.db.insert(connections).values({
+          id: newId(),
+          userId: user.id,
+          platform: "telegram",
+          ...data,
+          createdAt: now
+        }).returning())[0];
+        return ok({ connection: {
+          id: connection.id,
+          platform: connection.platform,
+          handle: connection.handle,
+          displayName: connection.displayName,
+          status: connection.status
+        } });
+      } catch (err) {
+        return handleError(err);
+      }
+    }, "POST");
+  }
+});
+
+// .svelte-kit/output/server/entries/endpoints/api/connections/threads/_server.ts.js
+var server_ts_exports24 = {};
+__export(server_ts_exports24, {
+  POST: () => POST15
+});
+var POST15;
+var init_server_ts24 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/threads/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_human_error();
+    init_oauth_pending();
     init_crypto();
     init_client();
     init_http();
@@ -71896,7 +73394,7 @@ var init_server_ts20 = __esm({
     init_auth();
     init_oauth_state();
     init_require();
-    POST12 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
+    POST15 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const credentials = await resolvePlatformCredentials(locals.db, locals.env, "threads");
@@ -71928,18 +73426,18 @@ var init_server_ts20 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/threads/callback/_server.ts.js
-var server_ts_exports21 = {};
-__export(server_ts_exports21, {
-  GET: () => GET9
+var server_ts_exports25 = {};
+__export(server_ts_exports25, {
+  GET: () => GET11
 });
-var GET9;
-var init_server_ts21 = __esm({
+var GET11;
+var init_server_ts25 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/threads/callback/_server.ts.js"() {
     "use strict";
     init_oauth_callback();
     init_crypto();
     init_providers();
-    GET9 = createOAuthCallback({
+    GET11 = createOAuthCallback({
       platform: "threads",
       pendingMarker: "threads",
       accountIdKey: "threadsUserId",
@@ -71975,16 +73473,16 @@ var init_server_ts21 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/x/_server.ts.js
-var server_ts_exports22 = {};
-__export(server_ts_exports22, {
-  POST: () => POST13
+var server_ts_exports26 = {};
+__export(server_ts_exports26, {
+  POST: () => POST16
 });
-var POST13;
-var init_server_ts22 = __esm({
+var POST16;
+var init_server_ts26 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/x/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_human_error();
+    init_oauth_pending();
     init_crypto();
     init_client();
     init_http();
@@ -71994,7 +73492,7 @@ var init_server_ts22 = __esm({
     init_auth();
     init_oauth_state();
     init_require();
-    POST13 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
+    POST16 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const credentials = await resolvePlatformCredentials(locals.db, locals.env, "x");
@@ -72028,19 +73526,19 @@ var init_server_ts22 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/x/callback/_server.ts.js
-var server_ts_exports23 = {};
-__export(server_ts_exports23, {
-  GET: () => GET10
+var server_ts_exports27 = {};
+__export(server_ts_exports27, {
+  GET: () => GET12
 });
-var GET10;
-var init_server_ts23 = __esm({
+var GET12;
+var init_server_ts27 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/x/callback/_server.ts.js"() {
     "use strict";
     init_oauth_callback();
     init_crypto();
     init_providers();
     init_x_limits();
-    GET10 = createOAuthCallback({
+    GET12 = createOAuthCallback({
       platform: "x",
       pendingMarker: "x",
       accountIdKey: "xUserId",
@@ -72086,6 +73584,105 @@ var init_server_ts23 = __esm({
           meta: {
             xUserId: exchanged.xUserId,
             ...exchanged.xSubscription ? { xSubscription: exchanged.xSubscription } : {},
+            maxCharacters: exchanged.maxCharacters
+          }
+        };
+      }
+    });
+  }
+});
+
+// .svelte-kit/output/server/entries/endpoints/api/connections/youtube/_server.ts.js
+var server_ts_exports28 = {};
+__export(server_ts_exports28, {
+  POST: () => POST17
+});
+var POST17;
+var init_server_ts28 = __esm({
+  ".svelte-kit/output/server/entries/endpoints/api/connections/youtube/_server.ts.js"() {
+    "use strict";
+    init_bytes();
+    init_oauth_pending();
+    init_auth();
+    init_crypto();
+    init_client();
+    init_http();
+    init_oauth_state();
+    init_platform_credentials();
+    init_platform_setup2();
+    init_providers();
+    init_require();
+    POST17 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
+      try {
+        const user = requireSession(locals.user, locals.authMethod);
+        const credentials = await resolvePlatformCredentials(locals.db, locals.env, "youtube");
+        const clientId = credentials?.values.YOUTUBE_CLIENT_ID;
+        const clientSecret = credentials?.values.YOUTUBE_CLIENT_SECRET;
+        if (!clientId || !clientSecret) return platformNotConfigured("youtube");
+        const state = randomHex(16);
+        const sessionId = cookies.get("cog_session") ?? `machine:${user.id}`;
+        const bound = await bindOAuthState({
+          secret: locals.env.AUTH_SECRET,
+          pendingId: state,
+          sessionId
+        });
+        await locals.db.insert(oauthPending).values({
+          id: state,
+          userId: user.id,
+          instanceUrl: "youtube",
+          clientId,
+          clientSecretEnc: await encryptSecret(clientSecret, locals.env.APP_ENCRYPTION_KEY),
+          expiresAt: new Date(Date.now() + OAUTH_PENDING_TTL_MS),
+          createdAt: /* @__PURE__ */ new Date()
+        });
+        return ok({ authorizeUrl: youtubeAuthorizeUrl(clientId, locals.env.APP_URL, bound) });
+      } catch (err) {
+        return handleError(err);
+      }
+    }, "POST");
+  }
+});
+
+// .svelte-kit/output/server/entries/endpoints/api/connections/youtube/callback/_server.ts.js
+var server_ts_exports29 = {};
+__export(server_ts_exports29, {
+  GET: () => GET13
+});
+var GET13;
+var init_server_ts29 = __esm({
+  ".svelte-kit/output/server/entries/endpoints/api/connections/youtube/callback/_server.ts.js"() {
+    "use strict";
+    init_crypto();
+    init_oauth_callback();
+    init_providers();
+    GET13 = createOAuthCallback({
+      platform: "youtube",
+      pendingMarker: "youtube",
+      accountIdKey: "youtubeChannelId",
+      async complete({ pending: pending2, code, env: env3 }) {
+        const clientSecret = await decryptSecret(pending2.clientSecretEnc, env3.APP_ENCRYPTION_KEY);
+        const exchanged = await youtubeExchangeCode({
+          clientId: pending2.clientId,
+          clientSecret,
+          code,
+          appUrl: env3.APP_URL
+        });
+        return {
+          credentials: {
+            accessToken: exchanged.accessToken,
+            refreshToken: exchanged.refreshToken,
+            expiresAt: exchanged.expiresAt,
+            tokenType: exchanged.tokenType,
+            scopes: exchanged.scopes,
+            clientId: pending2.clientId,
+            clientSecret,
+            youtubeChannelId: exchanged.channelId
+          },
+          displayName: exchanged.displayName,
+          handle: exchanged.handle,
+          avatarUrl: exchanged.avatarUrl,
+          meta: {
+            youtubeChannelId: exchanged.channelId,
             maxCharacters: exchanged.maxCharacters
           }
         };
@@ -72184,6 +73781,7 @@ var init_zernio_import = __esm({
     init_x_limits();
     init_crypto();
     init_http();
+    init_types();
     init_zernio();
     __name(handleOf2, "handleOf");
     __name(toImportable, "toImportable");
@@ -72197,12 +73795,12 @@ var init_zernio_import = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/zernio/accounts/_server.ts.js
-var server_ts_exports24 = {};
-__export(server_ts_exports24, {
-  POST: () => POST14
+var server_ts_exports30 = {};
+__export(server_ts_exports30, {
+  POST: () => POST18
 });
-var POST14;
-var init_server_ts24 = __esm({
+var POST18;
+var init_server_ts30 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/zernio/accounts/_server.ts.js"() {
     "use strict";
     init_http();
@@ -72210,7 +73808,7 @@ var init_server_ts24 = __esm({
     init_zernio();
     init_zernio_import();
     init_client();
-    POST14 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST18 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => ({}));
@@ -72251,12 +73849,12 @@ var init_server_ts24 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/zernio/callback/_server.ts.js
-var server_ts_exports25 = {};
-__export(server_ts_exports25, {
-  GET: () => GET11
+var server_ts_exports31 = {};
+__export(server_ts_exports31, {
+  GET: () => GET14
 });
-var GET11;
-var init_server_ts25 = __esm({
+var GET14;
+var init_server_ts31 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/zernio/callback/_server.ts.js"() {
     "use strict";
     init_exports();
@@ -72268,7 +73866,7 @@ var init_server_ts25 = __esm({
     init_oauth_state();
     init_zernio();
     init_zernio_import();
-    GET11 = /* @__PURE__ */ __name(async ({ url: url4, locals, cookies }) => {
+    GET14 = /* @__PURE__ */ __name(async ({ url: url4, locals, cookies }) => {
       const appUrl = locals.env.APP_URL.replace(/\/$/, "");
       const state = url4.searchParams.get("pending");
       const candidate = splitOAuthState(state);
@@ -72316,16 +73914,16 @@ var init_server_ts25 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/zernio/connect/_server.ts.js
-var server_ts_exports26 = {};
-__export(server_ts_exports26, {
-  POST: () => POST15
+var server_ts_exports32 = {};
+__export(server_ts_exports32, {
+  POST: () => POST19
 });
-var POST15;
-var init_server_ts26 = __esm({
+var POST19;
+var init_server_ts32 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/zernio/connect/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_human_error();
+    init_oauth_pending();
     init_platforms();
     init_x_limits();
     init_auth();
@@ -72336,7 +73934,7 @@ var init_server_ts26 = __esm({
     init_require();
     init_zernio();
     init_zernio_import();
-    POST15 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies }) => {
+    POST19 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => ({}));
@@ -72383,12 +73981,12 @@ var init_server_ts26 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/zernio/import/_server.ts.js
-var server_ts_exports27 = {};
-__export(server_ts_exports27, {
-  POST: () => POST16
+var server_ts_exports33 = {};
+__export(server_ts_exports33, {
+  POST: () => POST20
 });
-var POST16;
-var init_server_ts27 = __esm({
+var POST20;
+var init_server_ts33 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/zernio/import/_server.ts.js"() {
     "use strict";
     init_http();
@@ -72396,7 +73994,7 @@ var init_server_ts27 = __esm({
     init_serialize();
     init_zernio();
     init_zernio_import();
-    POST16 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST20 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => ({}));
@@ -72644,13 +74242,13 @@ var init_publish_plan = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/_id_/_server.ts.js
-var server_ts_exports28 = {};
-__export(server_ts_exports28, {
+var server_ts_exports34 = {};
+__export(server_ts_exports34, {
   DELETE: () => DELETE2,
   PATCH: () => PATCH2
 });
 var DELETE2, PATCH2;
-var init_server_ts28 = __esm({
+var init_server_ts34 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/_id_/_server.ts.js"() {
     "use strict";
     init_client();
@@ -72739,12 +74337,12 @@ var init_server_ts28 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/_id_/verify/_server.ts.js
-var server_ts_exports29 = {};
-__export(server_ts_exports29, {
-  POST: () => POST17
+var server_ts_exports35 = {};
+__export(server_ts_exports35, {
+  POST: () => POST21
 });
-var POST17;
-var init_server_ts29 = __esm({
+var POST21;
+var init_server_ts35 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/_id_/verify/_server.ts.js"() {
     "use strict";
     init_client();
@@ -72753,9 +74351,11 @@ var init_server_ts29 = __esm({
     init_http();
     init_providers();
     init_auth();
+    init_types();
+    init_facebook();
     init_require();
     init_zernio();
-    POST17 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    POST21 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       const { id: id2 } = params;
       let conn;
       try {
@@ -73001,6 +74601,98 @@ var init_server_ts29 = __esm({
               ...parseJson(conn.metaJson, {}),
               ...limits
             }) } : {},
+            updatedAt: /* @__PURE__ */ new Date()
+          }).where(owned);
+        } else if (conn.platform === "facebook") {
+          const pageToken = creds.fbPageAccessToken ?? creds.accessToken;
+          const meta = parseJson(conn.metaJson, {});
+          const pageId = creds.fbPageId ?? (typeof meta.fbPageId === "string" ? meta.fbPageId : void 0);
+          if (!pageToken || !pageId) {
+            await locals.db.update(connections).set({
+              status: "expired",
+              updatedAt: /* @__PURE__ */ new Date()
+            }).where(owned);
+            return fail("Facebook Page credentials incomplete \u2014 reconnect page", 401);
+          }
+          const info = await facebookVerifyPage({
+            pageId,
+            pageAccessToken: pageToken
+          });
+          const handle2 = info.username ? `@${info.username}` : info.name;
+          const nextMeta = {
+            ...meta,
+            fbPageId: info.id,
+            ...info.username ? { fbPageUsername: info.username } : {}
+          };
+          await locals.db.update(connections).set({
+            status: "active",
+            displayName: info.name || conn.displayName,
+            handle: handle2 || conn.handle,
+            avatarUrl: info.avatarUrl || conn.avatarUrl,
+            metaJson: JSON.stringify(nextMeta),
+            updatedAt: /* @__PURE__ */ new Date()
+          }).where(owned);
+        } else if (conn.platform === "youtube") {
+          let checkCreds = creds;
+          const refresher = getProvider("youtube").refreshIfNeeded;
+          if (refresher) try {
+            const refreshed = await refresher(creds);
+            if (refreshed.accessToken && refreshed.accessToken !== creds.accessToken) {
+              checkCreds = refreshed;
+              await locals.db.update(connections).set({
+                credentialsEncrypted: await encryptJson(refreshed, locals.env.APP_ENCRYPTION_KEY),
+                updatedAt: /* @__PURE__ */ new Date()
+              }).where(owned);
+            }
+          } catch (err) {
+            if (err instanceof ProviderError && err.code === "auth") {
+              await locals.db.update(connections).set({
+                status: "expired",
+                updatedAt: /* @__PURE__ */ new Date()
+              }).where(owned);
+              return fail("YouTube token expired \u2014 reconnect channel", 401);
+            }
+          }
+          const info = await youtubeVerify(checkCreds);
+          const meta = parseJson(conn.metaJson, {});
+          await locals.db.update(connections).set({
+            status: "active",
+            displayName: info.displayName || conn.displayName,
+            handle: info.handle || conn.handle,
+            avatarUrl: info.avatarUrl || conn.avatarUrl,
+            metaJson: JSON.stringify({
+              ...meta,
+              youtubeChannelId: info.channelId
+            }),
+            updatedAt: /* @__PURE__ */ new Date()
+          }).where(owned);
+        } else if (conn.platform === "telegram") {
+          if (!creds.telegramBotToken || !creds.telegramChatId) {
+            await locals.db.update(connections).set({
+              status: "expired",
+              updatedAt: /* @__PURE__ */ new Date()
+            }).where(owned);
+            return fail("Telegram credentials incomplete \u2014 reconnect channel", 401);
+          }
+          const info = await telegramVerifyBotAndChat({
+            botToken: creds.telegramBotToken,
+            chatId: creds.telegramChatId
+          });
+          const nextMeta = {
+            ...parseJson(conn.metaJson, {}),
+            telegramChatId: info.chatId,
+            ...info.username ? { telegramChatUsername: info.username } : {}
+          };
+          await locals.db.update(connections).set({
+            status: "active",
+            displayName: info.title || conn.displayName,
+            handle: info.handle || conn.handle,
+            metaJson: JSON.stringify(nextMeta),
+            credentialsEncrypted: await encryptJson({
+              ...creds,
+              telegramChatId: info.chatId,
+              ...info.username ? { telegramChatUsername: info.username } : {}
+            }, locals.env.APP_ENCRYPTION_KEY),
             updatedAt: /* @__PURE__ */ new Date()
           }).where(owned);
         } else return fail(`Unsupported platform: ${conn.platform}`, 400);
@@ -73347,7 +75039,7 @@ function validatePost(input) {
   if (text3.length > MAX_VALIDATE_LENGTH) invalid2(`text must be ${MAX_VALIDATE_LENGTH} characters or fewer`, 413);
   const platform2 = input.platform;
   const maxCharacters = input.maxCharacters;
-  const bluesky = validateBlueskyText(text3), mastodon = validateMastodonText(text3, maxCharacters ?? 500), linkedin = validateLinkedinText(text3), threads = validateThreadsText(text3), instagram = validateInstagramText(text3), x = validateXText(text3);
+  const bluesky = validateBlueskyText(text3), mastodon = validateMastodonText(text3, maxCharacters ?? 500), linkedin = validateLinkedinText(text3), threads = validateThreadsText(text3), instagram = validateInstagramText(text3), facebook = validateFacebookText(text3), youtube = validateYoutubeText(text3), x = validateXText(text3), telegram = validateTelegramText(text3);
   const issues = platform2 && isPlatformId(platform2) ? getProvider(platform2).validate({ text: text3 }, { maxCharacters }) : [];
   return {
     graphemes: countGraphemes(text3),
@@ -73357,7 +75049,10 @@ function validatePost(input) {
     linkedin,
     threads,
     instagram,
+    facebook,
+    youtube,
     x,
+    telegram,
     issues
   };
 }
@@ -73731,6 +75426,11 @@ function validateVariantOptions(options2) {
   if (value.threadSegments !== void 0 && (!Array.isArray(value.threadSegments) || value.threadSegments.some((segment) => typeof segment !== "string"))) return "threadSegments must be an array of strings";
   const topic = validateThreadsTopic(value.topicTag);
   if (!topic.ok) return topic.error;
+  if (value.youtubeTitle !== void 0 && value.youtubeTitle !== null) {
+    if (typeof value.youtubeTitle !== "string") return "youtubeTitle must be a string";
+    if (countGraphemes(value.youtubeTitle.trim()) > 100) return `YouTube title max 100 characters`;
+  }
+  if (value.youtubePrivacy !== void 0 && value.youtubePrivacy !== null && (typeof value.youtubePrivacy !== "string" || !YOUTUBE_PRIVACIES.has(value.youtubePrivacy))) return "youtubePrivacy must be public, unlisted, or private";
   return null;
 }
 async function ensureDraftEditable(ctx, draftId) {
@@ -73753,8 +75453,9 @@ async function setDraftVariant(ctx, userId, draftId, input) {
     if (!body.ok) invalid2(body.error);
   }
   const platform2 = String(fields.platform || "");
-  if (!VARIANT_PLATFORMS.has(platform2)) invalid2("platform must be mastodon, bluesky, linkedin, threads, instagram, or x");
+  if (!isPlatformId(platform2)) invalid2("Unsupported platform");
   if (platform2 !== "threads" && options2.topicTag !== void 0 && options2.topicTag !== null) invalid2("Topic tags are only for Threads");
+  if (platform2 !== "youtube" && (options2.youtubeTitle !== void 0 && options2.youtubeTitle !== null || options2.youtubePrivacy !== void 0 && options2.youtubePrivacy !== null)) invalid2("YouTube options are only for YouTube");
   const existing = await first(ctx.db.select().from(draftVariants).where(and(eq(draftVariants.draftId, draftId), eq(draftVariants.platform, platform2))));
   const now = /* @__PURE__ */ new Date();
   const optionsJson = fields.options !== void 0 ? JSON.stringify(fields.options ?? {}) : existing?.optionsJson ?? "{}";
@@ -74016,7 +75717,7 @@ async function getInsights(ctx, userId, input = {}, fallbackTimeZone) {
   const daysRaw = input.days === void 0 || input.days === null ? null : String(input.days);
   return loadInsights(ctx.db, userId, daysRaw, zone);
 }
-var DRAFT_BODY_MAX_LENGTH, MAX_VARIANT_OPTIONS_LENGTH, lastUsed, newer, UNCONNECTED_ACCOUNTS, MAX_VALIDATE_LENGTH, MEDIA_INSERT_CHUNK, VARIANT_PLATFORMS, VISIBILITIES, REUSE_NOT_FOUND;
+var DRAFT_BODY_MAX_LENGTH, MAX_VARIANT_OPTIONS_LENGTH, lastUsed, newer, UNCONNECTED_ACCOUNTS, MAX_VALIDATE_LENGTH, MEDIA_INSERT_CHUNK, VISIBILITIES, YOUTUBE_PRIVACIES, REUSE_NOT_FOUND;
 var init_operations = __esm({
   ".svelte-kit/output/server/chunks/operations.js"() {
     "use strict";
@@ -74066,19 +75767,16 @@ var init_operations = __esm({
     __name(retryDelivery, "retryDelivery");
     __name(rescheduleDelivery, "rescheduleDelivery");
     MEDIA_INSERT_CHUNK = 8;
-    VARIANT_PLATFORMS = /* @__PURE__ */ new Set([
-      "mastodon",
-      "bluesky",
-      "linkedin",
-      "threads",
-      "instagram",
-      "x"
-    ]);
     VISIBILITIES = /* @__PURE__ */ new Set([
       "public",
       "unlisted",
       "private",
       "direct"
+    ]);
+    YOUTUBE_PRIVACIES = /* @__PURE__ */ new Set([
+      "public",
+      "unlisted",
+      "private"
     ]);
     __name(listDrafts, "listDrafts");
     __name(createDraft, "createDraft");
@@ -74106,20 +75804,20 @@ var init_operations = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_server.ts.js
-var server_ts_exports30 = {};
-__export(server_ts_exports30, {
-  GET: () => GET12,
-  POST: () => POST18
+var server_ts_exports36 = {};
+__export(server_ts_exports36, {
+  GET: () => GET15,
+  POST: () => POST22
 });
-var GET12, POST18;
-var init_server_ts30 = __esm({
+var GET15, POST22;
+var init_server_ts36 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_post_list();
     init_require();
-    GET12 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
+    GET15 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -74134,7 +75832,7 @@ var init_server_ts30 = __esm({
         return handleError(err);
       }
     }, "GET");
-    POST18 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST22 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -74156,20 +75854,20 @@ var init_server_ts30 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/_server.ts.js
-var server_ts_exports31 = {};
-__export(server_ts_exports31, {
+var server_ts_exports37 = {};
+__export(server_ts_exports37, {
   DELETE: () => DELETE3,
-  GET: () => GET13,
+  GET: () => GET16,
   PATCH: () => PATCH3
 });
-var GET13, PATCH3, DELETE3;
-var init_server_ts31 = __esm({
+var GET16, PATCH3, DELETE3;
+var init_server_ts37 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_require();
-    GET13 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    GET16 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -74201,18 +75899,18 @@ var init_server_ts31 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/duplicate/_server.ts.js
-var server_ts_exports32 = {};
-__export(server_ts_exports32, {
-  POST: () => POST19
+var server_ts_exports38 = {};
+__export(server_ts_exports38, {
+  POST: () => POST23
 });
-var POST19;
-var init_server_ts32 = __esm({
+var POST23;
+var init_server_ts38 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/duplicate/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_operations();
-    POST19 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    POST23 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -74225,11 +75923,11 @@ var init_server_ts32 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/_server.ts.js
-var server_ts_exports33 = {};
-__export(server_ts_exports33, {
+var server_ts_exports39 = {};
+__export(server_ts_exports39, {
   DELETE: () => DELETE4,
   PATCH: () => PATCH4,
-  POST: () => POST20
+  POST: () => POST24
 });
 async function readCappedFormData(request2, maxBytes) {
   const declared = request2.headers.get("content-length");
@@ -74266,8 +75964,8 @@ async function saveJpegVariant(locals, key, file, maxBytes) {
     return false;
   }
 }
-var MAX_UPLOAD_BYTES, MAX_FORM_VIDEO_BYTES, POST20, PATCH4, DELETE4;
-var init_server_ts33 = __esm({
+var MAX_UPLOAD_BYTES, MAX_FORM_VIDEO_BYTES, POST24, PATCH4, DELETE4;
+var init_server_ts39 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/_server.ts.js"() {
     "use strict";
     init_client();
@@ -74281,7 +75979,7 @@ var init_server_ts33 = __esm({
     MAX_FORM_VIDEO_BYTES = 32e6;
     __name(readCappedFormData, "readCappedFormData");
     __name(saveJpegVariant, "saveJpegVariant");
-    POST20 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST24 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const declaredBytes = Number(request2.headers.get("content-length") ?? "");
         if (Number.isFinite(declaredBytes) && declaredBytes > MAX_UPLOAD_BYTES) return fail("Upload too large", 413);
@@ -74314,9 +76012,9 @@ var init_server_ts33 = __esm({
         });
         if (!files.length) return fail("file required");
         for (const f of files) {
-          const isVideo2 = (f.type || "").toLowerCase().startsWith("video/");
-          const cap = isVideo2 ? MAX_FORM_VIDEO_BYTES : 16e6;
-          if (f.size > cap) return fail(isVideo2 ? "Video must be 32MB or smaller here; larger ones go up in parts (POST /api/drafts/:id/media/uploads)" : "Image must be 16MB or smaller");
+          const isVideo3 = (f.type || "").toLowerCase().startsWith("video/");
+          const cap = isVideo3 ? MAX_FORM_VIDEO_BYTES : 16e6;
+          if (f.size > cap) return fail(isVideo3 ? "Video must be 32MB or smaller here; larger ones go up in parts (POST /api/drafts/:id/media/uploads)" : "Image must be 16MB or smaller");
         }
         if (existing.length + files.length > 32) return fail(`Max 32 files per draft`, 413);
         if (existing.filter((m) => !(m.mime || "").toLowerCase().startsWith("video/")).reduce((sum, m) => sum + (m.size ?? 0), 0) + files.filter((f) => !(f.type || "").toLowerCase().startsWith("video/")).reduce((sum, f) => sum + f.size, 0) > 48e6) return fail("Draft image total exceeds 48MB", 413);
@@ -74444,8 +76142,8 @@ var init_server_ts33 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/cover/_server.ts.js
-var server_ts_exports34 = {};
-__export(server_ts_exports34, {
+var server_ts_exports40 = {};
+__export(server_ts_exports40, {
   DELETE: () => DELETE5,
   PUT: () => PUT
 });
@@ -74488,7 +76186,7 @@ async function guard(locals, draftId) {
   return rejectIfNotEditable(locals.db, draftId);
 }
 var MAX_COVER_BYTES, sharedWithAnotherPost, PUT, DELETE5;
-var init_server_ts34 = __esm({
+var init_server_ts40 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/cover/_server.ts.js"() {
     "use strict";
     init_client();
@@ -74556,18 +76254,18 @@ var init_server_ts34 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/reuse/_server.ts.js
-var server_ts_exports35 = {};
-__export(server_ts_exports35, {
-  POST: () => POST21
+var server_ts_exports41 = {};
+__export(server_ts_exports41, {
+  POST: () => POST25
 });
-var POST21;
-var init_server_ts35 = __esm({
+var POST25;
+var init_server_ts41 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/reuse/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_require();
-    POST21 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST25 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -74654,10 +76352,10 @@ var init_media_uploads = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/_server.ts.js
-var server_ts_exports36 = {};
-__export(server_ts_exports36, {
+var server_ts_exports42 = {};
+__export(server_ts_exports42, {
   DELETE: () => DELETE6,
-  POST: () => POST22
+  POST: () => POST26
 });
 async function readJson(request2) {
   try {
@@ -74667,8 +76365,8 @@ async function readJson(request2) {
     return null;
   }
 }
-var POST22, DELETE6;
-var init_server_ts36 = __esm({
+var POST26, DELETE6;
+var init_server_ts42 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/_server.ts.js"() {
     "use strict";
     init_media_limits();
@@ -74677,7 +76375,7 @@ var init_server_ts36 = __esm({
     init_media_uploads();
     init_require();
     __name(readJson, "readJson");
-    POST22 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST26 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -74735,9 +76433,9 @@ var init_server_ts36 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/complete/_server.ts.js
-var server_ts_exports37 = {};
-__export(server_ts_exports37, {
-  POST: () => POST23
+var server_ts_exports43 = {};
+__export(server_ts_exports43, {
+  POST: () => POST27
 });
 function readParts(value, count2) {
   if (!Array.isArray(value) || value.length !== count2) return null;
@@ -74755,8 +76453,8 @@ function readParts(value, count2) {
 async function keyInUse(db, key) {
   return (await db.select({ id: draftMedia.id }).from(draftMedia).where(eq(draftMedia.storageKey, key)).limit(1)).length > 0;
 }
-var POST23;
-var init_server_ts37 = __esm({
+var POST27;
+var init_server_ts43 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/complete/_server.ts.js"() {
     "use strict";
     init_client();
@@ -74768,7 +76466,7 @@ var init_server_ts37 = __esm({
     init_serialize();
     __name(readParts, "readParts");
     __name(keyInUse, "keyInUse");
-    POST23 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST27 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -74824,12 +76522,12 @@ var init_server_ts37 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/part/_server.ts.js
-var server_ts_exports38 = {};
-__export(server_ts_exports38, {
+var server_ts_exports44 = {};
+__export(server_ts_exports44, {
   PUT: () => PUT2
 });
 var PUT2;
-var init_server_ts38 = __esm({
+var init_server_ts44 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/part/_server.ts.js"() {
     "use strict";
     init_draft_media();
@@ -74861,18 +76559,18 @@ var init_server_ts38 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/publish/_server.ts.js
-var server_ts_exports39 = {};
-__export(server_ts_exports39, {
-  POST: () => POST24
+var server_ts_exports45 = {};
+__export(server_ts_exports45, {
+  POST: () => POST28
 });
-var POST24;
-var init_server_ts39 = __esm({
+var POST28;
+var init_server_ts45 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/publish/_server.ts.js"() {
     "use strict";
     init_http();
     init_operations();
     init_require();
-    POST24 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST28 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -74886,18 +76584,18 @@ var init_server_ts39 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/schedule/_server.ts.js
-var server_ts_exports40 = {};
-__export(server_ts_exports40, {
-  POST: () => POST25
+var server_ts_exports46 = {};
+__export(server_ts_exports46, {
+  POST: () => POST29
 });
-var POST25;
-var init_server_ts40 = __esm({
+var POST29;
+var init_server_ts46 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/schedule/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_operations();
-    POST25 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST29 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -74911,20 +76609,20 @@ var init_server_ts40 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/share/_server.ts.js
-var server_ts_exports41 = {};
-__export(server_ts_exports41, {
+var server_ts_exports47 = {};
+__export(server_ts_exports47, {
   DELETE: () => DELETE7,
-  GET: () => GET14,
-  POST: () => POST26
+  GET: () => GET17,
+  POST: () => POST30
 });
-var GET14, POST26, DELETE7;
-var init_server_ts41 = __esm({
+var GET17, POST30, DELETE7;
+var init_server_ts47 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/share/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_require();
-    GET14 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    GET17 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -74933,7 +76631,7 @@ var init_server_ts41 = __esm({
         return handleError(err);
       }
     }, "GET");
-    POST26 = /* @__PURE__ */ __name(async ({ params, locals, request: request2 }) => {
+    POST30 = /* @__PURE__ */ __name(async ({ params, locals, request: request2 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -74956,13 +76654,13 @@ var init_server_ts41 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/variants/_server.ts.js
-var server_ts_exports42 = {};
-__export(server_ts_exports42, {
+var server_ts_exports48 = {};
+__export(server_ts_exports48, {
   DELETE: () => DELETE8,
   PUT: () => PUT3
 });
 var PUT3, DELETE8;
-var init_server_ts42 = __esm({
+var init_server_ts48 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/variants/_server.ts.js"() {
     "use strict";
     init_http();
@@ -74991,24 +76689,24 @@ var init_server_ts42 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/health/_server.ts.js
-var server_ts_exports43 = {};
-__export(server_ts_exports43, {
-  GET: () => GET15
+var server_ts_exports49 = {};
+__export(server_ts_exports49, {
+  GET: () => GET18
 });
-var GET15;
-var init_server_ts43 = __esm({
+var GET18;
+var init_server_ts49 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/health/_server.ts.js"() {
     "use strict";
     init_exports();
     init_client();
-    GET15 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET18 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         await locals.db.run(sql`SELECT 1`);
         const account = await first(locals.db.select({ id: users.id }).from(users).limit(1));
         return json({
           ok: true,
           service: "cogsend",
-          version: "1.33.1",
+          version: "1.34.0",
           time: (/* @__PURE__ */ new Date()).toISOString(),
           account: { created: Boolean(account) }
         });
@@ -75024,18 +76722,18 @@ var init_server_ts43 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/insights/_server.ts.js
-var server_ts_exports44 = {};
-__export(server_ts_exports44, {
-  GET: () => GET16
+var server_ts_exports50 = {};
+__export(server_ts_exports50, {
+  GET: () => GET19
 });
-var GET16;
-var init_server_ts44 = __esm({
+var GET19;
+var init_server_ts50 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/insights/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_require();
-    GET16 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
+    GET19 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -75051,18 +76749,18 @@ var init_server_ts44 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/internal/publish/_server.ts.js
-var server_ts_exports45 = {};
-__export(server_ts_exports45, {
-  POST: () => POST27
+var server_ts_exports51 = {};
+__export(server_ts_exports51, {
+  POST: () => POST31
 });
-var POST27;
-var init_server_ts45 = __esm({
+var POST31;
+var init_server_ts51 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/internal/publish/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_scheduler();
-    POST27 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST31 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         assertScheduler(request2, locals.env);
         const body = await request2.json().catch(() => null);
@@ -75080,18 +76778,18 @@ var init_server_ts45 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/internal/tick/_server.ts.js
-var server_ts_exports46 = {};
-__export(server_ts_exports46, {
-  POST: () => POST28
+var server_ts_exports52 = {};
+__export(server_ts_exports52, {
+  POST: () => POST32
 });
-var POST28;
-var init_server_ts46 = __esm({
+var POST32;
+var init_server_ts52 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/internal/tick/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_scheduler();
-    POST28 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST32 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         await assertSchedulerOrTickToken(request2, locals.env, locals.db);
         const task = runSchedulerTick(locals.db, locals.env, {
@@ -75110,11 +76808,11 @@ var init_server_ts46 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/key/_server.ts.js
-var server_ts_exports47 = {};
-__export(server_ts_exports47, {
+var server_ts_exports53 = {};
+__export(server_ts_exports53, {
   DELETE: () => DELETE9,
-  GET: () => GET17,
-  POST: () => POST29
+  GET: () => GET20,
+  POST: () => POST33
 });
 function metadataOf(active) {
   if (!active) return null;
@@ -75125,8 +76823,8 @@ function metadataOf(active) {
     scopes: parseApiScopes(Array.isArray(active.scopes) ? JSON.stringify(active.scopes) : active.scopes)
   };
 }
-var GET17, POST29, DELETE9;
-var init_server_ts47 = __esm({
+var GET20, POST33, DELETE9;
+var init_server_ts53 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/key/_server.ts.js"() {
     "use strict";
     init_tick_token();
@@ -75134,7 +76832,7 @@ var init_server_ts47 = __esm({
     init_http();
     init_require();
     __name(metadataOf, "metadataOf");
-    GET17 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET20 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const active = await getActiveApiKey(locals.db, user.id);
@@ -75143,7 +76841,7 @@ var init_server_ts47 = __esm({
         return handleError(err);
       }
     }, "GET");
-    POST29 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST33 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const text3 = await request2?.text().catch(() => "") ?? "";
@@ -75191,12 +76889,12 @@ var init_server_ts47 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/link-preview/_server.ts.js
-var server_ts_exports48 = {};
-__export(server_ts_exports48, {
-  GET: () => GET18
+var server_ts_exports54 = {};
+__export(server_ts_exports54, {
+  GET: () => GET21
 });
-var GET18;
-var init_server_ts48 = __esm({
+var GET21;
+var init_server_ts54 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/link-preview/_server.ts.js"() {
     "use strict";
     init_links();
@@ -75205,7 +76903,7 @@ var init_server_ts48 = __esm({
     init_x_post_preview();
     init_timed_fetch();
     init_require();
-    GET18 = /* @__PURE__ */ __name(async ({ url: url4, locals }) => {
+    GET21 = /* @__PURE__ */ __name(async ({ url: url4, locals }) => {
       try {
         requireUser(locals.user);
         requireScope(locals, "write");
@@ -75237,11 +76935,11 @@ var init_server_ts48 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/mcp/_server.ts.js
-var server_ts_exports49 = {};
-__export(server_ts_exports49, {
+var server_ts_exports55 = {};
+__export(server_ts_exports55, {
   DELETE: () => DELETE10,
-  GET: () => GET19,
-  POST: () => POST30
+  GET: () => GET22,
+  POST: () => POST34
 });
 function declares2019Dialect($schema) {
   return typeof $schema === "string" && DRAFT_2019_09_URIS.has($schema.replace(/#$/, ""));
@@ -80143,8 +81841,8 @@ function createServer(event) {
   }).strict(), (input, ctx, uid) => getInsights(ctx, uid, input, event.locals.user?.timezone));
   return server2;
 }
-var __create, __defProp3, __getOwnPropDesc, __getOwnPropNames2, __getProtoOf, __hasOwnProp, __commonJSMin, __exportAll2, __copyProps, __toESM, DRAFT_2020_12_URIS, DRAFT_2019_09_URIS, DRAFT_07_URIS, DRAFT_06_URIS, ZodIssueCode, ZodFirstPartyTypeKind, SUPPORTED_PROTOCOL_VERSIONS, RELATED_TASK_META_KEY, PROTOCOL_VERSION_META_KEY, CLIENT_INFO_META_KEY, SERVER_INFO_META_KEY, CLIENT_CAPABILITIES_META_KEY, SUBSCRIPTION_ID_META_KEY, LOG_LEVEL_META_KEY, JSONValueSchema, JSONObjectSchema, JSONArraySchema, ProgressTokenSchema, CursorSchema, TaskMetadataSchema, RelatedTaskMetadataSchema, RequestMetaSchema, BaseRequestParamsSchema, TaskAugmentedRequestParamsSchema, RequestSchema, NotificationsParamsSchema, NotificationSchema, ResultMetaObjectSchema, ResultSchema, RequestIdSchema, JSONRPCRequestSchema, JSONRPCNotificationSchema, JSONRPCResultResponseSchema, JSONRPCErrorResponseSchema, JSONRPCMessageSchema, JSONRPCResponseSchema, EmptyResultSchema, CancelledNotificationParamsSchema, CancelledNotificationSchema, IconSchema, IconsSchema, BaseMetadataSchema, ImplementationSchema, FormElicitationCapabilitySchema, ElicitationCapabilitySchema, ClientTasksCapabilitySchema, ServerTasksCapabilitySchema, ClientCapabilitiesSchema, InitializeRequestParamsSchema, InitializeRequestSchema, ServerCapabilitiesSchema, InitializeResultSchema, InitializedNotificationSchema, DiscoverRequestSchema, DiscoverResultSchema, PingRequestSchema, ProgressSchema, ProgressNotificationParamsSchema, ProgressNotificationSchema, PaginatedRequestParamsSchema, PaginatedRequestSchema, PaginatedResultSchema, ResourceContentsSchema, TextResourceContentsSchema, Base64Schema, BlobResourceContentsSchema, RoleSchema, AnnotationsSchema, ResourceSchema, ResourceTemplateSchema, ListResourcesRequestSchema, ListResourcesResultSchema, ListResourceTemplatesRequestSchema, ListResourceTemplatesResultSchema, ResourceRequestParamsSchema, ReadResourceRequestParamsSchema, ReadResourceRequestSchema, ReadResourceResultSchema, ResourceListChangedNotificationSchema, SubscribeRequestParamsSchema, SubscribeRequestSchema, UnsubscribeRequestParamsSchema, UnsubscribeRequestSchema, SubscriptionFilterSchema, SubscriptionsListenRequestParamsSchema, SubscriptionsListenRequestSchema, SubscriptionsAcknowledgedNotificationParamsSchema, SubscriptionsAcknowledgedNotificationSchema, SubscriptionsListenResultMetaSchema, SubscriptionsListenResultSchema, ResourceUpdatedNotificationParamsSchema, ResourceUpdatedNotificationSchema, PromptArgumentSchema, PromptSchema, ListPromptsRequestSchema, ListPromptsResultSchema, GetPromptRequestParamsSchema, GetPromptRequestSchema, TextContentSchema, ImageContentSchema, AudioContentSchema, ToolUseContentSchema, EmbeddedResourceSchema, ResourceLinkSchema, ContentBlockSchema, PromptMessageSchema, GetPromptResultSchema, PromptListChangedNotificationSchema, ToolAnnotationsSchema, ToolExecutionSchema, ToolSchema, ListToolsRequestSchema, ListToolsResultSchema, CallToolResultSchema, CompatibilityCallToolResultSchema, CallToolRequestParamsSchema, CallToolRequestSchema, ToolListChangedNotificationSchema, ListChangedOptionsBaseSchema, LoggingLevelSchema, SetLevelRequestParamsSchema, SetLevelRequestSchema, LoggingMessageNotificationParamsSchema, LoggingMessageNotificationSchema, ModelHintSchema, ModelPreferencesSchema, ToolChoiceSchema, ToolResultContentSchema, SamplingContentSchema, SamplingMessageContentBlockSchema, SamplingMessageSchema, CreateMessageRequestParamsSchema, CreateMessageRequestSchema, CreateMessageResultSchema, CreateMessageResultWithToolsSchema, BooleanSchemaSchema, StringSchemaSchema, NumberSchemaSchema, UntitledSingleSelectEnumSchemaSchema, TitledSingleSelectEnumSchemaSchema, LegacyTitledEnumSchemaSchema, SingleSelectEnumSchemaSchema, UntitledMultiSelectEnumSchemaSchema, TitledMultiSelectEnumSchemaSchema, MultiSelectEnumSchemaSchema, EnumSchemaSchema, PrimitiveSchemaDefinitionSchema, ElicitRequestFormParamsSchema, ElicitRequestURLParamsSchema, ElicitRequestParamsSchema, ElicitRequestSchema, ElicitationCompleteNotificationParamsSchema, ElicitationCompleteNotificationSchema, ElicitResultSchema, ResourceTemplateReferenceSchema, PromptReferenceSchema, CompleteRequestParamsSchema, CompleteRequestSchema, CompleteResultSchema, RootSchema, ListRootsRequestSchema, ListRootsResultSchema, RootsListChangedNotificationSchema, TaskCreationParamsSchema, TaskStatusSchema, TaskSchema, CreateTaskResultSchema, TaskStatusNotificationParamsSchema, TaskStatusNotificationSchema, GetTaskRequestSchema, GetTaskResultSchema, GetTaskPayloadRequestSchema, GetTaskPayloadResultSchema, ListTasksRequestSchema, ListTasksResultSchema, CancelTaskRequestSchema, CancelTaskResultSchema, ClientRequestSchema, ClientNotificationSchema, ClientResultSchema, ServerRequestSchema, ServerNotificationSchema, ServerResultSchema, SafeUrlSchema, OAuthProtectedResourceMetadataSchema, OAuthMetadataSchema, OpenIdProviderMetadataSchema, OpenIdProviderDiscoveryMetadataSchema, OAuthTokensSchema, IdJagTokenExchangeResponseSchema, OAuthErrorResponseSchema, OptionalSafeUrlSchema, OAuthClientMetadataSchema, OAuthClientInformationSchema, OAuthClientInformationFullSchema, OAuthClientRegistrationErrorSchema, OAuthTokenRevocationRequestSchema, BRANDS, OAuthErrorCode, OAuthError, SdkErrorCode, SdkError, SdkHttpError, REQUIRED_CLIENT_CAPABILITIES_BY_METHOD, FIRST_MODERN_PROTOCOL_VERSION, SUPPORTED_MODERN_PROTOCOL_VERSIONS, TOOL_RESULT_FOREIGN_FAMILY_KEYS, memo$1, REF_REWRITE_DATA_POSITION_KEYS, REF_REWRITE_NAME_MAP_KEYS, requestMethodKeys$1, notificationMethodKeys$1, resultMethodKeys, maps$1, NOT_IN_ERA$1, rev2025Codec, memo2, CACHEABLE_RESULT_METHODS, RESULT_CACHE_HINT_FALLBACK, ProtocolErrorCode, ProtocolError, ResourceNotFoundError, UrlElicitationRequiredError, UnsupportedProtocolVersionError, MissingRequiredClientCapabilityError, DEFAULT_CACHE_TTL_MS, DEFAULT_CACHE_SCOPE, EXTENDED_RESULT_TYPE_METHODS, INPUT_REQUEST_METHODS_2026, maps, requestMethodKeys, notificationMethodKeys, NOT_IN_ERA, REQUIRED_ENVELOPE_KEYS, rev2026Codec, wireResultSchemasMemo, MODERN_WIRE_REVISION, ALL_CODECS, schemas_exports, isJSONRPCRequest, isJSONRPCNotification, isJSONRPCResultResponse, isJSONRPCErrorResponse, isInputRequiredResult, isInitializeRequest, MCP_PARAM_HEADER_PREFIX, X_MCP_HEADER_KEY, RFC9110_TOKEN, PERMITTED_X_MCP_HEADER_TYPES, NON_REACHABLE_SUBSCHEMA_KEYWORDS, OBJECT_VALUED_SUBSCHEMA_KEYWORDS, BASE64_SENTINEL_PREFIX, BASE64_SENTINEL_SUFFIX, BASE64_CANONICAL, CANONICAL_DECIMAL, HEADER_MISMATCH_ERROR_CODE, LADDER_ERROR_HTTP_STATUS, MCP_NAME_HEADER_SOURCE, warnedZodFallback, JSON_SCHEMA_CONVERSION_TARGET, LOCAL_DEFINITION_REF, DATETIME_FRACTION_DIGITS, ANNOTATION_ONLY_JSON_SCHEMA_KEYWORDS, ROOT_KEYS, PROPERTY_KEYS_BY_TYPE, SUPPORTED_STRING_FORMATS, SPEC_SCHEMA_KEYS, authSchemas, _specTypeSchemas, _isSpecType, RESERVED_ENVELOPE_META_KEYS, RETRY_PARAMS_KEYS, NO_REQUEST_STATE, writeNegotiatedProtocolVersion, Protocol, import_content_type, TOOL_NAME_REGEX, schemaArrayKeyword, schemaMapKeyword, ignoredKeyword, initialBaseURI, DATE, DAYS, TIME, HOSTNAME, URIREF, URITEMPLATE, URL_, UUID, JSON_POINTER, JSON_POINTER_URI_FRAGMENT, RELATIVE_JSON_POINTER, EMAIL, IPV4, IPV6, DURATION, format, DATE_TIME_SEPARATOR, NOT_URI_FRAGMENT, URI_PATTERN, Z_ANCHOR, Validator, CfWorkerJsonSchemaValidator, COMPLETABLE_SYMBOL, MAX_TIMER_DELAY_MS, readClassification, PerRequestHTTPServerTransport, DEFAULT_LEGACY_SHIM_MAX_ROUNDS, DEFAULT_LEGACY_SHIM_ROUND_TIMEOUT_MS, LegacyInputRequiredShim, INPUT_REQUIRED_CAPABLE_METHODS, writeClientIdentity, installDiscoverHandler, readServerIdentity, Server, McpServer, EMPTY_OBJECT_JSON_SCHEMA, EMPTY_COMPLETION_RESULT, InMemoryServerEventBus, DEFAULT_MAX_REQUEST_BODY_SIZE, MAX_BATCH_SIZE, WebStandardStreamableHTTPServerTransport, id, boundedLimit, platform, runAt, connectionIds, draftFields, variantOptions, annotations, dateTime, validationCheck, validationIssue, connectionSchema, connectionSummarySchema, variantSchema, mediaSchema, targetSchema, draftSchema, queueDraftSchema, queueTargetSchema, libraryItemSchema, shareSchema, mcpOutputSchemas, eventByRequest, handler, POST30, GET19, DELETE10;
-var init_server_ts49 = __esm({
+var __create, __defProp3, __getOwnPropDesc, __getOwnPropNames2, __getProtoOf, __hasOwnProp, __commonJSMin, __exportAll2, __copyProps, __toESM, DRAFT_2020_12_URIS, DRAFT_2019_09_URIS, DRAFT_07_URIS, DRAFT_06_URIS, ZodIssueCode, ZodFirstPartyTypeKind, SUPPORTED_PROTOCOL_VERSIONS, RELATED_TASK_META_KEY, PROTOCOL_VERSION_META_KEY, CLIENT_INFO_META_KEY, SERVER_INFO_META_KEY, CLIENT_CAPABILITIES_META_KEY, SUBSCRIPTION_ID_META_KEY, LOG_LEVEL_META_KEY, JSONValueSchema, JSONObjectSchema, JSONArraySchema, ProgressTokenSchema, CursorSchema, TaskMetadataSchema, RelatedTaskMetadataSchema, RequestMetaSchema, BaseRequestParamsSchema, TaskAugmentedRequestParamsSchema, RequestSchema, NotificationsParamsSchema, NotificationSchema, ResultMetaObjectSchema, ResultSchema, RequestIdSchema, JSONRPCRequestSchema, JSONRPCNotificationSchema, JSONRPCResultResponseSchema, JSONRPCErrorResponseSchema, JSONRPCMessageSchema, JSONRPCResponseSchema, EmptyResultSchema, CancelledNotificationParamsSchema, CancelledNotificationSchema, IconSchema, IconsSchema, BaseMetadataSchema, ImplementationSchema, FormElicitationCapabilitySchema, ElicitationCapabilitySchema, ClientTasksCapabilitySchema, ServerTasksCapabilitySchema, ClientCapabilitiesSchema, InitializeRequestParamsSchema, InitializeRequestSchema, ServerCapabilitiesSchema, InitializeResultSchema, InitializedNotificationSchema, DiscoverRequestSchema, DiscoverResultSchema, PingRequestSchema, ProgressSchema, ProgressNotificationParamsSchema, ProgressNotificationSchema, PaginatedRequestParamsSchema, PaginatedRequestSchema, PaginatedResultSchema, ResourceContentsSchema, TextResourceContentsSchema, Base64Schema, BlobResourceContentsSchema, RoleSchema, AnnotationsSchema, ResourceSchema, ResourceTemplateSchema, ListResourcesRequestSchema, ListResourcesResultSchema, ListResourceTemplatesRequestSchema, ListResourceTemplatesResultSchema, ResourceRequestParamsSchema, ReadResourceRequestParamsSchema, ReadResourceRequestSchema, ReadResourceResultSchema, ResourceListChangedNotificationSchema, SubscribeRequestParamsSchema, SubscribeRequestSchema, UnsubscribeRequestParamsSchema, UnsubscribeRequestSchema, SubscriptionFilterSchema, SubscriptionsListenRequestParamsSchema, SubscriptionsListenRequestSchema, SubscriptionsAcknowledgedNotificationParamsSchema, SubscriptionsAcknowledgedNotificationSchema, SubscriptionsListenResultMetaSchema, SubscriptionsListenResultSchema, ResourceUpdatedNotificationParamsSchema, ResourceUpdatedNotificationSchema, PromptArgumentSchema, PromptSchema, ListPromptsRequestSchema, ListPromptsResultSchema, GetPromptRequestParamsSchema, GetPromptRequestSchema, TextContentSchema, ImageContentSchema, AudioContentSchema, ToolUseContentSchema, EmbeddedResourceSchema, ResourceLinkSchema, ContentBlockSchema, PromptMessageSchema, GetPromptResultSchema, PromptListChangedNotificationSchema, ToolAnnotationsSchema, ToolExecutionSchema, ToolSchema, ListToolsRequestSchema, ListToolsResultSchema, CallToolResultSchema, CompatibilityCallToolResultSchema, CallToolRequestParamsSchema, CallToolRequestSchema, ToolListChangedNotificationSchema, ListChangedOptionsBaseSchema, LoggingLevelSchema, SetLevelRequestParamsSchema, SetLevelRequestSchema, LoggingMessageNotificationParamsSchema, LoggingMessageNotificationSchema, ModelHintSchema, ModelPreferencesSchema, ToolChoiceSchema, ToolResultContentSchema, SamplingContentSchema, SamplingMessageContentBlockSchema, SamplingMessageSchema, CreateMessageRequestParamsSchema, CreateMessageRequestSchema, CreateMessageResultSchema, CreateMessageResultWithToolsSchema, BooleanSchemaSchema, StringSchemaSchema, NumberSchemaSchema, UntitledSingleSelectEnumSchemaSchema, TitledSingleSelectEnumSchemaSchema, LegacyTitledEnumSchemaSchema, SingleSelectEnumSchemaSchema, UntitledMultiSelectEnumSchemaSchema, TitledMultiSelectEnumSchemaSchema, MultiSelectEnumSchemaSchema, EnumSchemaSchema, PrimitiveSchemaDefinitionSchema, ElicitRequestFormParamsSchema, ElicitRequestURLParamsSchema, ElicitRequestParamsSchema, ElicitRequestSchema, ElicitationCompleteNotificationParamsSchema, ElicitationCompleteNotificationSchema, ElicitResultSchema, ResourceTemplateReferenceSchema, PromptReferenceSchema, CompleteRequestParamsSchema, CompleteRequestSchema, CompleteResultSchema, RootSchema, ListRootsRequestSchema, ListRootsResultSchema, RootsListChangedNotificationSchema, TaskCreationParamsSchema, TaskStatusSchema, TaskSchema, CreateTaskResultSchema, TaskStatusNotificationParamsSchema, TaskStatusNotificationSchema, GetTaskRequestSchema, GetTaskResultSchema, GetTaskPayloadRequestSchema, GetTaskPayloadResultSchema, ListTasksRequestSchema, ListTasksResultSchema, CancelTaskRequestSchema, CancelTaskResultSchema, ClientRequestSchema, ClientNotificationSchema, ClientResultSchema, ServerRequestSchema, ServerNotificationSchema, ServerResultSchema, SafeUrlSchema, OAuthProtectedResourceMetadataSchema, OAuthMetadataSchema, OpenIdProviderMetadataSchema, OpenIdProviderDiscoveryMetadataSchema, OAuthTokensSchema, IdJagTokenExchangeResponseSchema, OAuthErrorResponseSchema, OptionalSafeUrlSchema, OAuthClientMetadataSchema, OAuthClientInformationSchema, OAuthClientInformationFullSchema, OAuthClientRegistrationErrorSchema, OAuthTokenRevocationRequestSchema, BRANDS, OAuthErrorCode, OAuthError, SdkErrorCode, SdkError, SdkHttpError, REQUIRED_CLIENT_CAPABILITIES_BY_METHOD, FIRST_MODERN_PROTOCOL_VERSION, SUPPORTED_MODERN_PROTOCOL_VERSIONS, TOOL_RESULT_FOREIGN_FAMILY_KEYS, memo$1, REF_REWRITE_DATA_POSITION_KEYS, REF_REWRITE_NAME_MAP_KEYS, requestMethodKeys$1, notificationMethodKeys$1, resultMethodKeys, maps$1, NOT_IN_ERA$1, rev2025Codec, memo2, CACHEABLE_RESULT_METHODS, RESULT_CACHE_HINT_FALLBACK, ProtocolErrorCode, ProtocolError, ResourceNotFoundError, UrlElicitationRequiredError, UnsupportedProtocolVersionError, MissingRequiredClientCapabilityError, DEFAULT_CACHE_TTL_MS, DEFAULT_CACHE_SCOPE, EXTENDED_RESULT_TYPE_METHODS, INPUT_REQUEST_METHODS_2026, maps, requestMethodKeys, notificationMethodKeys, NOT_IN_ERA, REQUIRED_ENVELOPE_KEYS, rev2026Codec, wireResultSchemasMemo, MODERN_WIRE_REVISION, ALL_CODECS, schemas_exports, isJSONRPCRequest, isJSONRPCNotification, isJSONRPCResultResponse, isJSONRPCErrorResponse, isInputRequiredResult, isInitializeRequest, MCP_PARAM_HEADER_PREFIX, X_MCP_HEADER_KEY, RFC9110_TOKEN, PERMITTED_X_MCP_HEADER_TYPES, NON_REACHABLE_SUBSCHEMA_KEYWORDS, OBJECT_VALUED_SUBSCHEMA_KEYWORDS, BASE64_SENTINEL_PREFIX, BASE64_SENTINEL_SUFFIX, BASE64_CANONICAL, CANONICAL_DECIMAL, HEADER_MISMATCH_ERROR_CODE, LADDER_ERROR_HTTP_STATUS, MCP_NAME_HEADER_SOURCE, warnedZodFallback, JSON_SCHEMA_CONVERSION_TARGET, LOCAL_DEFINITION_REF, DATETIME_FRACTION_DIGITS, ANNOTATION_ONLY_JSON_SCHEMA_KEYWORDS, ROOT_KEYS, PROPERTY_KEYS_BY_TYPE, SUPPORTED_STRING_FORMATS, SPEC_SCHEMA_KEYS, authSchemas, _specTypeSchemas, _isSpecType, RESERVED_ENVELOPE_META_KEYS, RETRY_PARAMS_KEYS, NO_REQUEST_STATE, writeNegotiatedProtocolVersion, Protocol, import_content_type, TOOL_NAME_REGEX, schemaArrayKeyword, schemaMapKeyword, ignoredKeyword, initialBaseURI, DATE, DAYS, TIME, HOSTNAME, URIREF, URITEMPLATE, URL_, UUID, JSON_POINTER, JSON_POINTER_URI_FRAGMENT, RELATIVE_JSON_POINTER, EMAIL, IPV4, IPV6, DURATION, format, DATE_TIME_SEPARATOR, NOT_URI_FRAGMENT, URI_PATTERN, Z_ANCHOR, Validator, CfWorkerJsonSchemaValidator, COMPLETABLE_SYMBOL, MAX_TIMER_DELAY_MS, readClassification, PerRequestHTTPServerTransport, DEFAULT_LEGACY_SHIM_MAX_ROUNDS, DEFAULT_LEGACY_SHIM_ROUND_TIMEOUT_MS, LegacyInputRequiredShim, INPUT_REQUIRED_CAPABLE_METHODS, writeClientIdentity, installDiscoverHandler, readServerIdentity, Server, McpServer, EMPTY_OBJECT_JSON_SCHEMA, EMPTY_COMPLETION_RESULT, InMemoryServerEventBus, DEFAULT_MAX_REQUEST_BODY_SIZE, MAX_BATCH_SIZE, WebStandardStreamableHTTPServerTransport, id, boundedLimit, platform, runAt, connectionIds, draftFields, variantOptions, annotations, dateTime, validationCheck, validationIssue, connectionSchema, connectionSummarySchema, variantSchema, mediaSchema, targetSchema, draftSchema, queueDraftSchema, queueTargetSchema, libraryItemSchema, shareSchema, mcpOutputSchemas, eventByRequest, handler, POST34, GET22, DELETE10;
+var init_server_ts55 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/mcp/_server.ts.js"() {
     "use strict";
     init_human_error();
@@ -85613,7 +87311,10 @@ data:
       "linkedin",
       "threads",
       "instagram",
-      "x"
+      "facebook",
+      "youtube",
+      "x",
+      "telegram"
     ]);
     runAt = string().min(1).max(64);
     connectionIds = array(id).min(1).max(10);
@@ -85638,7 +87339,13 @@ data:
         hideTotals: boolean().optional()
       }).nullable().optional(),
       threadSegments: array(string().max(1e5)).max(100).optional(),
-      topicTag: string().max(1e3).nullable().optional()
+      topicTag: string().max(1e3).nullable().optional(),
+      youtubeTitle: string().max(100).nullable().optional(),
+      youtubePrivacy: _enum([
+        "public",
+        "unlisted",
+        "private"
+      ]).nullable().optional()
     }).strict().optional();
     annotations = {
       read: {
@@ -85822,7 +87529,10 @@ data:
         linkedin: validationCheck,
         threads: validationCheck,
         instagram: validationCheck,
+        facebook: validationCheck,
+        youtube: validationCheck,
         x: validationCheck,
+        telegram: validationCheck,
         issues: array(validationIssue)
       }).passthrough(),
       publish_draft: object({
@@ -85915,7 +87625,7 @@ data:
       legacy: "reject",
       responseMode: "json"
     });
-    POST30 = /* @__PURE__ */ __name(async (event) => {
+    POST34 = /* @__PURE__ */ __name(async (event) => {
       const parsedBody = isJsonContentType(event.request.headers.get("content-type")) ? await event.request.json().catch(() => void 0) : void 0;
       if (parsedBody && typeof parsedBody === "object" && "method" in parsedBody && parsedBody.method === "subscriptions/listen") {
         const requestId = "id" in parsedBody ? parsedBody.id : void 0;
@@ -85937,7 +87647,7 @@ data:
         eventByRequest.delete(event.request);
       }
     }, "POST");
-    GET19 = /* @__PURE__ */ __name(async () => new Response("Method not allowed", {
+    GET22 = /* @__PURE__ */ __name(async () => new Response("Method not allowed", {
       status: 405,
       headers: { Allow: "POST" }
     }), "GET");
@@ -85949,19 +87659,19 @@ data:
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/media/_server.ts.js
-var server_ts_exports50 = {};
-__export(server_ts_exports50, {
-  GET: () => GET20
+var server_ts_exports56 = {};
+__export(server_ts_exports56, {
+  GET: () => GET23
 });
-var GET20;
-var init_server_ts50 = __esm({
+var GET23;
+var init_server_ts56 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/media/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_post_list();
     init_require();
-    GET20 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
+    GET23 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -85978,19 +87688,19 @@ var init_server_ts50 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/media/public/_key_/_server.ts.js
-var server_ts_exports51 = {};
-__export(server_ts_exports51, {
-  GET: () => GET21
+var server_ts_exports57 = {};
+__export(server_ts_exports57, {
+  GET: () => GET24
 });
-var GET21;
-var init_server_ts51 = __esm({
+var GET24;
+var init_server_ts57 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/media/public/_key_/_server.ts.js"() {
     "use strict";
     init_client();
     init_http();
     init_media();
     init_public_media();
-    GET21 = /* @__PURE__ */ __name(async ({ params, url: url4, locals, request: request2 }) => {
+    GET24 = /* @__PURE__ */ __name(async ({ params, url: url4, locals, request: request2 }) => {
       try {
         const key = assertSafeStorageKey(params.key);
         const exp = Number(url4.searchParams.get("exp"));
@@ -86021,19 +87731,19 @@ var init_server_ts51 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/media/_key_/_server.ts.js
-var server_ts_exports52 = {};
-__export(server_ts_exports52, {
-  GET: () => GET22
+var server_ts_exports58 = {};
+__export(server_ts_exports58, {
+  GET: () => GET25
 });
-var GET22;
-var init_server_ts52 = __esm({
+var GET25;
+var init_server_ts58 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/media/_key_/_server.ts.js"() {
     "use strict";
     init_client();
     init_http();
     init_media();
     init_require();
-    GET22 = /* @__PURE__ */ __name(async ({ params, locals, request: request2, url: url4 }) => {
+    GET25 = /* @__PURE__ */ __name(async ({ params, locals, request: request2, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -86067,18 +87777,18 @@ var init_server_ts52 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/queue/_server.ts.js
-var server_ts_exports53 = {};
-__export(server_ts_exports53, {
-  GET: () => GET23
+var server_ts_exports59 = {};
+__export(server_ts_exports59, {
+  GET: () => GET26
 });
-var GET23;
-var init_server_ts53 = __esm({
+var GET26;
+var init_server_ts59 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/queue/_server.ts.js"() {
     "use strict";
     init_http();
     init_post_list();
     init_require();
-    GET23 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
+    GET26 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -86117,7 +87827,7 @@ function isFresh(cache2, now) {
   return age < (cache2.latest ? OK_TTL_MS : FAIL_TTL_MS);
 }
 async function checkForRelease(db, options2 = {}) {
-  const current = options2.current ?? "1.33.1";
+  const current = options2.current ?? "1.34.0";
   const now = options2.now ?? /* @__PURE__ */ new Date();
   const cached3 = parseCache(await readAppSetting(db, CACHE_KEY));
   const prereleases = await readOfferPrereleases(db);
@@ -86215,18 +87925,18 @@ var init_release = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/release/_server.ts.js
-var server_ts_exports54 = {};
-__export(server_ts_exports54, {
-  GET: () => GET24
+var server_ts_exports60 = {};
+__export(server_ts_exports60, {
+  GET: () => GET27
 });
-var GET24;
-var init_server_ts54 = __esm({
+var GET27;
+var init_server_ts60 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/release/_server.ts.js"() {
     "use strict";
     init_http();
     init_release();
     init_require();
-    GET24 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
+    GET27 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         requireUser(locals.user);
         requireScope(locals, "read");
@@ -86240,12 +87950,12 @@ var init_server_ts54 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/scheduler/health/_server.ts.js
-var server_ts_exports55 = {};
-__export(server_ts_exports55, {
-  GET: () => GET25
+var server_ts_exports61 = {};
+__export(server_ts_exports61, {
+  GET: () => GET28
 });
-var GET25;
-var init_server_ts55 = __esm({
+var GET28;
+var init_server_ts61 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/scheduler/health/_server.ts.js"() {
     "use strict";
     init_app_settings();
@@ -86253,7 +87963,7 @@ var init_server_ts55 = __esm({
     init_http();
     init_require();
     init_scheduler();
-    GET25 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET28 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireUser(locals.user);
         requireScope(locals, "read");
@@ -86277,18 +87987,18 @@ var init_server_ts55 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/scheduler/test/_server.ts.js
-var server_ts_exports56 = {};
-__export(server_ts_exports56, {
-  POST: () => POST31
+var server_ts_exports62 = {};
+__export(server_ts_exports62, {
+  POST: () => POST35
 });
-var POST31;
-var init_server_ts56 = __esm({
+var POST35;
+var init_server_ts62 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/scheduler/test/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_scheduler();
-    POST31 = /* @__PURE__ */ __name(async ({ locals }) => {
+    POST35 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireUser(locals.user);
         requireScope(locals, "write");
@@ -86310,20 +88020,20 @@ var init_server_ts56 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/scheduler/tick-token/_server.ts.js
-var server_ts_exports57 = {};
-__export(server_ts_exports57, {
+var server_ts_exports63 = {};
+__export(server_ts_exports63, {
   DELETE: () => DELETE11,
-  GET: () => GET26,
-  POST: () => POST32
+  GET: () => GET29,
+  POST: () => POST36
 });
-var GET26, POST32, DELETE11;
-var init_server_ts57 = __esm({
+var GET29, POST36, DELETE11;
+var init_server_ts63 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/scheduler/tick-token/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_tick_token();
-    GET26 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET29 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const status = await readTickToken(locals.db);
@@ -86332,7 +88042,7 @@ var init_server_ts57 = __esm({
         return handleError(err);
       }
     }, "GET");
-    POST32 = /* @__PURE__ */ __name(async ({ locals }) => {
+    POST36 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const { token, prefix, createdAt } = await rotateTickToken(locals.db);
@@ -86387,9 +88097,9 @@ var init_instance_name = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/settings/_server.ts.js
-var server_ts_exports58 = {};
-__export(server_ts_exports58, {
-  GET: () => GET27,
+var server_ts_exports64 = {};
+__export(server_ts_exports64, {
+  GET: () => GET30,
   PATCH: () => PATCH5
 });
 function normalizeDisplayName(input) {
@@ -86409,8 +88119,8 @@ function normalizeDisplayName(input) {
     name
   };
 }
-var GET27, SETTINGS_KEYS, PATCH5;
-var init_server_ts58 = __esm({
+var GET30, SETTINGS_KEYS, PATCH5;
+var init_server_ts64 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/settings/_server.ts.js"() {
     "use strict";
     init_client();
@@ -86421,7 +88131,7 @@ var init_server_ts58 = __esm({
     init_require();
     init_app_settings();
     init_release();
-    GET27 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET30 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -86490,8 +88200,8 @@ var init_server_ts58 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/settings/platform-apps/_platform_/_server.ts.js
-var server_ts_exports59 = {};
-__export(server_ts_exports59, {
+var server_ts_exports65 = {};
+__export(server_ts_exports65, {
   DELETE: () => DELETE12,
   PUT: () => PUT4
 });
@@ -86509,7 +88219,7 @@ function platformFrom(param) {
   return param && isOAuthPlatform(param) ? param : null;
 }
 var PUT4, DELETE12;
-var init_server_ts59 = __esm({
+var init_server_ts65 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/settings/platform-apps/_platform_/_server.ts.js"() {
     "use strict";
     init_platform_setup();
@@ -86553,12 +88263,12 @@ var init_server_ts59 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/targets/bulk/_server.ts.js
-var server_ts_exports60 = {};
-__export(server_ts_exports60, {
-  POST: () => POST33
+var server_ts_exports66 = {};
+__export(server_ts_exports66, {
+  POST: () => POST37
 });
-var POST33;
-var init_server_ts60 = __esm({
+var POST37;
+var init_server_ts66 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/targets/bulk/_server.ts.js"() {
     "use strict";
     init_client();
@@ -86568,7 +88278,7 @@ var init_server_ts60 = __esm({
     init_publish();
     init_publish_plan();
     init_require();
-    POST33 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST37 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -86873,18 +88583,18 @@ var init_server_ts60 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/targets/_id_/cancel/_server.ts.js
-var server_ts_exports61 = {};
-__export(server_ts_exports61, {
-  POST: () => POST34
+var server_ts_exports67 = {};
+__export(server_ts_exports67, {
+  POST: () => POST38
 });
-var POST34;
-var init_server_ts61 = __esm({
+var POST38;
+var init_server_ts67 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/targets/_id_/cancel/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_operations();
-    POST34 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    POST38 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -86897,18 +88607,18 @@ var init_server_ts61 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/targets/_id_/reschedule/_server.ts.js
-var server_ts_exports62 = {};
-__export(server_ts_exports62, {
-  POST: () => POST35
+var server_ts_exports68 = {};
+__export(server_ts_exports68, {
+  POST: () => POST39
 });
-var POST35;
-var init_server_ts62 = __esm({
+var POST39;
+var init_server_ts68 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/targets/_id_/reschedule/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_operations();
-    POST35 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST39 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -86922,18 +88632,18 @@ var init_server_ts62 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/targets/_id_/retry/_server.ts.js
-var server_ts_exports63 = {};
-__export(server_ts_exports63, {
-  POST: () => POST36
+var server_ts_exports69 = {};
+__export(server_ts_exports69, {
+  POST: () => POST40
 });
-var POST36;
-var init_server_ts63 = __esm({
+var POST40;
+var init_server_ts69 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/targets/_id_/retry/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_operations();
-    POST36 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    POST40 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -86946,19 +88656,19 @@ var init_server_ts63 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/update/_server.ts.js
-var server_ts_exports64 = {};
-__export(server_ts_exports64, {
-  GET: () => GET28
+var server_ts_exports70 = {};
+__export(server_ts_exports70, {
+  GET: () => GET31
 });
-var GET28;
-var init_server_ts64 = __esm({
+var GET31;
+var init_server_ts70 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/update/_server.ts.js"() {
     "use strict";
     init_github_update();
     init_http();
     init_require();
     init_saved_token();
-    GET28 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET31 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const [job, previous, target, savedToken] = await Promise.all([
@@ -86972,7 +88682,7 @@ var init_server_ts64 = __esm({
         const env3 = locals.bindings;
         const install = env3?.COGSEND_INSTALL === "button" ? "button" : "other";
         return ok({
-          version: "1.33.1",
+          version: "1.34.0",
           install,
           github: install === "button" ? githubUpdateTarget(env3?.COGSEND_REPO, env3?.COGSEND_BRANCH) : null,
           target,
@@ -86997,13 +88707,13 @@ var init_server_ts64 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/update/remember/_server.ts.js
-var server_ts_exports65 = {};
-__export(server_ts_exports65, {
+var server_ts_exports71 = {};
+__export(server_ts_exports71, {
   DELETE: () => DELETE13,
-  POST: () => POST37
+  POST: () => POST41
 });
-var POST37, DELETE13;
-var init_server_ts65 = __esm({
+var POST41, DELETE13;
+var init_server_ts71 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/update/remember/_server.ts.js"() {
     "use strict";
     init_auth_gate();
@@ -87012,7 +88722,7 @@ var init_server_ts65 = __esm({
     init_rate_limit();
     init_require();
     init_saved_token();
-    POST37 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST41 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => null);
@@ -87042,12 +88752,12 @@ var init_server_ts65 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/update/unlock/_server.ts.js
-var server_ts_exports66 = {};
-__export(server_ts_exports66, {
-  POST: () => POST38
+var server_ts_exports72 = {};
+__export(server_ts_exports72, {
+  POST: () => POST42
 });
-var POST38;
-var init_server_ts66 = __esm({
+var POST42;
+var init_server_ts72 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/update/unlock/_server.ts.js"() {
     "use strict";
     init_auth_gate();
@@ -87056,7 +88766,7 @@ var init_server_ts66 = __esm({
     init_rate_limit();
     init_require();
     init_saved_token();
-    POST38 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST42 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => null);
@@ -87076,9 +88786,9 @@ var init_server_ts66 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/update/_step_/_server.ts.js
-var server_ts_exports67 = {};
-__export(server_ts_exports67, {
-  POST: () => POST39
+var server_ts_exports73 = {};
+__export(server_ts_exports73, {
+  POST: () => POST43
 });
 function cloudflareApi(token, { fetchImpl = fetch, budget } = {}) {
   const scrub = /* @__PURE__ */ __name((text3) => token ? text3.split(token).join("[token]") : text3, "scrub");
@@ -87183,7 +88893,7 @@ function updaterContext(event, token, overrides = {}) {
     budget: event.locals.budget,
     host: event.url.host,
     runningVersionId: env3?.CF_VERSION_METADATA?.id ?? null,
-    currentVersion: "1.33.1"
+    currentVersion: "1.34.0"
   };
 }
 async function download(ctx, url4) {
@@ -87572,8 +89282,8 @@ async function dropJob(ctx, job) {
   await ctx.store.delete(stagedKeys(job.version)).catch(() => void 0);
   await clearJob(ctx.db);
 }
-var API_BASE, CloudflareApiError, UpdateError, TAG, decodeBase64, stagedKey, stagedKeys, STEPS, POST39;
-var init_server_ts67 = __esm({
+var API_BASE, CloudflareApiError, UpdateError, TAG, decodeBase64, stagedKey, stagedKeys, STEPS, POST43;
+var init_server_ts73 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/update/_step_/_server.ts.js"() {
     "use strict";
     init_http();
@@ -87650,7 +89360,7 @@ var init_server_ts67 = __esm({
       rollback: /* @__PURE__ */ __name((ctx) => stepRollback(ctx), "rollback"),
       abort: /* @__PURE__ */ __name((ctx) => stepAbort(ctx), "abort")
     };
-    POST39 = /* @__PURE__ */ __name(async (event) => {
+    POST43 = /* @__PURE__ */ __name(async (event) => {
       try {
         requireSession(event.locals.user, event.locals.authMethod);
         const run3 = Object.hasOwn(STEPS, event.params.step) ? STEPS[event.params.step] : null;
@@ -87674,18 +89384,18 @@ var init_server_ts67 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/validate/_server.ts.js
-var server_ts_exports68 = {};
-__export(server_ts_exports68, {
-  POST: () => POST40
+var server_ts_exports74 = {};
+__export(server_ts_exports74, {
+  POST: () => POST44
 });
-var POST40;
-var init_server_ts68 = __esm({
+var POST44;
+var init_server_ts74 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/validate/_server.ts.js"() {
     "use strict";
     init_http();
     init_operations();
     init_require();
-    POST40 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST44 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         requireUser(locals.user);
         requireScope(locals, "read");
@@ -87700,19 +89410,19 @@ var init_server_ts68 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/p/_token_/media/_key_/_server.ts.js
-var server_ts_exports69 = {};
-__export(server_ts_exports69, {
-  GET: () => GET29
+var server_ts_exports75 = {};
+__export(server_ts_exports75, {
+  GET: () => GET32
 });
-var SHARED_MEDIA_CACHE, GET29;
-var init_server_ts69 = __esm({
+var SHARED_MEDIA_CACHE, GET32;
+var init_server_ts75 = __esm({
   ".svelte-kit/output/server/entries/endpoints/p/_token_/media/_key_/_server.ts.js"() {
     "use strict";
     init_draft_shares();
     init_http();
     init_media();
     SHARED_MEDIA_CACHE = "private, max-age=300";
-    GET29 = /* @__PURE__ */ __name(async ({ params, locals, request: request2, url: url4 }) => {
+    GET32 = /* @__PURE__ */ __name(async ({ params, locals, request: request2, url: url4 }) => {
       try {
         const key = assertSafeStorageKey(params.key);
         const media = await resolveSharedMedia(locals.db, locals.env.APP_ENCRYPTION_KEY, params.token, key);
@@ -87784,7 +89494,7 @@ var manifest2 = (() => {
     app_path: "_app",
     assets: /* @__PURE__ */ new Set(["apple-touch-icon.png", "robots.txt"]),
     mime_types: { ".png": "image/png", ".txt": "text/plain" },
-    client: { start: "_app/immutable/entry/start.BNyF8bgk.js", app: "_app/immutable/entry/app.BtwcTa-D.js", imports: ["_app/immutable/entry/start.BNyF8bgk.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BbjEIPVM.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/app.BtwcTa-D.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
+    client: { start: "_app/immutable/entry/start.BNyF8bgk.js", app: "_app/immutable/entry/app.pkIO8Lea.js", imports: ["_app/immutable/entry/start.BNyF8bgk.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BbjEIPVM.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/app.pkIO8Lea.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
     nodes: [
       __memo(() => Promise.resolve().then(() => (init__(), __exports))),
       __memo(() => Promise.resolve().then(() => (init__2(), __exports2))),
@@ -87916,389 +89626,431 @@ var manifest2 = (() => {
         endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts13(), server_ts_exports13)))
       },
       {
+        id: "/api/connections/facebook",
+        pattern: /^\/api\/connections\/facebook\/?$/,
+        params: [],
+        page: null,
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts14(), server_ts_exports14)))
+      },
+      {
+        id: "/api/connections/facebook/callback",
+        pattern: /^\/api\/connections\/facebook\/callback\/?$/,
+        params: [],
+        page: null,
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts15(), server_ts_exports15)))
+      },
+      {
+        id: "/api/connections/facebook/pages",
+        pattern: /^\/api\/connections\/facebook\/pages\/?$/,
+        params: [],
+        page: null,
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts16(), server_ts_exports16)))
+      },
+      {
         id: "/api/connections/instagram",
         pattern: /^\/api\/connections\/instagram\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts14(), server_ts_exports14)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts17(), server_ts_exports17)))
       },
       {
         id: "/api/connections/instagram/callback",
         pattern: /^\/api\/connections\/instagram\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts15(), server_ts_exports15)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts18(), server_ts_exports18)))
       },
       {
         id: "/api/connections/linkedin",
         pattern: /^\/api\/connections\/linkedin\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts16(), server_ts_exports16)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts19(), server_ts_exports19)))
       },
       {
         id: "/api/connections/linkedin/callback",
         pattern: /^\/api\/connections\/linkedin\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts17(), server_ts_exports17)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts20(), server_ts_exports20)))
       },
       {
         id: "/api/connections/mastodon",
         pattern: /^\/api\/connections\/mastodon\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts18(), server_ts_exports18)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts21(), server_ts_exports21)))
       },
       {
         id: "/api/connections/mastodon/callback",
         pattern: /^\/api\/connections\/mastodon\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts19(), server_ts_exports19)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts22(), server_ts_exports22)))
+      },
+      {
+        id: "/api/connections/telegram",
+        pattern: /^\/api\/connections\/telegram\/?$/,
+        params: [],
+        page: null,
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts23(), server_ts_exports23)))
       },
       {
         id: "/api/connections/threads",
         pattern: /^\/api\/connections\/threads\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts20(), server_ts_exports20)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts24(), server_ts_exports24)))
       },
       {
         id: "/api/connections/threads/callback",
         pattern: /^\/api\/connections\/threads\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts21(), server_ts_exports21)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts25(), server_ts_exports25)))
       },
       {
         id: "/api/connections/x",
         pattern: /^\/api\/connections\/x\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts22(), server_ts_exports22)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts26(), server_ts_exports26)))
       },
       {
         id: "/api/connections/x/callback",
         pattern: /^\/api\/connections\/x\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts23(), server_ts_exports23)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts27(), server_ts_exports27)))
+      },
+      {
+        id: "/api/connections/youtube",
+        pattern: /^\/api\/connections\/youtube\/?$/,
+        params: [],
+        page: null,
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts28(), server_ts_exports28)))
+      },
+      {
+        id: "/api/connections/youtube/callback",
+        pattern: /^\/api\/connections\/youtube\/callback\/?$/,
+        params: [],
+        page: null,
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts29(), server_ts_exports29)))
       },
       {
         id: "/api/connections/zernio/accounts",
         pattern: /^\/api\/connections\/zernio\/accounts\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts24(), server_ts_exports24)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts30(), server_ts_exports30)))
       },
       {
         id: "/api/connections/zernio/callback",
         pattern: /^\/api\/connections\/zernio\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts25(), server_ts_exports25)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts31(), server_ts_exports31)))
       },
       {
         id: "/api/connections/zernio/connect",
         pattern: /^\/api\/connections\/zernio\/connect\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts26(), server_ts_exports26)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts32(), server_ts_exports32)))
       },
       {
         id: "/api/connections/zernio/import",
         pattern: /^\/api\/connections\/zernio\/import\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts27(), server_ts_exports27)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts33(), server_ts_exports33)))
       },
       {
         id: "/api/connections/[id]",
         pattern: /^\/api\/connections\/([^/]+?)\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts28(), server_ts_exports28)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts34(), server_ts_exports34)))
       },
       {
         id: "/api/connections/[id]/verify",
         pattern: /^\/api\/connections\/([^/]+?)\/verify\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts29(), server_ts_exports29)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts35(), server_ts_exports35)))
       },
       {
         id: "/api/drafts",
         pattern: /^\/api\/drafts\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts30(), server_ts_exports30)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts36(), server_ts_exports36)))
       },
       {
         id: "/api/drafts/[id]",
         pattern: /^\/api\/drafts\/([^/]+?)\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts31(), server_ts_exports31)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts37(), server_ts_exports37)))
       },
       {
         id: "/api/drafts/[id]/duplicate",
         pattern: /^\/api\/drafts\/([^/]+?)\/duplicate\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts32(), server_ts_exports32)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts38(), server_ts_exports38)))
       },
       {
         id: "/api/drafts/[id]/media",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts33(), server_ts_exports33)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts39(), server_ts_exports39)))
       },
       {
         id: "/api/drafts/[id]/media/cover",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/cover\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts34(), server_ts_exports34)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts40(), server_ts_exports40)))
       },
       {
         id: "/api/drafts/[id]/media/reuse",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/reuse\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts35(), server_ts_exports35)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts41(), server_ts_exports41)))
       },
       {
         id: "/api/drafts/[id]/media/uploads",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/uploads\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts36(), server_ts_exports36)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts42(), server_ts_exports42)))
       },
       {
         id: "/api/drafts/[id]/media/uploads/complete",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/uploads\/complete\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts37(), server_ts_exports37)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts43(), server_ts_exports43)))
       },
       {
         id: "/api/drafts/[id]/media/uploads/part",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/uploads\/part\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts38(), server_ts_exports38)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts44(), server_ts_exports44)))
       },
       {
         id: "/api/drafts/[id]/publish",
         pattern: /^\/api\/drafts\/([^/]+?)\/publish\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts39(), server_ts_exports39)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts45(), server_ts_exports45)))
       },
       {
         id: "/api/drafts/[id]/schedule",
         pattern: /^\/api\/drafts\/([^/]+?)\/schedule\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts40(), server_ts_exports40)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts46(), server_ts_exports46)))
       },
       {
         id: "/api/drafts/[id]/share",
         pattern: /^\/api\/drafts\/([^/]+?)\/share\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts41(), server_ts_exports41)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts47(), server_ts_exports47)))
       },
       {
         id: "/api/drafts/[id]/variants",
         pattern: /^\/api\/drafts\/([^/]+?)\/variants\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts42(), server_ts_exports42)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts48(), server_ts_exports48)))
       },
       {
         id: "/api/health",
         pattern: /^\/api\/health\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts43(), server_ts_exports43)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts49(), server_ts_exports49)))
       },
       {
         id: "/api/insights",
         pattern: /^\/api\/insights\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts44(), server_ts_exports44)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts50(), server_ts_exports50)))
       },
       {
         id: "/api/internal/publish",
         pattern: /^\/api\/internal\/publish\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts45(), server_ts_exports45)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts51(), server_ts_exports51)))
       },
       {
         id: "/api/internal/tick",
         pattern: /^\/api\/internal\/tick\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts46(), server_ts_exports46)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts52(), server_ts_exports52)))
       },
       {
         id: "/api/key",
         pattern: /^\/api\/key\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts47(), server_ts_exports47)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts53(), server_ts_exports53)))
       },
       {
         id: "/api/link-preview",
         pattern: /^\/api\/link-preview\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts48(), server_ts_exports48)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts54(), server_ts_exports54)))
       },
       {
         id: "/api/mcp",
         pattern: /^\/api\/mcp\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts49(), server_ts_exports49)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts55(), server_ts_exports55)))
       },
       {
         id: "/api/media",
         pattern: /^\/api\/media\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts50(), server_ts_exports50)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts56(), server_ts_exports56)))
       },
       {
         id: "/api/media/public/[key]",
         pattern: /^\/api\/media\/public\/([^/]+?)\/?$/,
         params: [{ "name": "key", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts51(), server_ts_exports51)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts57(), server_ts_exports57)))
       },
       {
         id: "/api/media/[key]",
         pattern: /^\/api\/media\/([^/]+?)\/?$/,
         params: [{ "name": "key", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts52(), server_ts_exports52)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts58(), server_ts_exports58)))
       },
       {
         id: "/api/queue",
         pattern: /^\/api\/queue\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts53(), server_ts_exports53)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts59(), server_ts_exports59)))
       },
       {
         id: "/api/release",
         pattern: /^\/api\/release\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts54(), server_ts_exports54)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts60(), server_ts_exports60)))
       },
       {
         id: "/api/scheduler/health",
         pattern: /^\/api\/scheduler\/health\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts55(), server_ts_exports55)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts61(), server_ts_exports61)))
       },
       {
         id: "/api/scheduler/test",
         pattern: /^\/api\/scheduler\/test\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts56(), server_ts_exports56)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts62(), server_ts_exports62)))
       },
       {
         id: "/api/scheduler/tick-token",
         pattern: /^\/api\/scheduler\/tick-token\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts57(), server_ts_exports57)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts63(), server_ts_exports63)))
       },
       {
         id: "/api/settings",
         pattern: /^\/api\/settings\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts58(), server_ts_exports58)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts64(), server_ts_exports64)))
       },
       {
         id: "/api/settings/platform-apps/[platform]",
         pattern: /^\/api\/settings\/platform-apps\/([^/]+?)\/?$/,
         params: [{ "name": "platform", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts59(), server_ts_exports59)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts65(), server_ts_exports65)))
       },
       {
         id: "/api/targets/bulk",
         pattern: /^\/api\/targets\/bulk\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts60(), server_ts_exports60)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts66(), server_ts_exports66)))
       },
       {
         id: "/api/targets/[id]/cancel",
         pattern: /^\/api\/targets\/([^/]+?)\/cancel\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts61(), server_ts_exports61)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts67(), server_ts_exports67)))
       },
       {
         id: "/api/targets/[id]/reschedule",
         pattern: /^\/api\/targets\/([^/]+?)\/reschedule\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts62(), server_ts_exports62)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts68(), server_ts_exports68)))
       },
       {
         id: "/api/targets/[id]/retry",
         pattern: /^\/api\/targets\/([^/]+?)\/retry\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts63(), server_ts_exports63)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts69(), server_ts_exports69)))
       },
       {
         id: "/api/update",
         pattern: /^\/api\/update\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts64(), server_ts_exports64)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts70(), server_ts_exports70)))
       },
       {
         id: "/api/update/remember",
         pattern: /^\/api\/update\/remember\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts65(), server_ts_exports65)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts71(), server_ts_exports71)))
       },
       {
         id: "/api/update/unlock",
         pattern: /^\/api\/update\/unlock\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts66(), server_ts_exports66)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts72(), server_ts_exports72)))
       },
       {
         id: "/api/update/[step]",
         pattern: /^\/api\/update\/([^/]+?)\/?$/,
         params: [{ "name": "step", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts67(), server_ts_exports67)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts73(), server_ts_exports73)))
       },
       {
         id: "/api/validate",
         pattern: /^\/api\/validate\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts68(), server_ts_exports68)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts74(), server_ts_exports74)))
       },
       {
         id: "/compose",
@@ -88375,7 +90127,7 @@ var manifest2 = (() => {
         pattern: /^\/p\/([^/]+?)\/media\/([^/]+?)\/?$/,
         params: [{ "name": "token", "optional": false, "rest": false, "chained": false }, { "name": "key", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts69(), server_ts_exports69)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts75(), server_ts_exports75)))
       },
       {
         id: "/settings",
