@@ -6949,21 +6949,22 @@ var init_auth = __esm({
 
 // .svelte-kit/output/server/chunks/links.js
 function cleanUrl(raw) {
-  let s2 = raw;
+  let opens = 0;
+  let closes = 0;
+  for (const c of raw) if (c === "(") opens++;
+  else if (c === ")") closes++;
+  let end = raw.length;
   for (; ; ) {
-    const trimmed = s2.replace(TRAILING_PUNCT_RE, "");
-    if (trimmed !== s2) {
-      s2 = trimmed;
+    if (end > 0 && TRAILING_PUNCT.has(raw[end - 1])) {
+      end--;
       continue;
     }
-    if (s2.endsWith(")")) {
-      const opens = (s2.match(/\(/g) || []).length;
-      if ((s2.match(/\)/g) || []).length > opens) {
-        s2 = s2.slice(0, -1);
-        continue;
-      }
+    if (end > 0 && raw[end - 1] === ")" && closes > opens) {
+      end--;
+      closes--;
+      continue;
     }
-    return s2;
+    return raw.slice(0, end);
   }
 }
 function extractUrls(text3) {
@@ -6991,12 +6992,12 @@ function safeHttpUrl(value) {
     return null;
   }
 }
-var URL_RE, TRAILING_PUNCT_RE;
+var URL_RE, TRAILING_PUNCT;
 var init_links = __esm({
   ".svelte-kit/output/server/chunks/links.js"() {
     "use strict";
     URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
-    TRAILING_PUNCT_RE = /[.,;:!?'\]"'`]+$/;
+    TRAILING_PUNCT = /* @__PURE__ */ new Set([...".,;:!?']\"'`"]);
     __name(cleanUrl, "cleanUrl");
     __name(extractUrls, "extractUrls");
     __name(extractFirstUrl, "extractFirstUrl");
@@ -7191,17 +7192,31 @@ function isValidDomain(domain) {
   return TLD_SET.has(domain.slice(dot + 1));
 }
 function trimLinkEnd(text3, start, end) {
+  let opens = 0;
+  let closes = 0;
+  for (let i = start; i < end; i++) if (text3[i] === "(") opens++;
+  else if (text3[i] === ")") closes++;
   for (; ; ) {
     let next = end;
     while (next > start && /[.,;:!?"'”’]/.test(text3[next - 1])) next--;
-    if (next > start && text3[next - 1] === ")") {
-      const link = text3.slice(start, next);
-      const opens = link.split("(").length - 1;
-      if (link.split(")").length - 1 > opens) next--;
+    if (next > start && text3[next - 1] === ")" && closes > opens) {
+      next--;
+      closes--;
     }
     if (next === end) return end;
     end = next;
   }
+}
+function trimTrailing(text3, drop) {
+  let end = text3.length;
+  while (end > 0) {
+    const low = text3.charCodeAt(end - 1);
+    const high = end > 1 ? text3.charCodeAt(end - 2) : 0;
+    const width = low >= 56320 && low <= 57343 && high >= 55296 && high <= 56319 ? 2 : 1;
+    if (!drop(text3.slice(end - width, end))) break;
+    end -= width;
+  }
+  return text3.slice(0, end);
 }
 function graphemeLength(text3) {
   try {
@@ -7213,7 +7228,16 @@ function graphemeLength(text3) {
 function findRichText(text3) {
   if (!text3) return [];
   const found = [];
-  const free2 = /* @__PURE__ */ __name((range) => !found.some((e) => overlaps(e, range)), "free");
+  let earlier = [];
+  let cursor = 0;
+  const nextPass = /* @__PURE__ */ __name(() => {
+    earlier = [...found].sort((a, b) => a.start - b.start);
+    cursor = 0;
+  }, "nextPass");
+  const free2 = /* @__PURE__ */ __name((range) => {
+    while (cursor < earlier.length && earlier[cursor].end <= range.start) cursor++;
+    return cursor >= earlier.length || !overlaps(earlier[cursor], range);
+  }, "free");
   for (const match of text3.matchAll(HTTP_LINK_RE)) {
     const start = match.index;
     const end = trimLinkEnd(text3, start, start + match[0].length);
@@ -7225,6 +7249,7 @@ function findRichText(text3) {
       bare: false
     });
   }
+  nextPass();
   for (const match of text3.matchAll(BARE_LINK_RE)) {
     const domain = match[2];
     const start = match.index + match[1].length;
@@ -7242,8 +7267,9 @@ function findRichText(text3) {
       bare: true
     });
   }
+  nextPass();
   for (const match of text3.matchAll(MENTION_RE)) {
-    const handle2 = match[2].replace(/[.-]+$/, "");
+    const handle2 = trimTrailing(match[2], (c) => c === "." || c === "-");
     if (!isValidDomain(handle2)) continue;
     const start = match.index + match[1].length;
     const range = {
@@ -7257,10 +7283,11 @@ function findRichText(text3) {
       handle: handle2.toLowerCase()
     });
   }
+  nextPass();
   for (const match of text3.matchAll(TAG_RE)) {
     const raw = match[2];
     if (!raw) continue;
-    const tag = raw.trim().replace(TRAILING_PUNCT_RE2, "");
+    const tag = trimTrailing(raw.trim(), (c) => PUNCT_RE.test(c));
     if (!tag || tag.length > TAG_MAX_GRAPHEMES && graphemeLength(tag) > TAG_MAX_GRAPHEMES) continue;
     const start = match.index + match[1].length;
     const range = {
@@ -7299,6 +7326,7 @@ function longestBlueskyLinkStyle(styles) {
 function blueskyRichText(text3, { links, mentions }) {
   const facets = [];
   let out = "";
+  let outBytes = 0;
   let last2 = 0;
   for (const entity of findRichText(text3)) {
     let feature;
@@ -7320,13 +7348,14 @@ function blueskyRichText(text3, { links, mentions }) {
     }
     const typed = text3.slice(entity.start, entity.end);
     const shown = entity.type === "link" && !entity.bare && links !== "full" ? shortenBlueskyUrl(entity.uri, links) : typed;
-    out += text3.slice(last2, entity.start);
-    const byteStart = utf8ByteLength(out);
-    out += shown;
+    const between2 = text3.slice(last2, entity.start);
+    out += between2 + shown;
+    const byteStart = outBytes + utf8ByteLength(between2);
+    outBytes = byteStart + utf8ByteLength(shown);
     facets.push({
       index: {
         byteStart,
-        byteEnd: byteStart + utf8ByteLength(shown)
+        byteEnd: outBytes
       },
       features: [feature]
     });
@@ -7418,17 +7447,18 @@ function validateMastodonText(text3, maxChars = 500) {
 }
 function countThreadsLinks(text3) {
   const links = text3.match(/https?:\/\/[^\s]+/gi) ?? [];
-  return new Set(links.map((l) => l.replace(/[.,);:!?]+$/, "").toLowerCase())).size;
+  const trailing = /* @__PURE__ */ new Set([...".,);:!?"]);
+  return new Set(links.map((l) => trimTrailing(l, (c) => trailing.has(c)).toLowerCase())).size;
 }
 function mostThreadsLinksInAPost(body) {
-  return Math.max(0, ...splitThreadSegments(body).map(countThreadsLinks));
+  return splitThreadSegments(body).reduce((most, s2) => Math.max(most, countThreadsLinks(s2)), 0);
 }
 function countCashtags(text3) {
   const found = text3.match(/\$[A-Za-z]{1,6}\b/g) || [];
   return new Set(found.map((t) => t.toUpperCase())).size;
 }
 function mostCashtagsInAPost(body) {
-  return Math.max(0, ...splitThreadSegments(body).map(countCashtags));
+  return splitThreadSegments(body).reduce((most, s2) => Math.max(most, countCashtags(s2)), 0);
 }
 function validateLinkedinText(text3, maxChars = LINKEDIN_MAX_CHARS) {
   const length = countGraphemes(text3);
@@ -7517,9 +7547,12 @@ function xWeightedLength(text3) {
       weight: /* @__PURE__ */ __name(() => 23, "weight")
     });
   }
+  const schemed = links.length;
+  let cursor = 0;
   for (const entity of findRichText(normalized)) {
     if (entity.type !== "link" || !entity.bare) continue;
-    if (links.some((l) => entity.start < l.end && l.start < entity.end)) continue;
+    while (cursor < schemed && links[cursor].end <= entity.start) cursor++;
+    if (cursor < schemed && links[cursor].start < entity.end) continue;
     links.push({
       start: entity.start,
       end: entity.end,
@@ -7581,7 +7614,7 @@ function xLimitFor(meta) {
 function storedXLimit(value) {
   return typeof value === "number" && value >= 280 && value <= 25e3 ? Math.floor(value) : 280;
 }
-var ZERNIO_API_BASE, ZERNIO_PENDING_MARKER, TO_ZERNIO, FROM_ZERNIO, TLD_SET, HTTP_LINK_RE, BARE_LINK_RE, MENTION_RE, TAG_RE, TRAILING_PUNCT_RE2, TAG_MAX_GRAPHEMES, overlaps, X_CASHTAG_MESSAGE, LINKEDIN_MAX_CHARS, INSTAGRAM_MAX_CHARS, FACEBOOK_MAX_CHARS, YOUTUBE_MAX_CHARS, TELEGRAM_MAX_CHARS, TELEGRAM_MAX_CAPTION_CHARS, EMOJI_GRAPHEME_RE, X_LIGHT_RANGES, EMOJI, xSegmenter, X_LONG_POST_MAX, X_FOLD;
+var ZERNIO_API_BASE, ZERNIO_PENDING_MARKER, TO_ZERNIO, FROM_ZERNIO, TLD_SET, HTTP_LINK_RE, BARE_LINK_RE, MENTION_RE, TAG_RE, PUNCT_RE, TAG_MAX_GRAPHEMES, overlaps, X_CASHTAG_MESSAGE, LINKEDIN_MAX_CHARS, INSTAGRAM_MAX_CHARS, FACEBOOK_MAX_CHARS, YOUTUBE_MAX_CHARS, TELEGRAM_MAX_CHARS, TELEGRAM_MAX_CAPTION_CHARS, EMOJI_GRAPHEME_RE, X_LIGHT_RANGES, EMOJI, xSegmenter, X_LONG_POST_MAX, X_FOLD;
 var init_x_limits = __esm({
   ".svelte-kit/output/server/chunks/x-limits.js"() {
     "use strict";
@@ -7609,10 +7642,11 @@ var init_x_limits = __esm({
     BARE_LINK_RE = /(^|\s|\()((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)(\S*)/gi;
     MENTION_RE = /(^|\s|\()@([a-zA-Z0-9.-]+)\b/g;
     TAG_RE = /(^|\s)[#\uFF03]((?!\uFE0F)[^\s\u00AD\u2060\u200A\u200B\u200C\u200D\u20E2]*[^\d\s\p{P}\u00AD\u2060\u200A\u200B\u200C\u200D\u20E2]+[^\s\u00AD\u2060\u200A\u200B\u200C\u200D\u20E2]*)?/gu;
-    TRAILING_PUNCT_RE2 = /\p{P}+$/u;
+    PUNCT_RE = /^\p{P}$/u;
     TAG_MAX_GRAPHEMES = 64;
     __name(isValidDomain, "isValidDomain");
     __name(trimLinkEnd, "trimLinkEnd");
+    __name(trimTrailing, "trimTrailing");
     __name(graphemeLength, "graphemeLength");
     overlaps = /* @__PURE__ */ __name((a, b) => a.start < b.end && b.start < a.end, "overlaps");
     __name(findRichText, "findRichText");
@@ -7707,7 +7741,7 @@ var init_due_jobs = __esm({
   }
 });
 
-// .svelte-kit/output/server/chunks/threads-error.js
+// .svelte-kit/output/server/chunks/human-error.js
 function formatThreadsMetaMarker(code, subcode) {
   return subcode !== void 0 ? ` [meta ${code}.${subcode}]` : ` [meta ${code}]`;
 }
@@ -7733,10 +7767,53 @@ function isThreadsAuthFailure(message) {
 function isThreadsMediaFetchFailure(message) {
   return /media download has failed|could not be fetched from this uri|media could not be fetched|\[meta \d+\.(?:2207052|4279004|4279009)\]/i.test(message);
 }
-var THREADS_META_AUTH_CODES, MARKER_PATTERN, THREADS_MARKER, PERMISSION_TEXT;
-var init_threads_error = __esm({
-  ".svelte-kit/output/server/chunks/threads-error.js"() {
+function humanizedCause(raw) {
+  if (!raw) return null;
+  const s2 = raw.toLowerCase();
+  const oauthCode = OAUTH_CALLBACK_ERRORS[s2.trim()];
+  if (oauthCode) return oauthCode;
+  if (s2.includes("401") || s2.includes("unauthorized") || s2.includes("invalid credentials") || s2.includes("createsession failed") || s2.includes("need reconnect")) return "Account needs reconnect \u2014 password or token expired";
+  if (s2.includes("403") || s2.includes("forbidden")) return "The platform refused this post (permissions or policy)";
+  if (s2.startsWith("instagram")) {
+    if (isThreadsAuthFailure(s2)) return "Instagram refused with a permissions error \u2014 reconnect the account and retry";
+    if (isThreadsMediaFetchFailure(s2)) return "Instagram could not download the image \u2014 retry to publish it";
+  }
+  if (s2.startsWith("facebook")) {
+    if (isThreadsAuthFailure(s2)) return "Facebook refused with a permissions error \u2014 reconnect the account and retry";
+  }
+  if (isThreadsAuthFailure(s2)) return "Threads refused with a permissions error \u2014 reconnect the account and retry";
+  if (isThreadsMediaFetchFailure(s2)) return "Threads could not download the image \u2014 retry to publish it";
+  if (/threads (container|publish) failed \(4(?!29)\d/.test(s2)) return "Threads could not create this post \u2014 check the post and the app setup, then retry";
+  if (s2.includes("429") || s2.includes("rate limit")) return "Rate limited \u2014 try again in a minute";
+  if (s2.includes("already publishing")) return "Already publishing \u2014 wait for it to finish, then try again";
+  if (s2.includes("already published")) return "Already published to this account";
+  if (s2.includes("already scheduled")) return "Already scheduled \u2014 cancel or reschedule from Posts";
+  if (s2.includes("scheduler") || s2.includes("redis") || s2.includes("queue")) return "Scheduler is delayed \u2014 scheduled posts will send on the next tick";
+  if (s2.includes("timeout") || s2.includes("timed out")) return "Took too long to answer \u2014 try again";
+  if (/(?:\(503\)|\b503\b.*(?:service unavailable|<!doctype|<html))/.test(s2)) return "Platform is temporarily unavailable (503) \u2014 try again in a moment";
+  if (/(?:\(502\)|\b502\b.*(?:bad gateway|<!doctype|<html))/.test(s2)) return "Platform returned a gateway error (502) \u2014 try again in a moment";
+  if (/(?:\(504\)|\b504\b.*(?:gateway timeout|<!doctype|<html))/.test(s2)) return "Platform timed out (504) \u2014 try again in a moment";
+  if (s2.includes("econnrefused") || s2.includes("fetch failed") || s2.includes("enotfound")) return "Could not reach the network \u2014 check connection and try again";
+  if (s2.includes("instance host") || s2.includes("host not allowed")) return "That instance URL isn\u2019t allowed";
+  return null;
+}
+function humanizeError(raw) {
+  if (!raw) return "Something went wrong";
+  return humanizedCause(raw) ?? truncate(stripHtmlTail(raw));
+}
+function stripHtmlTail(raw) {
+  const htmlAt = raw.search(/<!doctype\s+html\b|<html[\s>]/i);
+  if (htmlAt === -1) return raw;
+  return raw.slice(0, htmlAt).replace(/[:\s-]+$/, "").trim() || "Platform returned an unexpected error page \u2014 try again";
+}
+function truncate(raw) {
+  return raw.length > 180 ? raw.slice(0, 177) + "\u2026" : raw;
+}
+var OAUTH_PENDING_TTL_MS, THREADS_META_AUTH_CODES, MARKER_PATTERN, THREADS_MARKER, PERMISSION_TEXT, OAUTH_CALLBACK_ERRORS;
+var init_human_error = __esm({
+  ".svelte-kit/output/server/chunks/human-error.js"() {
     "use strict";
+    OAUTH_PENDING_TTL_MS = 18e5;
     THREADS_META_AUTH_CODES = [190, 200];
     MARKER_PATTERN = /\[meta (\d+)(?:\.(\d+))?\]/;
     THREADS_MARKER = /threads/i;
@@ -7746,14 +7823,26 @@ var init_threads_error = __esm({
     __name(hasThreadsPermissionText, "hasThreadsPermissionText");
     __name(isThreadsAuthFailure, "isThreadsAuthFailure");
     __name(isThreadsMediaFetchFailure, "isThreadsMediaFetchFailure");
+    OAUTH_CALLBACK_ERRORS = {
+      oauth_expired: `That connect attempt expired \u2014 a connect link is good for 30 minutes. Press Connect account and try again.`,
+      missing_code: "The provider did not send an authorization code back. Start the connection again.",
+      oauth_failed: "Could not finish connecting \u2014 try again.",
+      access_denied: "The connection was cancelled on the provider\u2019s page, so nothing was connected."
+    };
+    __name(humanizedCause, "humanizedCause");
+    __name(humanizeError, "humanizeError");
+    __name(stripHtmlTail, "stripHtmlTail");
+    __name(truncate, "truncate");
   }
 });
 
 // .svelte-kit/output/server/chunks/media-limits.js
 function looksLikeMp4(bytes2) {
   if (bytes2.length < 12 || bytes2[4] !== 102 || bytes2[5] !== 116 || bytes2[6] !== 121 || bytes2[7] !== 112) return false;
-  const major = String.fromCharCode(bytes2[8], bytes2[9], bytes2[10], bytes2[11]);
-  return !NON_MP4_BRANDS.has(major);
+  return isMp4Brand(String.fromCharCode(bytes2[8], bytes2[9], bytes2[10], bytes2[11]));
+}
+function isMp4Brand(brand) {
+  return !NON_MP4_BRANDS.has(brand);
 }
 function validateVideoUpload(input) {
   if ((input.mime || "").toLowerCase().split(";")[0].trim() !== "video/mp4") return {
@@ -7942,6 +8031,7 @@ var init_media_limits = __esm({
       "3g2a"
     ]);
     __name(looksLikeMp4, "looksLikeMp4");
+    __name(isMp4Brand, "isMp4Brand");
     __name(validateVideoUpload, "validateVideoUpload");
     PNG = [
       137,
@@ -8024,7 +8114,7 @@ function fourcc(b, o) {
 function children(b, start, end) {
   const out = [];
   let o = start;
-  while (o + 8 <= end) {
+  while (o + 8 <= end && out.length < MAX_CHILD_BOXES) {
     let size = u32(b, o);
     const type = fourcc(b, o + 4);
     let header = 8;
@@ -8123,7 +8213,7 @@ function readMoov(moov2) {
   const mvhd2 = child(moov2, root, "mvhd");
   const movie = mvhd2 ? timing(moov2, mvhd2) : null;
   let durationMs = movie && movie.timescale > 0 ? Math.round(movie.duration / movie.timescale * 1e3) : 0;
-  if (!durationMs) durationMs = Math.max(0, ...tracks.map((t) => t.durationMs));
+  if (!durationMs) durationMs = tracks.reduce((most, t) => Math.max(most, t.durationMs), 0);
   return {
     durationMs,
     width: video?.width || null,
@@ -8178,12 +8268,13 @@ async function probeMp4(read2, size) {
 function probeMp4Bytes(bytes2) {
   return probeMp4(async (start, end) => bytes2.slice(start, end + 1), bytes2.length);
 }
-var MAX_MOOV_BYTES, MAX_TOP_LEVEL_BOXES, VIDEO_CODECS, AUDIO_CODECS;
+var MAX_MOOV_BYTES, MAX_TOP_LEVEL_BOXES, MAX_CHILD_BOXES, VIDEO_CODECS, AUDIO_CODECS;
 var init_mp4_probe = __esm({
   ".svelte-kit/output/server/chunks/mp4-probe.js"() {
     "use strict";
     MAX_MOOV_BYTES = 16777216;
     MAX_TOP_LEVEL_BOXES = 64;
+    MAX_CHILD_BOXES = 1024;
     VIDEO_CODECS = {
       avc1: "avc",
       avc3: "avc",
@@ -9096,7 +9187,7 @@ function unconfirmedPostError(platformLabel, cause) {
 }
 function summarizeUpstreamBody(body, contentType) {
   const ct = (contentType || "").toLowerCase();
-  const trimmed = body.trimStart();
+  const trimmed = body.trimStart().slice(0, 16384);
   if (!(ct.includes("text/html") || ct.includes("application/xhtml") || /^<!doctype\s+html\b/i.test(trimmed) || /^<html[\s>]/i.test(trimmed))) return body.slice(0, 300);
   const titleMatch = trimmed.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = titleMatch ? titleMatch[1].replace(/\s+/g, " ").trim() : "";
@@ -9138,7 +9229,7 @@ function providerErrorForStatus(prefix, status, body, opts) {
   });
 }
 function classifyProviderError(err) {
-  if (err instanceof ProviderError) return {
+  if (err instanceof ProviderError || err instanceof PublishPartialError && err.code) return {
     status: err.status,
     code: err.code,
     retryable: err.retryable
@@ -9223,6 +9314,13 @@ var init_types = __esm({
       /** A later segment's video is still processing: park, as for a ProviderError. */
       pending;
       retryAfterMs;
+      /** The stopping error's classification, so a part-posted thread retries,
+      *  expires its account and records detail exactly as that error would. */
+      status;
+      code;
+      retryable = false;
+      detail;
+      dropPending;
       constructor(message, opts) {
         super(message);
         this.name = "PublishPartialError";
@@ -9233,6 +9331,11 @@ var init_types = __esm({
         if (opts.cause instanceof ProviderError) {
           if (opts.cause.code === "processing") this.pending = opts.cause.pending;
           if (opts.cause.retryAfterMs !== void 0) this.retryAfterMs = opts.cause.retryAfterMs;
+          this.status = opts.cause.status;
+          this.code = opts.cause.code;
+          this.retryable = opts.cause.retryable;
+          this.detail = opts.cause.detail;
+          this.dropPending = opts.cause.dropPending;
         }
       }
     };
@@ -9392,6 +9495,54 @@ var init_x_quote = __esm({
   }
 });
 
+// .svelte-kit/output/server/chunks/capped-body.js
+async function readCapped(source, maxBytes) {
+  const declared = Number(source.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > maxBytes) return null;
+  if (!source.body) return new Uint8Array(await source.arrayBuffer());
+  const reader = source.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    for (; ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) return null;
+      chunks.push(value);
+    }
+  } finally {
+    await reader.cancel().catch(() => {
+    });
+  }
+  const bytes2 = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes2.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return bytes2;
+}
+async function readSmallJson(request2) {
+  const bytes2 = await readCapped(request2, SIGNED_OUT_JSON_BYTES);
+  if (!bytes2) throw Object.assign(/* @__PURE__ */ new Error("Request body too large"), { status: 413 });
+  try {
+    const body = JSON.parse(new TextDecoder().decode(bytes2));
+    return body && typeof body === "object" && !Array.isArray(body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+var SIGNED_OUT_JSON_BYTES;
+var init_capped_body = __esm({
+  ".svelte-kit/output/server/chunks/capped-body.js"() {
+    "use strict";
+    __name(readCapped, "readCapped");
+    SIGNED_OUT_JSON_BYTES = 16384;
+    __name(readSmallJson, "readSmallJson");
+  }
+});
+
 // .svelte-kit/output/server/chunks/x-post-preview.js
 function stripBrackets(hostname) {
   return hostname.toLowerCase().replace(/^\[|\]$/g, "");
@@ -9468,25 +9619,57 @@ function expandShortIpv4(host) {
   if (parts.some((n) => n > 255)) return null;
   return parts.join(".");
 }
-function hexWordToBytePair(word) {
-  const n = parseInt(word, 16);
-  return [n >> 8 & 255, n & 255];
+function isReservedIpv4(ip) {
+  const [a, b, c] = ip.split(".").map(Number);
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
+  return a >= 224;
 }
-function mappedIpv6ToV4(host) {
-  const dotted = host.match(/(?:^|:)ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
-  if (dotted) return dotted[1];
-  const hex2 = host.match(/(?:^|:)ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
-  if (!hex2) return null;
-  const [a, b] = hexWordToBytePair(hex2[1]);
-  const [c, d] = hexWordToBytePair(hex2[2]);
-  return `${a}.${b}.${c}.${d}`;
+function isBlockedIpv4Literal(ip) {
+  return isPrivateIpv4(ip) || isReservedIpv4(ip);
 }
-function isPrivateIpv6(ip) {
-  const h = ip.toLowerCase();
-  if (h === "::1" || h === "::") return true;
-  if (h.startsWith("fe80:")) return true;
-  if (h.startsWith("fc") || h.startsWith("fd")) return true;
-  return false;
+function ipv6Groups(host) {
+  let rest = host;
+  const tail = [];
+  const dotted = rest.match(/^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (dotted) {
+    const bytes2 = dotted.slice(2).map(Number);
+    if (bytes2.some((n) => n > 255)) return null;
+    tail.push(bytes2[0] << 8 | bytes2[1], bytes2[2] << 8 | bytes2[3]);
+    rest = dotted[1].endsWith("::") ? dotted[1] : dotted[1].slice(0, -1);
+  }
+  const halves = rest.split("::");
+  if (halves.length > 2) return null;
+  const words = /* @__PURE__ */ __name((part) => part === "" ? [] : part.split(":").map((w) => /^[0-9a-f]{1,4}$/i.test(w) ? parseInt(w, 16) : NaN), "words");
+  const head2 = words(halves[0]);
+  const back = halves.length === 2 ? words(halves[1]) : [];
+  if ([...head2, ...back].some(Number.isNaN)) return null;
+  const given = head2.length + back.length + tail.length;
+  if (halves.length === 1) return given === 8 ? [...head2, ...tail] : null;
+  if (given > 7) return null;
+  return [
+    ...head2,
+    ...new Array(8 - given).fill(0),
+    ...back,
+    ...tail
+  ];
+}
+function ipv4From(high, low) {
+  return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
+}
+function isBlockedIpv6(g) {
+  const [a, b, c, d, e, f, x, y] = g;
+  if (a === 0 && b === 0 && c === 0 && d === 0) return e === 0 && f === 65535 || e === 65535 && f === 0 ? isBlockedIpv4Literal(ipv4From(x, y)) : true;
+  if (a === 100 && b === 65435) return c || d || e || f ? true : isBlockedIpv4Literal(ipv4From(x, y));
+  if (a === 8194) return isBlockedIpv4Literal(ipv4From(b, c));
+  if (a === 8193 && b === 0) return isBlockedIpv4Literal(ipv4From(x ^ 65535, y ^ 65535));
+  if (a === 8193 && b === 3512) return true;
+  if (a === 256 && b === 0 && c === 0 && d === 0) return true;
+  if ((a & 65472) === 65152 || (a & 65472) === 65216) return true;
+  if ((a & 65024) === 64512) return true;
+  return (a & 65280) === 65280;
 }
 function isBlockedHostname(host) {
   const h = host.toLowerCase().replace(/\.+$/, "");
@@ -9522,11 +9705,12 @@ function isBlockedInstanceHost(hostname, opts = {}) {
   if (isBlockedHostname(host)) return true;
   if (opts.allowLocal) return host === "169.254.169.254" || host === "metadata.google.internal";
   if (host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0" || host === "::1" || host === "0000:0000:0000:0000:0000:0000:0000:0001" || host.endsWith(".localhost") || host.endsWith(".local")) return true;
-  const mapped = mappedIpv6ToV4(host);
-  if (mapped && isPrivateIpv4(mapped)) return true;
+  if (host.includes(":")) {
+    const groups = ipv6Groups(host);
+    return groups ? isBlockedIpv6(groups) : true;
+  }
   const expanded = expandShortIpv4(host);
-  if (expanded && isPrivateIpv4(expanded)) return true;
-  if (host.includes(":") && isPrivateIpv6(host)) return true;
+  if (expanded && isBlockedIpv4Literal(expanded)) return true;
   if (hostnameEmbedsPrivateIpv4(host)) return true;
   return false;
 }
@@ -9726,31 +9910,8 @@ function parseOpenGraphHtml(page2, baseUrl) {
   };
 }
 async function readCappedBody(res, maxBytes) {
-  const tooLarge = /* @__PURE__ */ __name(() => Object.assign(/* @__PURE__ */ new Error("Preview response too large"), { status: 400 }), "tooLarge");
-  const declared = Number(res.headers.get("content-length") ?? "");
-  if (Number.isFinite(declared) && declared > maxBytes) throw tooLarge();
-  if (!res.body) return new Uint8Array(await res.arrayBuffer());
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    for (; ; ) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) throw tooLarge();
-      chunks.push(value);
-    }
-  } finally {
-    await reader.cancel().catch(() => {
-    });
-  }
-  const bytes2 = new Uint8Array(total);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes2.set(chunk, at);
-    at += chunk.byteLength;
-  }
+  const bytes2 = await readCapped(res, maxBytes);
+  if (!bytes2) throw Object.assign(/* @__PURE__ */ new Error("Preview response too large"), { status: 400 });
   return bytes2;
 }
 async function fetchWithRedirects(url4, fetchImpl, opts) {
@@ -9759,40 +9920,45 @@ async function fetchWithRedirects(url4, fetchImpl, opts) {
     assertPublicHttpUrl(current);
     const ctrl = new AbortController();
     const timer2 = setTimeout(() => ctrl.abort(), opts.timeoutMs);
-    let res;
+    const timedOut = /* @__PURE__ */ __name((err) => err?.name === "AbortError" || err?.name === "TimeoutError" ? Object.assign(/* @__PURE__ */ new Error("Preview fetch timed out"), { status: 504 }) : err, "timedOut");
     try {
-      res = await fetchImpl(current, {
-        headers: {
-          "User-Agent": "cogsend/1.0 (+link-preview)",
-          Accept: "text/html,application/xhtml+xml"
-        },
-        redirect: "manual",
-        signal: ctrl.signal
-      });
-    } catch (err) {
-      clearTimeout(timer2);
-      if (err?.name === "AbortError" || err?.name === "TimeoutError") throw Object.assign(/* @__PURE__ */ new Error("Preview fetch timed out"), { status: 504 });
-      throw err;
+      let res;
+      try {
+        res = await fetchImpl(current, {
+          headers: {
+            "User-Agent": "cogsend/1.0 (+link-preview)",
+            Accept: "text/html,application/xhtml+xml"
+          },
+          redirect: "manual",
+          signal: ctrl.signal
+        });
+      } catch (err) {
+        throw timedOut(err);
+      }
+      if (res.status === 301 || res.status === 302 || res.status === 303 || res.status === 307 || res.status === 308) {
+        const loc = res.headers.get("location");
+        if (!loc) throw Object.assign(/* @__PURE__ */ new Error("Preview redirect without location"), { status: 502 });
+        try {
+          current = new URL(loc, current).toString();
+        } catch {
+          throw Object.assign(/* @__PURE__ */ new Error("Preview redirect is not a valid URL"), { status: 502 });
+        }
+        continue;
+      }
+      if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`Preview fetch failed (${res.status})`), { status: res.status >= 500 ? 502 : 400 });
+      const contentType = res.headers.get("content-type") || "";
+      try {
+        return {
+          finalUrl: current,
+          bytes: await readCappedBody(res, opts.maxBytes),
+          contentType
+        };
+      } catch (err) {
+        throw timedOut(err);
+      }
     } finally {
       clearTimeout(timer2);
     }
-    if (res.status === 301 || res.status === 302 || res.status === 303 || res.status === 307 || res.status === 308) {
-      const loc = res.headers.get("location");
-      if (!loc) throw Object.assign(/* @__PURE__ */ new Error("Preview redirect without location"), { status: 502 });
-      try {
-        current = new URL(loc, current).toString();
-      } catch {
-        throw Object.assign(/* @__PURE__ */ new Error("Preview redirect is not a valid URL"), { status: 502 });
-      }
-      continue;
-    }
-    if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`Preview fetch failed (${res.status})`), { status: res.status >= 500 ? 502 : 400 });
-    const contentType = res.headers.get("content-type") || "";
-    return {
-      finalUrl: current,
-      bytes: await readCappedBody(res, opts.maxBytes),
-      contentType
-    };
   }
   throw Object.assign(/* @__PURE__ */ new Error("Too many redirects"), { status: 400 });
 }
@@ -9957,13 +10123,16 @@ var init_x_post_preview = __esm({
   ".svelte-kit/output/server/chunks/x-post-preview.js"() {
     "use strict";
     init_x_quote();
+    init_capped_body();
     __name(stripBrackets, "stripBrackets");
     __name(isPrivateIpv4, "isPrivateIpv4");
     __name(parseIpv4Part, "parseIpv4Part");
     __name(expandShortIpv4, "expandShortIpv4");
-    __name(hexWordToBytePair, "hexWordToBytePair");
-    __name(mappedIpv6ToV4, "mappedIpv6ToV4");
-    __name(isPrivateIpv6, "isPrivateIpv6");
+    __name(isReservedIpv4, "isReservedIpv4");
+    __name(isBlockedIpv4Literal, "isBlockedIpv4Literal");
+    __name(ipv6Groups, "ipv6Groups");
+    __name(ipv4From, "ipv4From");
+    __name(isBlockedIpv6, "isBlockedIpv6");
     __name(isBlockedHostname, "isBlockedHostname");
     __name(hostnameEmbedsPrivateIpv4, "hostnameEmbedsPrivateIpv4");
     __name(isBlockedInstanceHost, "isBlockedInstanceHost");
@@ -10177,7 +10346,7 @@ function facebookVideoUrl(pageId, videoId) {
 function classifyFacebookError(action, status, parsed, rawText) {
   const err = parsed?.error;
   const code = err?.code;
-  const detail = err?.message || rawText || `HTTP ${status}`;
+  const detail = err?.message || summarizeUpstreamBody(rawText) || `HTTP ${status}`;
   const message = `Facebook ${action} failed (${status}): ${detail}${code ? ` [meta ${code}${err?.error_subcode ? `.${err.error_subcode}` : ""}]` : ""}`;
   if (status === 401 || code === 190) return new ProviderError(message, {
     status,
@@ -10189,36 +10358,53 @@ function classifyFacebookError(action, status, parsed, rawText) {
     code: "forbidden",
     detail
   });
-  if (status === 429 || code === 4 || code === 17 || code === 32 || code === 613) return new ProviderError(message, {
+  if (status === 429 || code === 4 || code === 17 || code === 32 || code === 613 || code === 80001) return new ProviderError(message, {
     status,
     code: "rate_limited",
     detail
   });
-  if (status >= 500 || code === 1 || code === 2) return new ProviderError(message, {
+  if (status >= 500 || code === 1 || code === 2 || code === 389 || err?.is_transient === true) return new ProviderError(message, {
     status,
     code: "upstream",
     detail
   });
   return new ProviderError(message, {
     status,
+    code: "forbidden",
     detail
   });
 }
-async function graphRequest(url4, init2, action, fetchImpl) {
-  const res = await fetchImpl(url4, init2);
-  const text3 = await res.text();
+async function graphRequest(url4, init2, action, fetchImpl, createsPost = false) {
+  let res;
+  let text3;
+  try {
+    res = await fetchImpl(url4, init2);
+    text3 = await res.text();
+  } catch (err) {
+    if (createsPost) throw unconfirmedPostError("Facebook", err);
+    throw err;
+  }
   let parsed;
   try {
     parsed = JSON.parse(text3);
   } catch {
     parsed = null;
   }
-  if (!res.ok || parsed?.error) throw classifyFacebookError(action, res.status, parsed, text3);
-  if (!parsed) throw new ProviderError(`Facebook ${action} returned an unexpected response`, {
-    status: res.status,
-    code: "upstream",
-    detail: text3
-  });
+  if (!res.ok || parsed?.error) {
+    const failed = classifyFacebookError(action, res.status, parsed, text3);
+    const outcomeUnknown = res.status >= 500 || parsed?.error?.code === 1 || parsed?.error?.code === 2;
+    if (createsPost && failed.code === "upstream" && outcomeUnknown) throw unconfirmedPostError("Facebook", failed);
+    throw failed;
+  }
+  if (!parsed) {
+    const unexpected = new ProviderError(`Facebook ${action} returned an unexpected response`, {
+      status: res.status,
+      code: "upstream",
+      detail: text3.slice(0, 600)
+    });
+    if (createsPost) throw unconfirmedPostError("Facebook", unexpected);
+    throw unexpected;
+  }
   return parsed;
 }
 async function facebookExchangeCode(input) {
@@ -10288,7 +10474,11 @@ async function uploadPhoto(input) {
   form.set("published", input.published ? "true" : "false");
   if (input.caption) form.set("caption", input.caption);
   if (input.media.alt?.trim()) form.set("alt_text_custom", input.media.alt.trim());
-  if (input.opts?.mediaReader && input.media.storageKey) {
+  if (input.media.bytes) {
+    const mime = input.media.mime || "application/octet-stream";
+    const bytes2 = input.media.bytes;
+    form.set("source", new Blob([bytes2.buffer.slice(bytes2.byteOffset, bytes2.byteOffset + bytes2.byteLength)], { type: mime }), `media.${mime.split("/")[1]?.replace("jpeg", "jpg") || "bin"}`);
+  } else if (input.opts?.mediaReader && input.media.storageKey) {
     const { blob: blob2, filename } = await readMediaBlob(input.media, input.opts);
     form.set("source", blob2, filename);
   } else if (input.opts?.mediaUrlFor && input.media.storageKey) {
@@ -10299,7 +10489,7 @@ async function uploadPhoto(input) {
     method: "POST",
     headers: { Authorization: `Bearer ${input.pageToken}` },
     body: form
-  }, "photo upload", input.fetchImpl);
+  }, "photo upload", input.fetchImpl, input.published);
 }
 var MISSING_VIDEO_MESSAGE, GRAPH_BASE, GRAPH_VIDEO_BASE, OAUTH_DIALOG_BASE, FACEBOOK_SCOPES, facebookProvider;
 var init_facebook = __esm({
@@ -10402,7 +10592,7 @@ var init_facebook = __esm({
                 "Content-Type": "application/x-www-form-urlencoded"
               },
               body: params2.toString()
-            }, "video publish", fetchImpl);
+            }, "video publish", fetchImpl, true);
             return {
               remotePostId: data3.id,
               remoteUrl: facebookVideoUrl(pageId, data3.id)
@@ -10416,7 +10606,7 @@ var init_facebook = __esm({
             method: "POST",
             headers: { Authorization: `Bearer ${pageToken}` },
             body: form
-          }, "video publish", fetchImpl);
+          }, "video publish", fetchImpl, true);
           return {
             remotePostId: data2.id,
             remoteUrl: facebookVideoUrl(pageId, data2.id)
@@ -10461,7 +10651,7 @@ var init_facebook = __esm({
               "Content-Type": "application/x-www-form-urlencoded"
             },
             body: params2.toString()
-          }, "multi-photo publish", fetchImpl);
+          }, "multi-photo publish", fetchImpl, true);
           return {
             remotePostId: data2.id,
             remoteUrl: facebookPostUrl(pageId, data2.id)
@@ -10475,7 +10665,7 @@ var init_facebook = __esm({
             "Content-Type": "application/x-www-form-urlencoded"
           },
           body: params.toString()
-        }, "publish", fetchImpl);
+        }, "publish", fetchImpl, true);
         return {
           remotePostId: data.id,
           remoteUrl: facebookPostUrl(pageId, data.id)
@@ -11364,13 +11554,26 @@ async function initializeVideoUpload(token, ownerUrn, fileSize, withThumbnail, f
     etags: []
   };
 }
+async function presignedUploadError(prefix, res) {
+  const body = await res.text();
+  const contentType = res.headers.get("content-type");
+  if (res.status === 401 || res.status === 403) return new ProviderError(`${prefix} failed (${res.status}): ${summarizeUpstreamBody(body, contentType)}`, {
+    status: res.status,
+    code: "upstream",
+    dropPending: true
+  });
+  return providerErrorForStatus(prefix, res.status, body, {
+    contentType,
+    retryAfter: res.headers.get("retry-after")
+  });
+}
 async function uploadVideoPart(slice, url4, mime, fetchImpl) {
   const res = await fetchImpl(url4, {
     method: "PUT",
     headers: { "Content-Type": mime },
     body: slice
   });
-  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn video part upload failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+  if (!res.ok) throw await presignedUploadError("LinkedIn video part upload", res);
   const etag2 = res.headers.get("ETag");
   if (!etag2) throw new Error("LinkedIn video part upload returned no ETag");
   return etag2.replace(/^"|"$/g, "");
@@ -11466,7 +11669,7 @@ async function putImageBytes(uploadUrl, bytes2, mime, fetchImpl) {
     headers: { "Content-Type": mime },
     body: bytes2
   });
-  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn image upload failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+  if (!res.ok) throw await presignedUploadError("LinkedIn image upload", res);
 }
 async function resolveArticleCard(text3, owner, token, fetchImpl) {
   const url4 = extractFirstUrl(text3 || "");
@@ -12401,14 +12604,14 @@ async function uploadOneMedia(token, m, fetchImpl, budget) {
     const form = new FormData();
     form.append("segment_index", String(i));
     form.append("media", new Blob([slice], { type: mediaType }), "upload");
-    const appRes = await fetchImpl(`${X_API}/2/media/upload/${mediaId}/append`, {
+    const appRes = await fetchImpl(`${X_API}/2/media/upload/${encodeURIComponent(mediaId)}/append`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: form
     });
     if (!appRes.ok) throw Object.assign(/* @__PURE__ */ new Error(`X media upload failed (${appRes.status}): ${(await appRes.text()).slice(0, 300)}`), { status: appRes.status });
   }
-  const finRes = await fetchImpl(`${X_API}/2/media/upload/${mediaId}/finalize`, {
+  const finRes = await fetchImpl(`${X_API}/2/media/upload/${encodeURIComponent(mediaId)}/finalize`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` }
   });
@@ -12503,7 +12706,7 @@ async function uploadVideo(token, m, segmentIndex, fetchImpl, opts) {
     const form = new FormData();
     form.append("segment_index", String(state.next));
     form.append("media", new Blob([slice], { type: "video/mp4" }), "upload");
-    const appRes = await fetchImpl(`${X_API}/2/media/upload/${state.mediaId}/append`, {
+    const appRes = await fetchImpl(`${X_API}/2/media/upload/${encodeURIComponent(state.mediaId)}/append`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` },
       body: form
@@ -12516,7 +12719,7 @@ async function uploadVideo(token, m, segmentIndex, fetchImpl, opts) {
   }
   let proc;
   if (!state.finalized) {
-    const finRes = await fetchImpl(`${X_API}/2/media/upload/${state.mediaId}/finalize`, {
+    const finRes = await fetchImpl(`${X_API}/2/media/upload/${encodeURIComponent(state.mediaId)}/finalize`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}` }
     });
@@ -12566,13 +12769,19 @@ function telegramPostUrl(username, messageId) {
   if (!clean || !messageId) return void 0;
   return `https://t.me/${encodeURIComponent(clean)}/${encodeURIComponent(String(messageId))}`;
 }
-async function callTelegram(botToken, method, init2, fetchImpl) {
+async function callTelegram(botToken, method, init2, fetchImpl, createsPost = false) {
   const token = botToken.trim();
   if (!isValidTelegramBotToken(token)) throw new ProviderError("Invalid Telegram bot token", {
     status: 401,
     code: "auth"
   });
-  const res = await fetchImpl(`${TELEGRAM_API_BASE}/bot${token}/${method}`, init2);
+  let res;
+  try {
+    res = await fetchImpl(`${TELEGRAM_API_BASE}/bot${token}/${method}`, init2);
+  } catch (err) {
+    if (createsPost) throw unconfirmedPostError("Telegram", err);
+    throw err;
+  }
   const rawText = await res.text().catch(() => "");
   let parsed;
   try {
@@ -12584,6 +12793,7 @@ async function callTelegram(botToken, method, init2, fetchImpl) {
   const status = parsed?.error_code ?? res.status;
   const description = parsed?.description?.trim() || `Telegram API error (${status})`;
   const detail = rawText.slice(0, 600);
+  if (createsPost && (res.ok && parsed?.ok !== false || status >= 500)) throw unconfirmedPostError("Telegram", /* @__PURE__ */ new Error(`${description}: ${detail}`));
   if (status === 401) throw new ProviderError(`Telegram rejected the bot token (${description})`, {
     status: 401,
     code: "auth",
@@ -12611,6 +12821,7 @@ async function callTelegram(botToken, method, init2, fetchImpl) {
   });
   throw new ProviderError(description, {
     status,
+    code: "forbidden",
     detail
   });
 }
@@ -12665,25 +12876,36 @@ function extForMime(mime) {
 function toBlob(bytes2, mime) {
   return new Blob([bytes2.buffer.slice(bytes2.byteOffset, bytes2.byteOffset + bytes2.byteLength)], { type: mime });
 }
-async function readStreamBytes(stream) {
-  const reader = stream.getReader();
-  const chunks = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      chunks.push(value);
-      total += value.byteLength;
-    }
-  }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return out;
+async function streamedVideoForm(reader, video, fields) {
+  const stored = await reader.open(video.storageKey);
+  if (!stored) throw new ProviderError("Stored video missing", { status: 404 });
+  const boundary = `cogsend-${randomHex(12)}`;
+  const enc = new TextEncoder();
+  let head2 = "";
+  for (const [name, value] of Object.entries(fields)) head2 += `--${boundary}\r
+Content-Disposition: form-data; name="${name}"\r
+\r
+${value}\r
+`;
+  head2 += `--${boundary}\r
+Content-Disposition: form-data; name="video"; filename="video.mp4"\r
+Content-Type: ${video.mime || "video/mp4"}\r
+\r
+`;
+  const before = enc.encode(head2);
+  const after = enc.encode(`\r
+--${boundary}--\r
+`);
+  const length = before.length + stored.size + after.length;
+  return {
+    method: "POST",
+    headers: {
+      "Content-Type": `multipart/form-data; boundary=${boundary}`,
+      "Content-Length": String(length)
+    },
+    body: fixedLengthBody(wrapStream(before, stored.body, after), length),
+    duplex: "half"
+  };
 }
 function youtubeCallbackUri(appUrl) {
   return `${appUrl.replace(/\/+$/, "")}/api/connections/youtube/callback`;
@@ -12706,15 +12928,24 @@ function normalizeYoutubePrivacy(value) {
   if (value === "unlisted" || value === "private") return value;
   return "public";
 }
+function cutTitle(title, max) {
+  if (title.length <= max) return title;
+  let out = "";
+  for (const { segment } of new Intl.Segmenter(void 0, { granularity: "grapheme" }).segment(title)) {
+    if (out.length + segment.length > max) break;
+    out += segment;
+  }
+  return out.trimEnd();
+}
 function deriveYoutubeTitle(text3, explicitTitle) {
   const cleanExplicit = (explicitTitle ?? "").replace(/\s+/g, " ").trim();
-  if (cleanExplicit) return cleanExplicit.slice(0, 100);
+  if (cleanExplicit) return cutTitle(cleanExplicit, 100);
   const collapsed = (text3.split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? "").replace(/\s+/g, " ").trim();
-  if (collapsed) return collapsed.slice(0, 100);
+  if (collapsed) return cutTitle(collapsed, 100);
   return "Untitled video";
 }
 function classifyYoutubeError(action, status, parsed, rawText) {
-  let detail = rawText || `HTTP ${status}`;
+  let detail = summarizeUpstreamBody(rawText) || `HTTP ${status}`;
   let reasons = [];
   if (parsed) {
     if (typeof parsed.error === "string") {
@@ -12741,13 +12972,14 @@ function classifyYoutubeError(action, status, parsed, rawText) {
     code: "forbidden",
     detail
   });
-  if (status >= 500) return new ProviderError(message, {
+  if (status >= 500 || status === 408) return new ProviderError(message, {
     status,
     code: "upstream",
     detail
   });
   return new ProviderError(message, {
     status,
+    code: "forbidden",
     detail
   });
 }
@@ -12842,6 +13074,24 @@ async function youtubeVerify(creds, fetchImpl = providerFetch) {
 }
 function isVideo2(m) {
   return (m.mime || "").toLowerCase().startsWith("video/");
+}
+async function uploadOutcome(uploadUrl, size, fetchImpl) {
+  try {
+    const res = await fetchImpl(uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Range": `bytes */${size}` },
+      body: ""
+    });
+    if (res.status === 308) {
+      const received = /^bytes=0-(\d+)$/.exec(res.headers.get("range") ?? "");
+      return received !== null && Number(received[1]) + 1 >= size ? null : "incomplete";
+    }
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return typeof data?.id === "string" && data.id ? data.id : null;
+  } catch {
+    return null;
+  }
 }
 function existingPostIdFrom(err) {
   try {
@@ -13043,7 +13293,7 @@ function providerFor(conn) {
 function estimateKeyFor(conn) {
   return isZernioConnection(conn.metaJson) ? "zernio" : conn.platform;
 }
-var DEFAULT_PDS, ACCESS_JWT_SKEW_MS, VIDEO_SERVICE, VIDEO_SERVICE_DID, VIDEO_JOB_POLLS, VIDEO_JOB_POLL_MS, MENTION_LOOKUP_MS, MENTION_CALL_MARGIN, blueskyProvider, GRAPH, SCOPES, PROFILE_FIELDS, POSTING_ACCOUNT_TYPES, REFRESH_SKEW_MS$3, PHOTO_POLLS, PHOTO_POLL_MS, REEL_POLLS, REEL_POLL_MS, POLL_RESERVE, DAILY_LIMIT_RETRY_MS, AUTH_CODES, RATE_CODES, TRANSIENT_CODES, MEDIA_FETCH_SUBCODES, DAILY_LIMIT_SUBCODE, RETRIED_MEDIA_CODES, instagramProvider, PERSONAL_ACCOUNT_MESSAGE, LINKEDIN_MAX_CHARS2, LINKEDIN_VIDEO_MIMES, LINKEDIN_VERSION, REFRESH_SKEW_MS$2, LINKEDIN_MAX_ALT_TEXT, VIDEO_RESERVE_CALLS, VIDEO_STATUS_POLLS$1, VIDEO_STATUS_POLL_MS$1, linkedinProvider, MAX_INSTANCE_REDIRECTS, MEDIA_PROCESS_POLL_ATTEMPTS, MEDIA_PROCESS_POLL_MS, MIME_EXTENSIONS, VIDEO_STATUS_POLLS, VIDEO_STATUS_POLL_MS, mastodonProvider, THREADS_IMAGE_MIMES, THREADS_API_VERSION, REFRESH_SKEW_MS$1, CONTAINER_STATUS_ATTEMPTS, CONTAINER_STATUS_POLL_MS, CAROUSEL_CHILD_ROUNDS, CAROUSEL_CHILD_CALL_BUDGET, CAROUSEL_STATUS_CONCURRENCY, CAROUSEL_PARENT_POLL_ATTEMPTS, MEDIA_FETCH_RETRY_DELAYS_MS, CAROUSEL_FETCH_RETRY_DELAYS_MS, CAROUSEL_NO_RETRY_ABOVE, THREADS_SEGMENT_DELAY_MS, PERMALINK_ATTEMPTS, PERMALINK_RETRY_DELAYS_MS, META_TRANSIENT_CODES, META_RATE_CODES, META_PERMISSION_TEXT, THREADS_PROFILE_FIELDS, threadsProvider, X_IMAGE_MIMES, X_UPLOAD_CHUNK_BYTES, X_MEDIA_POLL_ATTEMPTS, X_MEDIA_POLL_MAX_WAIT_MS, REFRESH_SKEW_MS, X_API, X_AUTHORIZE_URL, X_SCOPES, NON_PLAN_403, isVideo$1, X_VIDEO_RESERVE_CALLS, xProvider, TELEGRAM_API_BASE, BOT_TOKEN_RE, NUMERIC_CHAT_ID_RE, USERNAME_RE, telegramProvider, GOOGLE_AUTH_URL, GOOGLE_TOKEN_URL, YOUTUBE_API_BASE, YOUTUBE_UPLOAD_URL, YOUTUBE_SCOPES, youtubeProvider, providers$1, providers;
+var DEFAULT_PDS, ACCESS_JWT_SKEW_MS, VIDEO_SERVICE, VIDEO_SERVICE_DID, VIDEO_JOB_POLLS, VIDEO_JOB_POLL_MS, MENTION_LOOKUP_MS, MENTION_CALL_MARGIN, blueskyProvider, GRAPH, SCOPES, PROFILE_FIELDS, POSTING_ACCOUNT_TYPES, REFRESH_SKEW_MS$3, PHOTO_POLLS, PHOTO_POLL_MS, REEL_POLLS, REEL_POLL_MS, POLL_RESERVE, DAILY_LIMIT_RETRY_MS, AUTH_CODES, RATE_CODES, TRANSIENT_CODES, MEDIA_FETCH_SUBCODES, DAILY_LIMIT_SUBCODE, RETRIED_MEDIA_CODES, instagramProvider, PERSONAL_ACCOUNT_MESSAGE, LINKEDIN_MAX_CHARS2, LINKEDIN_VIDEO_MIMES, LINKEDIN_VERSION, REFRESH_SKEW_MS$2, LINKEDIN_MAX_ALT_TEXT, VIDEO_RESERVE_CALLS, VIDEO_STATUS_POLLS$1, VIDEO_STATUS_POLL_MS$1, linkedinProvider, MAX_INSTANCE_REDIRECTS, MEDIA_PROCESS_POLL_ATTEMPTS, MEDIA_PROCESS_POLL_MS, MIME_EXTENSIONS, VIDEO_STATUS_POLLS, VIDEO_STATUS_POLL_MS, mastodonProvider, THREADS_IMAGE_MIMES, THREADS_API_VERSION, REFRESH_SKEW_MS$1, CONTAINER_STATUS_ATTEMPTS, CONTAINER_STATUS_POLL_MS, CAROUSEL_CHILD_ROUNDS, CAROUSEL_CHILD_CALL_BUDGET, CAROUSEL_STATUS_CONCURRENCY, CAROUSEL_PARENT_POLL_ATTEMPTS, MEDIA_FETCH_RETRY_DELAYS_MS, CAROUSEL_FETCH_RETRY_DELAYS_MS, CAROUSEL_NO_RETRY_ABOVE, THREADS_SEGMENT_DELAY_MS, PERMALINK_ATTEMPTS, PERMALINK_RETRY_DELAYS_MS, META_TRANSIENT_CODES, META_RATE_CODES, META_PERMISSION_TEXT, THREADS_PROFILE_FIELDS, threadsProvider, X_IMAGE_MIMES, X_UPLOAD_CHUNK_BYTES, X_MEDIA_POLL_ATTEMPTS, X_MEDIA_POLL_MAX_WAIT_MS, REFRESH_SKEW_MS, X_API, X_AUTHORIZE_URL, X_SCOPES, NON_PLAN_403, isVideo$1, X_VIDEO_RESERVE_CALLS, xProvider, TELEGRAM_API_BASE, BOT_TOKEN_RE, NUMERIC_CHAT_ID_RE, USERNAME_RE, telegramProvider, GOOGLE_AUTH_URL, GOOGLE_TOKEN_URL, YOUTUBE_API_BASE, YOUTUBE_UPLOAD_URL, YOUTUBE_SCOPES, YOUTUBE_ANGLE_BRACKETS, youtubeProvider, providers$1, providers;
 var init_providers = __esm({
   ".svelte-kit/output/server/chunks/providers.js"() {
     "use strict";
@@ -13055,7 +13305,7 @@ var init_providers = __esm({
     init_facebook();
     init_timed_fetch();
     init_poll();
-    init_threads_error();
+    init_human_error();
     init_bytes();
     init_platforms();
     init_zernio();
@@ -13469,6 +13719,7 @@ var init_providers = __esm({
     __name(normalizeVideoInstructions, "normalizeVideoInstructions");
     __name(videoUploadState, "videoUploadState");
     __name(initializeVideoUpload, "initializeVideoUpload");
+    __name(presignedUploadError, "presignedUploadError");
     __name(uploadVideoPart, "uploadVideoPart");
     __name(finalizeVideoUpload, "finalizeVideoUpload");
     __name(videoStatus, "videoStatus");
@@ -14185,6 +14436,8 @@ var init_providers = __esm({
               const message = err instanceof Error ? err.message : String(err);
               const delay = (media.length > CAROUSEL_NO_RETRY_ABOVE ? [] : media.length > 1 ? CAROUSEL_FETCH_RETRY_DELAYS_MS : MEDIA_FETCH_RETRY_DELAYS_MS)[attempts];
               if (delay === void 0 || !isThreadsMediaFetchFailure(message)) throw err;
+              if (opts?.timeLeft && opts.timeLeft() < delay + CONTAINER_STATUS_POLL_MS + 2e3) throw err;
+              if (opts?.callsLeft && opts.callsLeft() <= media.length + 6) throw err;
               attempts += 1;
               await sleep$2(delay);
             }
@@ -14254,9 +14507,11 @@ var init_providers = __esm({
         try {
           const res = await fetchImpl(`https://graph.threads.net/refresh_access_token?grant_type=th_refresh_token&access_token=${encodeURIComponent(creds.accessToken)}`, { method: "GET" });
           if (!res.ok) {
-            if (res.status === 400 || res.status === 401 || res.status === 403) throw new ProviderError(`Threads token refresh rejected (${res.status}) \u2014 reconnect`, {
+            const err = threadsUpstreamError("Threads token refresh", res.status, await res.text());
+            if (err.code === "auth") throw new ProviderError(`Threads token refresh rejected (${res.status}) \u2014 reconnect`, {
               status: 401,
-              code: "auth"
+              code: "auth",
+              detail: err.detail
             });
             return creds;
           }
@@ -14499,7 +14754,7 @@ var init_providers = __esm({
     __name(telegramVerifyBotAndChat, "telegramVerifyBotAndChat");
     __name(extForMime, "extForMime");
     __name(toBlob, "toBlob");
-    __name(readStreamBytes, "readStreamBytes");
+    __name(streamedVideoForm, "streamedVideoForm");
     telegramProvider = {
       id: "telegram",
       capabilities: {
@@ -14531,6 +14786,11 @@ var init_providers = __esm({
         if (videos.length > 1 || videos.length > 0 && images.length > 0) issues.push({
           field: "media",
           message: "Telegram takes either one video or up to 10 images per post",
+          code: "media_mix"
+        });
+        if (images.length > 1 && images.some((m) => (m.mime || "").toLowerCase() === "image/gif")) issues.push({
+          field: "media",
+          message: "Telegram cannot put a GIF in an album: post the GIF on its own",
           code: "media_mix"
         });
         if (images.length > 10) issues.push({
@@ -14565,7 +14825,7 @@ var init_providers = __esm({
               chat_id: chatId,
               text: text3
             })
-          }, fetchImpl);
+          }, fetchImpl, true);
           return {
             remotePostId: String(msg.message_id),
             remoteUrl: telegramPostUrl(username, msg.message_id)
@@ -14574,23 +14834,26 @@ var init_providers = __esm({
         const videos = media.filter((m) => (m.mime || "").toLowerCase().startsWith("video/"));
         if (videos.length === 1) {
           const video = videos[0];
-          let videoBytes = video.bytes;
-          if (!videoBytes) {
+          const fields = {
+            chat_id: chatId,
+            supports_streaming: "true",
+            ...text3 ? { caption: text3 } : {}
+          };
+          let init2;
+          if (video.bytes) {
+            const form2 = new FormData();
+            for (const [name, value] of Object.entries(fields)) form2.set(name, value);
+            form2.set("video", toBlob(video.bytes, video.mime || "video/mp4"), "video.mp4");
+            init2 = {
+              method: "POST",
+              body: form2
+            };
+          } else {
             const reader = requireMediaReader(opts?.mediaReader);
             if (await storedVideoSize(reader, video.storageKey) > 5e7) throw new ProviderError("Telegram Bot API takes videos up to 50 MB", { status: 400 });
-            const opened = await reader.open(video.storageKey);
-            if (!opened) throw new ProviderError("Stored video missing", { status: 404 });
-            videoBytes = await readStreamBytes(opened.body);
+            init2 = await streamedVideoForm(reader, video, fields);
           }
-          const form2 = new FormData();
-          form2.set("chat_id", chatId);
-          form2.set("supports_streaming", "true");
-          if (text3) form2.set("caption", text3);
-          form2.set("video", toBlob(videoBytes, video.mime || "video/mp4"), "video.mp4");
-          const msg = await callTelegram(botToken, "sendVideo", {
-            method: "POST",
-            body: form2
-          }, fetchImpl);
+          const msg = await callTelegram(botToken, "sendVideo", init2, fetchImpl, true);
           return {
             remotePostId: String(msg.message_id),
             remoteUrl: telegramPostUrl(username, msg.message_id)
@@ -14611,7 +14874,7 @@ var init_providers = __esm({
           const msg = await callTelegram(botToken, isGif2 ? "sendAnimation" : "sendPhoto", {
             method: "POST",
             body: form2
-          }, fetchImpl);
+          }, fetchImpl, true);
           return {
             remotePostId: String(msg.message_id),
             remoteUrl: telegramPostUrl(username, msg.message_id)
@@ -14632,7 +14895,7 @@ var init_providers = __esm({
         const firstId = (await callTelegram(botToken, "sendMediaGroup", {
           method: "POST",
           body: form
-        }, fetchImpl))[0]?.message_id;
+        }, fetchImpl, true))[0]?.message_id;
         return {
           remotePostId: firstId !== void 0 ? String(firstId) : void 0,
           remoteUrl: telegramPostUrl(username, firstId)
@@ -14647,7 +14910,9 @@ var init_providers = __esm({
     __name(youtubeCallbackUri, "youtubeCallbackUri");
     __name(youtubeAuthorizeUrl, "youtubeAuthorizeUrl");
     __name(youtubeVideoUrl, "youtubeVideoUrl");
+    YOUTUBE_ANGLE_BRACKETS = "YouTube does not allow < or > in a title or description";
     __name(normalizeYoutubePrivacy, "normalizeYoutubePrivacy");
+    __name(cutTitle, "cutTitle");
     __name(deriveYoutubeTitle, "deriveYoutubeTitle");
     __name(classifyYoutubeError, "classifyYoutubeError");
     __name(googleJson, "googleJson");
@@ -14682,6 +14947,14 @@ var init_providers = __esm({
         if (title && countGraphemes(title) > 100) issues.push({
           field: "options",
           message: `YouTube title max 100 characters`
+        });
+        if (/[<>]/.test(text3)) issues.push({
+          field: "text",
+          message: YOUTUBE_ANGLE_BRACKETS
+        });
+        else if (title && /[<>]/.test(title)) issues.push({
+          field: "options",
+          message: YOUTUBE_ANGLE_BRACKETS
         });
         for (const msg of youtubeMediaProblems(media)) issues.push({
           field: "media",
@@ -14732,21 +15005,35 @@ var init_providers = __esm({
         }
         const uploadUrl = initRes.headers.get("location");
         if (!uploadUrl) throw new ProviderError("YouTube resumable upload did not return an upload URL", { code: "upstream" });
-        const uploaded = await googleJson(uploadUrl, {
-          method: "PUT",
-          headers: {
-            "Content-Type": mime,
-            "Content-Length": String(opened.size)
-          },
-          body: opened.body
-        }, "video upload", fetchImpl);
-        if (!uploaded.id) throw new ProviderError("YouTube upload succeeded without returning a video ID", { code: "upstream" });
+        let videoId;
+        let failure3;
+        try {
+          videoId = (await googleJson(uploadUrl, {
+            method: "PUT",
+            headers: {
+              "Content-Type": mime,
+              "Content-Length": String(opened.size)
+            },
+            body: opened.body
+          }, "video upload", fetchImpl)).id;
+          if (!videoId) failure3 = /* @__PURE__ */ new Error("YouTube upload succeeded without returning a video ID");
+        } catch (err) {
+          if (err instanceof ProviderError && err.code !== "upstream") throw err;
+          failure3 = err;
+        }
+        if (!videoId) {
+          const outcome = await uploadOutcome(uploadUrl, opened.size, fetchImpl);
+          if (outcome === "incomplete") throw failure3;
+          if (!outcome) throw unconfirmedPostError("YouTube", failure3);
+          videoId = outcome;
+        }
         return {
-          remotePostId: uploaded.id,
-          remoteUrl: youtubeVideoUrl(uploaded.id)
+          remotePostId: videoId,
+          remoteUrl: youtubeVideoUrl(videoId)
         };
       }
     };
+    __name(uploadOutcome, "uploadOutcome");
     __name(existingPostIdFrom, "existingPostIdFrom");
     __name(createOrAdopt, "createOrAdopt");
     __name(mediaItemFor, "mediaItemFor");
@@ -14853,7 +15140,9 @@ async function buildNormalizedPost(db, draftId, platform2) {
     spoilerText: typeof options2.spoilerText === "string" ? options2.spoilerText : void 0,
     langs: Array.isArray(options2.langs) ? options2.langs : void 0,
     poll: parsePollConfig(options2.poll) ?? void 0,
-    topicTag: parseThreadsTopic(options2.topicTag) ?? void 0
+    topicTag: parseThreadsTopic(options2.topicTag) ?? void 0,
+    youtubeTitle: typeof options2.youtubeTitle === "string" ? options2.youtubeTitle : void 0,
+    youtubePrivacy: options2.youtubePrivacy === "public" || options2.youtubePrivacy === "unlisted" || options2.youtubePrivacy === "private" ? options2.youtubePrivacy : void 0
   };
   const segmentsOpt = options2.threadSegments;
   if (segmentsOpt && segmentsOpt.length > 1) {
@@ -15211,6 +15500,7 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
       renewLease();
     }, Math.max(3e4, Math.floor(LEASE_REFRESH_MS / 2)));
     let result;
+    const credsSent = JSON.stringify(workingCreds);
     try {
       result = await provider.publish(content, workingCreds, {
         maxCharacters: meta.maxCharacters,
@@ -15229,6 +15519,14 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
       });
     } finally {
       clearInterval(heartbeat);
+      if (JSON.stringify(workingCreds) !== credsSent) try {
+        await db.update(connections).set({
+          credentialsEncrypted: await encryptJson(workingCreds, env3.APP_ENCRYPTION_KEY),
+          updatedAt: /* @__PURE__ */ new Date()
+        }).where(and(eq(connections.id, conn.id), eq(connections.credentialsEncrypted, currentCiphertext)));
+      } catch (err) {
+        console.error("[publish] could not keep refreshed credentials", err);
+      }
     }
     const published = await db.update(publishTargets).set({
       status: "published",
@@ -15277,7 +15575,7 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
       updatedAt: /* @__PURE__ */ new Date()
     }).where(eq(connections.id, conn.id));
     const partial2 = err instanceof PublishPartialError ? err : null;
-    const errorDetail = err instanceof ProviderError ? err.detail ?? null : null;
+    const errorDetail = err instanceof ProviderError || err instanceof PublishPartialError ? err.detail ?? null : null;
     const parked = parkedVideo(err, resumeState.from?.pending ?? null, now.getTime());
     const finalMessage = parked?.expired ? `${message.split(` ${PROCESSING_MARK}`)[0]} took too long to process the video \u2014 Retry starts it again` : message;
     return {
@@ -15291,7 +15589,7 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
         errorDetail,
         lastCheckpoint: resumeState.last,
         retryAfterMs: err instanceof ProviderError || err instanceof PublishPartialError ? err.retryAfterMs : void 0,
-        dropPending: err instanceof ProviderError ? Boolean(err.dropPending) : false,
+        dropPending: err instanceof ProviderError || err instanceof PublishPartialError ? Boolean(err.dropPending) : false,
         segmentHashes: resumeState.hashes
       }),
       error: finalMessage
@@ -15466,7 +15764,7 @@ var init_publish = __esm({
     init_links();
     init_x_limits();
     init_due_jobs();
-    init_threads_error();
+    init_human_error();
     init_media();
     init_poll();
     init_threads_topic();
@@ -15574,7 +15872,7 @@ function segmentGraphemes(text3) {
   return [...seg.segment(text3)].map((s2) => s2.segment);
 }
 function draftExcerpt(body, max = 120) {
-  const text3 = (body || "").replace(/\s*---\s*/g, " \xB7 ").replace(/\s+/g, " ").trim();
+  const text3 = (body || "").replace(/\s+/g, " ").replace(/ ?--- ?/g, " \xB7 ").replace(/\s+/g, " ").trim();
   if (!text3) return "Empty draft";
   const chars = segmentGraphemes(text3);
   if (chars.length <= max) return text3;
@@ -15608,66 +15906,6 @@ var init_excerpt = __esm({
     __name(segmentGraphemes, "segmentGraphemes");
     __name(draftExcerpt, "draftExcerpt");
     __name(cardExcerptCut, "cardExcerptCut");
-  }
-});
-
-// .svelte-kit/output/server/chunks/human-error.js
-function humanizedCause(raw) {
-  if (!raw) return null;
-  const s2 = raw.toLowerCase();
-  const oauthCode = OAUTH_CALLBACK_ERRORS[s2.trim()];
-  if (oauthCode) return oauthCode;
-  if (s2.includes("401") || s2.includes("unauthorized") || s2.includes("invalid credentials") || s2.includes("createsession failed") || s2.includes("need reconnect")) return "Account needs reconnect \u2014 password or token expired";
-  if (s2.includes("403") || s2.includes("forbidden")) return "The platform refused this post (permissions or policy)";
-  if (s2.startsWith("instagram")) {
-    if (isThreadsAuthFailure(s2)) return "Instagram refused with a permissions error \u2014 reconnect the account and retry";
-    if (isThreadsMediaFetchFailure(s2)) return "Instagram could not download the image \u2014 retry to publish it";
-  }
-  if (s2.startsWith("facebook")) {
-    if (isThreadsAuthFailure(s2)) return "Facebook refused with a permissions error \u2014 reconnect the account and retry";
-  }
-  if (isThreadsAuthFailure(s2)) return "Threads refused with a permissions error \u2014 reconnect the account and retry";
-  if (isThreadsMediaFetchFailure(s2)) return "Threads could not download the image \u2014 retry to publish it";
-  if (/threads (container|publish) failed \(4(?!29)\d/.test(s2)) return "Threads could not create this post \u2014 check the post and the app setup, then retry";
-  if (s2.includes("429") || s2.includes("rate limit")) return "Rate limited \u2014 try again in a minute";
-  if (s2.includes("already publishing")) return "Already publishing \u2014 wait for it to finish, then try again";
-  if (s2.includes("already published")) return "Already published to this account";
-  if (s2.includes("already scheduled")) return "Already scheduled \u2014 cancel or reschedule from Posts";
-  if (s2.includes("scheduler") || s2.includes("redis") || s2.includes("queue")) return "Scheduler is delayed \u2014 scheduled posts will send on the next tick";
-  if (s2.includes("timeout") || s2.includes("timed out")) return "Took too long to answer \u2014 try again";
-  if (/(?:\(503\)|\b503\b.*(?:service unavailable|<!doctype|<html))/.test(s2)) return "Platform is temporarily unavailable (503) \u2014 try again in a moment";
-  if (/(?:\(502\)|\b502\b.*(?:bad gateway|<!doctype|<html))/.test(s2)) return "Platform returned a gateway error (502) \u2014 try again in a moment";
-  if (/(?:\(504\)|\b504\b.*(?:gateway timeout|<!doctype|<html))/.test(s2)) return "Platform timed out (504) \u2014 try again in a moment";
-  if (s2.includes("econnrefused") || s2.includes("fetch failed") || s2.includes("enotfound")) return "Could not reach the network \u2014 check connection and try again";
-  if (s2.includes("instance host") || s2.includes("host not allowed")) return "That instance URL isn\u2019t allowed";
-  return null;
-}
-function humanizeError(raw) {
-  if (!raw) return "Something went wrong";
-  return humanizedCause(raw) ?? truncate(stripHtmlTail(raw));
-}
-function stripHtmlTail(raw) {
-  const htmlAt = raw.search(/<!doctype\s+html\b|<html[\s>]/i);
-  if (htmlAt === -1) return raw;
-  return raw.slice(0, htmlAt).replace(/[:\s-]+$/, "").trim() || "Platform returned an unexpected error page \u2014 try again";
-}
-function truncate(raw) {
-  return raw.length > 180 ? raw.slice(0, 177) + "\u2026" : raw;
-}
-var OAUTH_CALLBACK_ERRORS;
-var init_human_error = __esm({
-  ".svelte-kit/output/server/chunks/human-error.js"() {
-    "use strict";
-    init_threads_error();
-    OAUTH_CALLBACK_ERRORS = {
-      oauth_expired: `That connect attempt expired \u2014 a connect link is good for 30 minutes. Press Connect account and try again.`,
-      missing_code: "The provider did not send an authorization code back. Start the connection again.",
-      oauth_failed: "Could not finish connecting \u2014 try again."
-    };
-    __name(humanizedCause, "humanizedCause");
-    __name(humanizeError, "humanizeError");
-    __name(stripHtmlTail, "stripHtmlTail");
-    __name(truncate, "truncate");
   }
 });
 
@@ -15836,17 +16074,6 @@ async function assertPasswordGateOpen(db, env3, userId, ip) {
   await assertAuthGateOpen(db, env3, userId, "password", { scope: clientAddressBucket(ip) });
   await assertAuthGateOpen(db, env3, userId, "password-all", { max: 40 });
 }
-async function recordPasswordFailure(db, env3, userId, ip, opts = {}) {
-  const knownEmail = opts.knownEmail ?? true;
-  const scope = clientAddressBucket(ip);
-  if (!knownEmail && !scope) return { locked: false };
-  const own2 = await recordAuthGateFailure(db, env3, userId, "password", { scope });
-  const all = await recordAuthGateFailure(db, env3, userId, "password-all", {
-    max: 40,
-    scope: knownEmail ? void 0 : "unknown-email"
-  });
-  return { locked: own2.locked || knownEmail && all.locked };
-}
 async function reservePasswordAttempt(db, env3, userId, ip, opts = {}) {
   const knownEmail = opts.knownEmail ?? true;
   const skipGlobal = opts.skipGlobal ?? false;
@@ -15893,7 +16120,6 @@ var init_auth_gate = __esm({
     __name(clearAuthGate, "clearAuthGate");
     __name(clientAddressBucket, "clientAddressBucket");
     __name(assertPasswordGateOpen, "assertPasswordGateOpen");
-    __name(recordPasswordFailure, "recordPasswordFailure");
     __name(reservePasswordAttempt, "reservePasswordAttempt");
     __name(clearPasswordGate, "clearPasswordGate");
     __name(checkAccountPassword, "checkAccountPassword");
@@ -16215,6 +16441,13 @@ async function readChallenge(db, env3, raw) {
     return null;
   }
   return row;
+}
+async function clearMfaChallenges(db, userId) {
+  await db.delete(mfaChallenges).where(and(eq(mfaChallenges.userId, userId), inArray(mfaChallenges.kind, [
+    "login",
+    "enroll",
+    "rotate"
+  ])));
 }
 async function startLoginChallenge(db, env3, userId, remember) {
   await db.delete(mfaChallenges).where(and(eq(mfaChallenges.userId, userId), eq(mfaChallenges.kind, "login")));
@@ -17151,6 +17384,7 @@ var init_totp = __esm({
     __name(backupCodeEqual, "backupCodeEqual");
     __name(createChallenge, "createChallenge");
     __name(readChallenge, "readChallenge");
+    __name(clearMfaChallenges, "clearMfaChallenges");
     __name(startLoginChallenge, "startLoginChallenge");
     __name(startEnrollChallenge, "startEnrollChallenge");
     __name(bumpFailure, "bumpFailure");
@@ -17330,7 +17564,8 @@ async function recoverStalePublishing(db, now = /* @__PURE__ */ new Date()) {
 }
 async function claimDueTargets(db, now = /* @__PURE__ */ new Date(), limit = 50) {
   const staleBefore = new Date(now.getTime() - STALE_CLAIM_MS);
-  const rows = await db.select().from(publishTargets).where(and(isNull(publishTargets.remotePostId), inArray(publishTargets.connectionId, db.select({ id: connections.id }).from(connections).where(ne(connections.status, "disconnected"))), or(and(isNotNull(publishTargets.scheduledFor), lte(publishTargets.scheduledFor, now), inArray(publishTargets.status, ["scheduled", "pending"])), and(isNull(publishTargets.scheduledFor), eq(publishTargets.status, "pending")), and(eq(publishTargets.status, "publishing"), lte(publishTargets.updatedAt, staleBefore), lt(publishTargets.attemptCount, 5))))).orderBy(asc(publishTargets.scheduledFor)).limit(Math.min(500, Math.max(1, Math.floor(limit))));
+  const notFreshlyQueued = or(isNull(publishTargets.jobId), lte(publishTargets.updatedAt, staleBefore));
+  const rows = await db.select().from(publishTargets).where(and(isNull(publishTargets.remotePostId), inArray(publishTargets.connectionId, db.select({ id: connections.id }).from(connections).where(ne(connections.status, "disconnected"))), or(and(isNotNull(publishTargets.scheduledFor), lte(publishTargets.scheduledFor, now), inArray(publishTargets.status, ["scheduled", "pending"]), notFreshlyQueued), and(isNull(publishTargets.scheduledFor), eq(publishTargets.status, "pending"), notFreshlyQueued), and(eq(publishTargets.status, "publishing"), lte(publishTargets.updatedAt, staleBefore), lt(publishTargets.attemptCount, 5))))).orderBy(asc(publishTargets.scheduledFor)).limit(Math.min(500, Math.max(1, Math.floor(limit))));
   return selectDueScheduledTargets(rows.map((r2) => ({
     id: r2.id,
     status: r2.status,
@@ -25537,7 +25772,7 @@ function is_prerendering(state) {
   return !!state.prerendering || state.prerender_default === true;
 }
 function with_version_header(response) {
-  response.headers.set("x-sveltekit-version", "1796550889810");
+  response.headers.set("x-sveltekit-version", "1797213621953");
   return response;
 }
 function throw_devalue_error(event, error3) {
@@ -28158,7 +28393,7 @@ function server_data_serializer(event, state) {
   let promise_id = 1;
   let max_nodes = -1;
   const iterator = create_async_iterator();
-  const global = "__sveltekit_1kslbto";
+  const global = "__sveltekit_1bydzjr";
   const defer = is_devalue_5 ? (_, id2) => `${global}.defer(${id2})` : (js2, id2) => js2`globalThis[${global}].defer(${id2})`;
   function get_replacer(index23) {
     return /* @__PURE__ */ __name(function replacer$1(thing, js2) {
@@ -28936,7 +29171,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       "crossorigin"
     ]);
   }
-  const global = "__sveltekit_1kslbto";
+  const global = "__sveltekit_1bydzjr";
   const { data, chunks } = data_serializer.get_data(csp);
   if (page_config.ssr && page_config.csr) body += `
 			${fetched.map((item) => serialize_data(item, resolve_opts.filterSerializedResponseHeaders, is_prerendering(state))).join("\n			")}`;
@@ -28961,7 +29196,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       }
     }
     const blocks = [];
-    const properties = [`base: ${base_expression}`, `version: ${s("1796550889810")}`];
+    const properties = [`base: ${base_expression}`, `version: ${s("1797213621953")}`];
     if (assets) properties.push(`assets: ${s(assets)}`);
     if (client.uses_env_dynamic_public) properties.push(`env: ${load_env_eagerly ? "null" : uneval(rendered_env)}`);
     if (chunks) {
@@ -32026,7 +32261,7 @@ var init__ = __esm({
     component = /* @__PURE__ */ __name(async () => component_cache ??= (await Promise.resolve().then(() => (init_layout_svelte(), layout_svelte_exports))).default, "component");
     universal_id = "src/routes/+layout.ts";
     server_id = "src/routes/+layout.server.ts";
-    imports = ["_app/immutable/nodes/0.N7VT-2WV.js", "_app/immutable/chunks/BLXQ4ufn.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/BfjIAUpa.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BM5Cun6w.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/CPKY05aS.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BZdsXLkI.js"];
+    imports = ["_app/immutable/nodes/0.DrJSy4lA.js", "_app/immutable/chunks/BLXQ4ufn.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/CTqdT5d9.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/Xk59Jujm.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BZdsXLkI.js"];
     stylesheets = ["_app/immutable/assets/0.0I5osJIU.css"];
     fonts = [];
   }
@@ -32271,7 +32506,7 @@ var init__4 = __esm({
     "use strict";
     index5 = 3;
     component4 = /* @__PURE__ */ __name(async () => component_cache4 ??= (await Promise.resolve().then(() => (init_layout_svelte2(), layout_svelte_exports2))).default, "component");
-    imports4 = ["_app/immutable/nodes/3.BQkloZwg.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BZdsXLkI.js"];
+    imports4 = ["_app/immutable/nodes/3.Bn0Jx9I1.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BZdsXLkI.js"];
     stylesheets4 = [];
     fonts4 = [];
   }
@@ -33446,6 +33681,36 @@ var init__5 = __esm({
   }
 });
 
+// .svelte-kit/output/server/chunks/connect-error.js
+function signature(secret, message) {
+  return hmacHex(secret, `connect-error:v1:${message}`);
+}
+async function accountsErrorUrl(appUrl, secret, message) {
+  const sig = await signature(secret, message);
+  return `${appUrl}/accounts?error=${encodeURIComponent(message)}&sig=${sig}`;
+}
+async function connectErrorFrom(url4, secret) {
+  const message = url4.searchParams.get("error");
+  if (!message) return null;
+  const given = utf8Bytes(url4.searchParams.get("sig") ?? "");
+  const expected = utf8Bytes(await signature(secret, message));
+  if (given.length === expected.length && timingSafeEqual(given, expected)) return message;
+  return humanizedCause(message) ?? UNSIGNED_FALLBACK;
+}
+var UNSIGNED_FALLBACK;
+var init_connect_error = __esm({
+  ".svelte-kit/output/server/chunks/connect-error.js"() {
+    "use strict";
+    init_bytes();
+    init_human_error();
+    init_crypto();
+    __name(signature, "signature");
+    __name(accountsErrorUrl, "accountsErrorUrl");
+    UNSIGNED_FALLBACK = "Could not connect that account \u2014 try again";
+    __name(connectErrorFrom, "connectErrorFrom");
+  }
+});
+
 // .svelte-kit/output/server/chunks/platform-setup.js
 function isOAuthPlatform(id2) {
   return Object.hasOwn(PLATFORM_SETUP, id2);
@@ -33819,15 +34084,18 @@ var load3;
 var init_page_server_ts2 = __esm({
   ".svelte-kit/output/server/entries/pages/accounts/_page.server.ts.js"() {
     "use strict";
+    init_connect_error();
     init_connection_list();
     init_require();
-    load3 = /* @__PURE__ */ __name(async ({ locals }) => {
+    load3 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       const user = requireUser(locals.user);
+      const connectError = await connectErrorFrom(url4, locals.env.AUTH_SECRET);
       const install = locals.bindings?.COGSEND_INSTALL === "button" ? "button" : "other";
       try {
         return {
           ...await listConnections(locals.db, locals.env, user.id),
           install,
+          connectError,
           loadFailed: false
         };
       } catch (err) {
@@ -33861,6 +34129,7 @@ var init_page_server_ts2 = __esm({
           },
           appUrl: locals.env.APP_URL,
           install,
+          connectError,
           loadFailed: true
         };
       }
@@ -34352,7 +34621,7 @@ var init__6 = __esm({
     index7 = 5;
     component6 = /* @__PURE__ */ __name(async () => component_cache6 ??= (await Promise.resolve().then(() => (init_page_svelte2(), page_svelte_exports2))).default, "component");
     server_id3 = "src/routes/accounts/+page.server.ts";
-    imports6 = ["_app/immutable/nodes/5.CCqM0N7t.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/CPKY05aS.js", "_app/immutable/chunks/D20gE_Xc.js"];
+    imports6 = ["_app/immutable/nodes/5.CFVsZ3nu.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js"];
     stylesheets6 = [];
     fonts6 = [];
   }
@@ -64419,6 +64688,7 @@ async function alreadyFits(file) {
   if (file.type !== "video/mp4") return false;
   const facts = await probeMp4(blobReader(file), file.size).catch(() => null);
   if (!facts || !facts.faststart || facts.videoCodec !== "avc" || !facts.durationMs) return false;
+  if (!isMp4Brand(facts.brand)) return false;
   if (facts.audioCodec && facts.audioCodec !== "aac") return false;
   if (Math.max(facts.width ?? 0, facts.height ?? 0) > 1920) return false;
   if ((facts.fps ?? 0) > 60.5) return false;
@@ -65648,7 +65918,7 @@ function Editor($$renderer, $$props) {
     const selectedYoutubeAccounts = derived2(() => selectedAccounts().filter((account) => account.platform === "youtube"));
     const showYoutubeOptions = derived2(() => selectedYoutubeAccounts().length > 0);
     const youtubeTitleLength = derived2(() => countGraphemes(youtubeTitle.trim()));
-    const youtubeTitleError = derived2(() => youtubeTitleLength() > 100 ? `YouTube title max 100 characters` : null);
+    const youtubeTitleError = derived2(() => youtubeTitleLength() > 100 ? `YouTube title max 100 characters` : /[<>]/.test(youtubeTitle) ? "YouTube does not allow < or > in a title" : null);
     const showPostOptions = derived2(() => showMastoOptions() || showThreadsOptions() || showYoutubeOptions());
     const postOptionsError = derived2(() => showThreadsOptions() && threadsTopicError() !== null || showYoutubeOptions() && youtubeTitleError() !== null);
     const postOptionsSummary = derived2(() => {
@@ -65701,6 +65971,7 @@ function Editor($$renderer, $$props) {
     __name(setActiveBody, "setActiveBody");
     let composeUrlPending = 0;
     function setComposeUrl(url4) {
+      if (destroyed) return;
       composeUrlPending += 1;
       replaceState(url4, page.state).catch(() => void 0).finally(() => {
         composeUrlPending -= 1;
@@ -65713,7 +65984,10 @@ function Editor($$renderer, $$props) {
       videoJobs = [];
     }
     __name(abortVideoJobs, "abortVideoJobs");
+    let destroyed = false;
     onDestroy(() => {
+      destroyed = true;
+      editorGeneration++;
       abortVideoJobs();
       dropAllPendingUploads();
     });
@@ -66019,6 +66293,13 @@ function Editor($$renderer, $$props) {
       });
       clearPostConfirm();
       const message = `Publishing to ${connectionIds2.length} ${connectionIds2.length === 1 ? "account" : "accounts"}`;
+      if (destroyed) {
+        showToast(message, "success", {
+          label: "View in Posts",
+          href: "/posts"
+        });
+        return;
+      }
       if (dirty) {
         showToast(message, "success", {
           label: "View in Posts",
@@ -66041,6 +66322,13 @@ function Editor($$renderer, $$props) {
     __name(handOffPublish, "handOffPublish");
     function finishPosted(tab, message, tone) {
       const href = `/posts?tab=${tab}`;
+      if (destroyed) {
+        showToast(message, tone, {
+          label: "View",
+          href
+        });
+        return;
+      }
       if (dirty) {
         showToast(message, tone, {
           label: "View",
@@ -66318,6 +66606,11 @@ function Editor($$renderer, $$props) {
         uploadingSegment = null;
         for (const key of tiles) dropPendingUpload(key);
         showToast("Could not read that image \u2014 try another file", "error");
+        runQueuedUpload();
+        return;
+      }
+      if (generation !== editorGeneration) {
+        uploadingSegment = null;
         runQueuedUpload();
         return;
       }
@@ -67737,7 +68030,7 @@ var init__7 = __esm({
     index8 = 6;
     component7 = /* @__PURE__ */ __name(async () => component_cache7 ??= (await Promise.resolve().then(() => (init_page_svelte3(), page_svelte_exports3))).default, "component");
     server_id4 = "src/routes/compose/+page.server.ts";
-    imports7 = ["_app/immutable/nodes/6.C9xJ2j4p.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/DGDId0qL.js", "_app/immutable/chunks/CPKY05aS.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/DlZpFql1.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BM5Cun6w.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BfjIAUpa.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CYXN7hcr.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/DNo3k2Ug.js"];
+    imports7 = ["_app/immutable/nodes/6.BG1mjvSl.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/BRhgPbvd.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/DlZpFql1.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/Xk59Jujm.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/CTqdT5d9.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/DSx98ZGQ.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/DNo3k2Ug.js"];
     stylesheets7 = [];
     fonts7 = [];
   }
@@ -68171,7 +68464,7 @@ var init_insights_report = __esm({
     init_client();
     init_aggregate();
     init_platforms();
-    init_threads_error();
+    init_human_error();
     init_time_zone();
     DAY_MS2 = 864e5;
     INSIGHT_RANGES = [
@@ -68540,7 +68833,7 @@ var init__10 = __esm({
     index11 = 9;
     component8 = /* @__PURE__ */ __name(async () => component_cache8 ??= (await Promise.resolve().then(() => (init_page_svelte4(), page_svelte_exports4))).default, "component");
     server_id7 = "src/routes/insights/+page.server.ts";
-    imports10 = ["_app/immutable/nodes/9.Gli7eOvt.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports10 = ["_app/immutable/nodes/9.ChvBlK4p.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets10 = [];
     fonts10 = [];
   }
@@ -68709,7 +69002,7 @@ var init__12 = __esm({
     index13 = 11;
     component10 = /* @__PURE__ */ __name(async () => component_cache10 ??= (await Promise.resolve().then(() => (init_page_svelte6(), page_svelte_exports6))).default, "component");
     server_id9 = "src/routes/login/setup-2fa/+page.server.ts";
-    imports12 = ["_app/immutable/nodes/11.BfQAvchr.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/BY_72zN0.js"];
+    imports12 = ["_app/immutable/nodes/11.CALTcl8U.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/FSz16AH4.js"];
     stylesheets12 = [];
     fonts12 = [];
   }
@@ -69113,7 +69406,7 @@ var init__15 = __esm({
     index16 = 14;
     component12 = /* @__PURE__ */ __name(async () => component_cache12 ??= (await Promise.resolve().then(() => (init_page_svelte8(), page_svelte_exports8))).default, "component");
     server_id12 = "src/routes/p/[token]/+page.server.ts";
-    imports15 = ["_app/immutable/nodes/14.CF1Tb68u.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/CYXN7hcr.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/BM5Cun6w.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/CPKY05aS.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BELWxLhM.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports15 = ["_app/immutable/nodes/14.BdcTrS-d.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DSx98ZGQ.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/Xk59Jujm.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/wHktO9bc.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets15 = [];
     fonts15 = [];
   }
@@ -70402,7 +70695,6 @@ var init_page_svelte9 = __esm({
     init_video_rules();
     init_session_expired();
     init_relative_time();
-    init_threads_error();
     init_thread_segments();
     __iconData$32 = {
       "name": "calendar-clock",
@@ -70499,7 +70791,7 @@ var init__16 = __esm({
     index17 = 15;
     component13 = /* @__PURE__ */ __name(async () => component_cache13 ??= (await Promise.resolve().then(() => (init_page_svelte9(), page_svelte_exports9))).default, "component");
     server_id13 = "src/routes/posts/+page.server.ts";
-    imports16 = ["_app/immutable/nodes/15.DUj9o794.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DGDId0qL.js", "_app/immutable/chunks/CPKY05aS.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/D_ZcqcLQ.js", "_app/immutable/chunks/BDR9nvl1.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/BfjIAUpa.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BM5Cun6w.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CYXN7hcr.js", "_app/immutable/chunks/BELWxLhM.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/KDymg1aD.js"];
+    imports16 = ["_app/immutable/nodes/15.CgtwyBV7.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BRhgPbvd.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/D_ZcqcLQ.js", "_app/immutable/chunks/BDR9nvl1.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/CTqdT5d9.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/Xk59Jujm.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/DSx98ZGQ.js", "_app/immutable/chunks/wHktO9bc.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/KDymg1aD.js"];
     stylesheets16 = [];
     fonts16 = [];
   }
@@ -70749,7 +71041,7 @@ var init__17 = __esm({
     "use strict";
     index18 = 16;
     component14 = /* @__PURE__ */ __name(async () => component_cache14 ??= (await Promise.resolve().then(() => (init_page_svelte10(), page_svelte_exports10))).default, "component");
-    imports17 = ["_app/immutable/nodes/16.2acwcqgP.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BDR9nvl1.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DlZpFql1.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js"];
+    imports17 = ["_app/immutable/nodes/16.B9fBfP1x.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/BDR9nvl1.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DlZpFql1.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/tKA1u_bi.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js"];
     stylesheets17 = [];
     fonts17 = [];
   }
@@ -70991,7 +71283,7 @@ var init__18 = __esm({
     "use strict";
     index19 = 17;
     component15 = /* @__PURE__ */ __name(async () => component_cache15 ??= (await Promise.resolve().then(() => (init_page_svelte11(), page_svelte_exports11))).default, "component");
-    imports18 = ["_app/immutable/nodes/17.BxUa6UNX.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/CfQZ6vbA.js"];
+    imports18 = ["_app/immutable/nodes/17.DIUVDiC9.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/CfQZ6vbA.js"];
     stylesheets18 = [];
     fonts18 = [];
   }
@@ -71389,7 +71681,7 @@ function UpdatesCard($$renderer, $$props) {
       description: "Install a new release, or go back to the one before, without leaving CogSend.",
       id: "instance",
       children: /* @__PURE__ */ __name(($$renderer3) => {
-        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.34.0")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
+        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.34.1")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
         $$renderer3.push(`<!--[-1-->Checking for updates\u2026`);
         $$renderer3.push(`<!--]--></p></div> `);
         $$renderer3.push(`<!--[0--><button type="button"${attr("disabled", releaseBusy, true)} class="shrink-0 rounded-full bg-stone-100 px-4 py-1.5 text-[12px] font-bold text-stone-700 transition-all hover:bg-stone-200 disabled:opacity-50">${escape_html("Check for updates")}</button>`);
@@ -71445,7 +71737,7 @@ var init__19 = __esm({
     "use strict";
     index20 = 18;
     component16 = /* @__PURE__ */ __name(async () => component_cache16 ??= (await Promise.resolve().then(() => (init_page_svelte12(), page_svelte_exports12))).default, "component");
-    imports19 = ["_app/immutable/nodes/18.Dih0Jo_5.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports19 = ["_app/immutable/nodes/18.Cf0toeQ4.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets19 = [];
     fonts19 = [];
   }
@@ -71562,7 +71854,7 @@ var init__20 = __esm({
     "use strict";
     index21 = 19;
     component17 = /* @__PURE__ */ __name(async () => component_cache17 ??= (await Promise.resolve().then(() => (init_page_svelte13(), page_svelte_exports13))).default, "component");
-    imports20 = ["_app/immutable/nodes/19.BPyFqYKQ.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js"];
+    imports20 = ["_app/immutable/nodes/19.DyeUh8tR.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js"];
     stylesheets20 = [];
     fonts20 = [];
   }
@@ -71796,7 +72088,7 @@ var init__21 = __esm({
     "use strict";
     index22 = 20;
     component18 = /* @__PURE__ */ __name(async () => component_cache18 ??= (await Promise.resolve().then(() => (init_page_svelte14(), page_svelte_exports14))).default, "component");
-    imports21 = ["_app/immutable/nodes/20.DIz6Ep1e.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BY_72zN0.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D5Vi1hxi.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js"];
+    imports21 = ["_app/immutable/nodes/20.BaCMNBQh.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js"];
     stylesheets21 = [];
     fonts21 = [];
   }
@@ -71867,6 +72159,7 @@ async function saveToken(db, token, password, now = Date.now()) {
     hint: token.slice(-4),
     savedAt: now
   });
+  await clearUnlockedToken(db);
   return {
     hint: token.slice(-4),
     savedAt: now
@@ -71903,6 +72196,10 @@ async function tokenFromUnlockKey(db, key, now = Date.now()) {
   } catch {
     throw expired;
   }
+}
+async function forgetToken(db) {
+  await clearSavedToken(db);
+  await clearUnlockedToken(db);
 }
 var UPDATE_TARGET_SETTING, UPDATE_JOB_SETTING, UPDATE_PREVIOUS_SETTING, UPDATE_TOKEN_SAVED_SETTING, UPDATE_TOKEN_UNLOCKED_SETTING, UPDATE_JOB_TTL_MS, readTarget, writeTarget, readJob, writeJob, clearJob, readPrevious, writePrevious, clearPrevious, readSavedToken, writeSavedToken, readUnlockedToken, writeUnlockedToken, clearUnlockedToken, UNLOCK_KEY, SavedTokenError;
 var init_saved_token = __esm({
@@ -71950,6 +72247,7 @@ var init_saved_token = __esm({
     __name(saveToken, "saveToken");
     __name(unlockToken, "unlockToken");
     __name(tokenFromUnlockKey, "tokenFromUnlockKey");
+    __name(forgetToken, "forgetToken");
   }
 });
 
@@ -71995,6 +72293,7 @@ var init_server_ts2 = __esm({
     init_auth();
     init_require();
     init_saved_token();
+    init_totp();
     init_credentials();
     GET2 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
@@ -72035,7 +72334,8 @@ var init_server_ts2 = __esm({
         }).where(eq(users.id, row.id));
         if (wantPassword) {
           await revokeOtherSessions(locals.db, row.id, void 0);
-          await clearSavedToken(locals.db);
+          await clearMfaChallenges(locals.db, row.id);
+          await forgetToken(locals.db);
         }
         return ok({
           email: wantEmail ? email2 : user.email,
@@ -72114,11 +72414,12 @@ var init_server_ts3 = __esm({
     init_crypto();
     init_http();
     init_totp();
+    init_capped_body();
     CLAIM_LABEL = "claim:setup-key:v1";
     POST = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies, url: url4 }) => {
       try {
-        const body = await request2.json().catch(() => null);
-        if (!body || typeof body !== "object") return fail("Invalid JSON body", 400);
+        const body = await readSmallJson(request2);
+        if (!body) return fail("Invalid JSON body", 400);
         const setupKey = String(body.setupKey ?? "").trim();
         const email2 = normalizeEmail(String(body.email ?? ""));
         const password = String(body.password ?? "");
@@ -72172,10 +72473,11 @@ var init_server_ts4 = __esm({
     init_cookies();
     init_http();
     init_totp();
+    init_capped_body();
     POST2 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies, url: url4 }) => {
       try {
-        const body = await request2.json().catch(() => null);
-        if (!body || typeof body !== "object") return fail("Invalid JSON body", 400);
+        const body = await readSmallJson(request2);
+        if (!body) return fail("Invalid JSON body", 400);
         const email2 = String(body.email || "").trim();
         const password = String(body.password || "");
         const remember = body.remember !== false;
@@ -72223,19 +72525,16 @@ var POST3;
 var init_server_ts5 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/auth/logout/_server.ts.js"() {
     "use strict";
-    init_client();
     init_auth();
     init_cookies();
     init_http();
+    init_totp();
     POST3 = /* @__PURE__ */ __name(async ({ locals, cookies, url: url4 }) => {
       const raw = cookies.get(SESSION_COOKIE);
       const session = await getSessionUser(locals.db, locals.env, raw);
       await destroySession(locals.db, locals.env, raw);
-      if (session) await locals.db.delete(mfaChallenges).where(and(eq(mfaChallenges.userId, session.user.id), inArray(mfaChallenges.kind, [
-        "login",
-        "enroll",
-        "rotate"
-      ])));
+      const userId = session?.user.id ?? (await readChallenge(locals.db, locals.env, cookies.get("cog_mfa")))?.userId;
+      if (userId) await clearMfaChallenges(locals.db, userId);
       clearSessionCookie(cookies, locals.env, url4.host);
       clearMfaCookie(cookies, locals.env, url4.host);
       return ok({ ok: true });
@@ -72312,18 +72611,13 @@ var init_server_ts6 = __esm({
         if (!locals.env.skipTotp && !code) return fail("Enter a code from your authenticator app to confirm", 400);
         const row = await getAdminUser(locals.db);
         if (!row) return fail("This instance has no account yet", 409);
-        await assertPasswordGateOpen(locals.db, locals.env, row.id, rateLimitKey(request2.headers));
-        if (!await verifyPassword(password, row.passwordHash)) {
-          const gate = await recordPasswordFailure(locals.db, locals.env, row.id, rateLimitKey(request2.headers));
-          return fail(gate.locked ? "Too many attempts \u2014 try again later" : "That password is not correct", 401);
-        }
-        await clearPasswordGate(locals.db, locals.env, row.id, rateLimitKey(request2.headers));
+        const ip = rateLimitKey(request2.headers);
+        const attempt = await reservePasswordAttempt(locals.db, locals.env, row.id, ip);
+        if (!await verifyPassword(password, row.passwordHash)) return fail(attempt.locked ? "Too many attempts \u2014 try again later" : "That password is not correct", 401);
+        await clearPasswordGate(locals.db, locals.env, row.id, ip);
         if (!locals.env.skipTotp) {
-          await assertAuthGateOpen(locals.db, locals.env, row.id, "totp-gate");
-          if (!(await checkUserCode(locals.db, locals.env, row, code)).ok) {
-            const gate = await recordAuthGateFailure(locals.db, locals.env, row.id, "totp-gate");
-            return fail(gate.locked ? "Too many attempts \u2014 try again later" : "That code is not valid", 401);
-          }
+          const gate = await reserveAuthGateAttempt(locals.db, locals.env, row.id, "totp-gate");
+          if (!(await checkUserCode(locals.db, locals.env, row, code)).ok) return fail(gate.locked ? "Too many attempts \u2014 try again later" : "That code is not valid", 401);
           await clearAuthGate(locals.db, locals.env, row.id, "totp-gate");
         }
         const { deleted, done } = await deleteMedia(locals, user.id);
@@ -72355,10 +72649,11 @@ var init_server_ts7 = __esm({
     init_cookies();
     init_http();
     init_totp();
+    init_capped_body();
     POST4 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies, url: url4 }) => {
       try {
-        const body = await request2.json().catch(() => null);
-        if (!body || typeof body !== "object") return fail("Invalid JSON body", 400);
+        const body = await readSmallJson(request2);
+        if (!body) return fail("Invalid JSON body", 400);
         const code = String(body.code || "");
         const raw = cookies.get(MFA_COOKIE);
         if (!raw) return fail("Setup expired \u2014 sign in again", 401);
@@ -72472,10 +72767,11 @@ var init_server_ts11 = __esm({
     init_cookies();
     init_http();
     init_totp();
+    init_capped_body();
     POST7 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies, url: url4 }) => {
       try {
-        const body = await request2.json().catch(() => null);
-        if (!body || typeof body !== "object") return fail("Invalid JSON body", 400);
+        const body = await readSmallJson(request2);
+        if (!body) return fail("Invalid JSON body", 400);
         const code = String(body.code || "");
         const raw = cookies.get(MFA_COOKIE);
         if (!raw) return fail("Verification expired \u2014 sign in again", 401);
@@ -72554,15 +72850,21 @@ var init_oauth_state = __esm({
 
 // .svelte-kit/output/server/chunks/oauth-callback.js
 function findExistingConnection(candidates, handle2, accountId, accountIdKey) {
-  if (accountIdKey && typeof accountId === "string" && accountId) {
-    const byId = candidates.find((c) => parseJson(c.metaJson, {})[accountIdKey] === accountId);
+  const id2 = accountIdKey && typeof accountId === "string" && accountId ? accountId : null;
+  const storedId = /* @__PURE__ */ __name((c) => {
+    const value = parseJson(c.metaJson, {})[accountIdKey ?? ""];
+    return typeof value === "string" && value ? value : null;
+  }, "storedId");
+  if (id2) {
+    const byId = candidates.find((c) => storedId(c) === id2);
     if (byId) return byId;
   }
-  return candidates.find((c) => (c.handle ?? "") === handle2);
+  return candidates.find((c) => (c.handle ?? "") === handle2 && (!id2 || storedId(c) === null));
 }
 function createOAuthCallback(opts) {
   return async ({ url: url4, locals, cookies }) => {
     const appUrl = locals.env.APP_URL.replace(/\/$/, "");
+    const secret = locals.env.AUTH_SECRET;
     const code = url4.searchParams.get("code");
     const state = url4.searchParams.get("state");
     const error3 = url4.searchParams.get("error");
@@ -72619,7 +72921,7 @@ function createOAuthCallback(opts) {
     } catch (e) {
       if (isRedirect(e)) throw e;
       const message = e instanceof Error ? e.message : "oauth_failed";
-      redirect(302, `${appUrl}/accounts?error=${encodeURIComponent(message)}`, toAppOrigin(appUrl));
+      redirect(302, await accountsErrorUrl(appUrl, secret, message), toAppOrigin(appUrl));
     }
   };
 }
@@ -72631,6 +72933,7 @@ var init_oauth_callback = __esm({
     init_client();
     init_auth();
     init_crypto();
+    init_connect_error();
     init_oauth_state();
     toAppOrigin = /* @__PURE__ */ __name((appUrl) => ({ external: [appUrl] }), "toAppOrigin");
     __name(findExistingConnection, "findExistingConnection");
@@ -72722,15 +73025,6 @@ var init_server_ts13 = __esm({
   }
 });
 
-// .svelte-kit/output/server/chunks/oauth-pending.js
-var OAUTH_PENDING_TTL_MS;
-var init_oauth_pending = __esm({
-  ".svelte-kit/output/server/chunks/oauth-pending.js"() {
-    "use strict";
-    OAUTH_PENDING_TTL_MS = 18e5;
-  }
-});
-
 // .svelte-kit/output/server/chunks/platform-setup2.js
 function platformNotConfigured(id2) {
   return fail(`${platformName(id2)} is not enabled on this instance`, 409, {
@@ -72759,7 +73053,7 @@ var init_server_ts14 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/facebook/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_oauth_pending();
+    init_human_error();
     init_auth();
     init_crypto();
     init_client();
@@ -72862,8 +73156,9 @@ var init_server_ts15 = __esm({
     init_exports();
     init_client();
     init_bytes();
-    init_oauth_pending();
+    init_human_error();
     init_auth();
+    init_connect_error();
     init_crypto();
     init_facebook_pages();
     init_oauth_callback();
@@ -72872,6 +73167,7 @@ var init_server_ts15 = __esm({
     init_providers();
     GET6 = /* @__PURE__ */ __name(async ({ url: url4, locals, cookies }) => {
       const appUrl = locals.env.APP_URL.replace(/\/$/, "");
+      const secret = locals.env.AUTH_SECRET;
       const code = url4.searchParams.get("code");
       const state = url4.searchParams.get("state");
       const error3 = url4.searchParams.get("error");
@@ -72898,7 +73194,7 @@ var init_server_ts15 = __esm({
           appUrl: locals.env.APP_URL
         });
         await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
-        if (pages.length === 0) redirect(302, `${appUrl}/accounts?error=${encodeURIComponent("No Facebook Pages found on this account \u2014 create or manage a Facebook Page first")}`, toAppOrigin(appUrl));
+        if (pages.length === 0) redirect(302, await accountsErrorUrl(appUrl, secret, "No Facebook Pages found on this account \u2014 create or manage a Facebook Page first"), toAppOrigin(appUrl));
         if (pages.length === 1) {
           await upsertFacebookPageConnection({
             db: locals.db,
@@ -72923,7 +73219,7 @@ var init_server_ts15 = __esm({
       } catch (e) {
         if (isRedirect(e)) throw e;
         const message = e instanceof Error ? e.message : "oauth_failed";
-        redirect(302, `${appUrl}/accounts?error=${encodeURIComponent(message)}`, toAppOrigin(appUrl));
+        redirect(302, await accountsErrorUrl(appUrl, secret, message), toAppOrigin(appUrl));
       }
     }, "GET");
   }
@@ -73008,7 +73304,7 @@ var init_server_ts17 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/instagram/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_oauth_pending();
+    init_human_error();
     init_crypto();
     init_client();
     init_http();
@@ -73107,7 +73403,7 @@ var init_server_ts19 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/linkedin/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_oauth_pending();
+    init_human_error();
     init_crypto();
     init_client();
     init_http();
@@ -73208,7 +73504,7 @@ var init_server_ts21 = __esm({
     "use strict";
     init_auth();
     init_bytes();
-    init_oauth_pending();
+    init_human_error();
     init_crypto();
     init_client();
     init_http();
@@ -73384,7 +73680,7 @@ var init_server_ts24 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/threads/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_oauth_pending();
+    init_human_error();
     init_crypto();
     init_client();
     init_http();
@@ -73482,7 +73778,7 @@ var init_server_ts26 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/x/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_oauth_pending();
+    init_human_error();
     init_crypto();
     init_client();
     init_http();
@@ -73602,7 +73898,7 @@ var init_server_ts28 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/youtube/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_oauth_pending();
+    init_human_error();
     init_auth();
     init_crypto();
     init_client();
@@ -73861,6 +74157,7 @@ var init_server_ts31 = __esm({
     init_client();
     init_x_limits();
     init_auth();
+    init_connect_error();
     init_crypto();
     init_oauth_callback();
     init_oauth_state();
@@ -73868,6 +74165,7 @@ var init_server_ts31 = __esm({
     init_zernio_import();
     GET14 = /* @__PURE__ */ __name(async ({ url: url4, locals, cookies }) => {
       const appUrl = locals.env.APP_URL.replace(/\/$/, "");
+      const secret = locals.env.AUTH_SECRET;
       const state = url4.searchParams.get("pending");
       const candidate = splitOAuthState(state);
       const pending2 = candidate ? await first(locals.db.select().from(oauthPending).where(eq(oauthPending.id, candidate))) : null;
@@ -73885,7 +74183,7 @@ var init_server_ts31 = __esm({
       const failure3 = url4.searchParams.get("error");
       if (failure3) {
         const message = url4.searchParams.get("error_message") || failure3;
-        redirect(302, `${appUrl}/accounts?error=${encodeURIComponent(message)}`, toAppOrigin(appUrl));
+        redirect(302, await accountsErrorUrl(appUrl, secret, message), toAppOrigin(appUrl));
       }
       try {
         const apiKey = await decryptSecret(pending2.clientSecretEnc, locals.env.APP_ENCRYPTION_KEY);
@@ -73907,7 +74205,7 @@ var init_server_ts31 = __esm({
         redirect(302, `${appUrl}/accounts?connected=${platform2}`, toAppOrigin(appUrl));
       } catch (e) {
         if (isRedirect(e)) throw e;
-        redirect(302, `${appUrl}/accounts?error=${encodeURIComponent(zernioApiMessage(e))}`, toAppOrigin(appUrl));
+        redirect(302, await accountsErrorUrl(appUrl, secret, zernioApiMessage(e)), toAppOrigin(appUrl));
       }
     }, "GET");
   }
@@ -73923,7 +74221,7 @@ var init_server_ts32 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/zernio/connect/_server.ts.js"() {
     "use strict";
     init_bytes();
-    init_oauth_pending();
+    init_human_error();
     init_platforms();
     init_x_limits();
     init_auth();
@@ -74350,8 +74648,8 @@ var init_server_ts35 = __esm({
     init_crypto();
     init_http();
     init_providers();
-    init_auth();
     init_types();
+    init_auth();
     init_facebook();
     init_require();
     init_zernio();
@@ -74701,10 +74999,14 @@ var init_server_ts35 = __esm({
           status: "active"
         });
       } catch (err) {
-        if (err?.status === 401) await locals.db.update(connections).set({
-          status: "expired",
-          updatedAt: /* @__PURE__ */ new Date()
-        }).where(owned);
+        const { code, status } = classifyProviderError(err);
+        if (code === "auth" || code === void 0 && status === 401) {
+          await locals.db.update(connections).set({
+            status: "expired",
+            updatedAt: /* @__PURE__ */ new Date()
+          }).where(owned);
+          return fail(err instanceof Error ? err.message : "Unauthorized", 401);
+        }
         return handleError(err);
       }
     }, "POST");
@@ -75620,7 +75922,10 @@ async function deleteDraft(ctx, userId, draftId) {
   if (draftHasInFlightPublish(liveTargets)) invalid2("Publishing in progress \u2014 try again shortly", 409);
   const files = await ctx.db.select().from(draftMedia).where(eq(draftMedia.draftId, draftId));
   const orphanKeys = await keysUsedOnlyBy(ctx.db, files.map((file) => file.storageKey), { draftId });
-  if ((await ctx.db.delete(drafts).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId))).returning({ id: drafts.id })).length) await deleteMediaObjects(ctx.media, orphanKeys);
+  const staleBefore = new Date(Date.now() - STALE_CLAIM_MS);
+  const sending = ctx.db.select({ id: publishTargets.id }).from(publishTargets).where(and(eq(publishTargets.draftId, drafts.id), gt(publishTargets.updatedAt, staleBefore), or(isNotNull(publishTargets.jobId), and(eq(publishTargets.status, "publishing"), isNull(publishTargets.remotePostId)))));
+  if ((await ctx.db.delete(drafts).where(and(eq(drafts.id, draftId), eq(drafts.userId, userId), notExists(sending))).returning({ id: drafts.id })).length) await deleteMediaObjects(ctx.media, orphanKeys);
+  else if (await first(ctx.db.select({ id: drafts.id }).from(drafts).where(eq(drafts.id, draftId)))) invalid2("Publishing in progress \u2014 try again shortly", 409);
   return { ok: true };
 }
 function listQueue(ctx, userId, limit) {
@@ -76192,6 +76497,7 @@ var init_server_ts40 = __esm({
     init_client();
     init_bytes();
     init_media_limits();
+    init_capped_body();
     init_draft_media();
     init_http();
     init_media();
@@ -76210,7 +76516,8 @@ var init_server_ts40 = __esm({
         if (blocked) return blocked;
         const found = await videoRow(locals, params.id, url4.searchParams.get("mediaId"));
         if (!found) return fail("Video not found", 404);
-        const bytes2 = new Uint8Array(await request2.arrayBuffer());
+        const bytes2 = await readCapped(request2, MAX_COVER_BYTES);
+        if (!bytes2) return fail("Cover must be 8MB or smaller", 413);
         const check = validateImageUpload({
           mime: "image/jpeg",
           size: bytes2.length,
@@ -76298,14 +76605,18 @@ function messageFor2(claim2) {
     claim2.segmentIndex
   ].join(":");
 }
-async function signUploadClaim(secret, claim2) {
-  return hmacHex(await signingKey2(secret), messageFor2(claim2));
+async function signUploadClaim(secret, claim2, now = Date.now()) {
+  const expires = (now + UPLOAD_CLAIM_TTL_MS).toString(36);
+  return `${expires}.${await hmacHex(await signingKey2(secret), `${messageFor2(claim2)}:${expires}`)}`;
 }
-async function verifyUploadClaim(secret, claim2, token) {
-  const expected = await signUploadClaim(secret, claim2);
-  const a = utf8Bytes(String(token));
+async function verifyUploadClaim(secret, claim2, token, opts = {}) {
+  const [expires, mac, extra] = String(token).split(".");
+  if (!expires || !mac || extra !== void 0) return false;
+  const expected = await hmacHex(await signingKey2(secret), `${messageFor2(claim2)}:${expires}`);
+  const a = utf8Bytes(mac);
   const b = utf8Bytes(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
+  return opts.allowExpired === true || (opts.now ?? Date.now()) <= parseInt(expires, 36);
 }
 function newVideoKey() {
   return `${Date.now()}-${randomHex(8)}.mp4`;
@@ -76333,7 +76644,7 @@ function readClaim(draftId, source) {
     segmentIndex
   };
 }
-var UPLOAD_PART_BYTES;
+var UPLOAD_PART_BYTES, UPLOAD_CLAIM_TTL_MS;
 var init_media_uploads = __esm({
   ".svelte-kit/output/server/chunks/media-uploads.js"() {
     "use strict";
@@ -76342,6 +76653,7 @@ var init_media_uploads = __esm({
     UPLOAD_PART_BYTES = 10485760;
     __name(signingKey2, "signingKey");
     __name(messageFor2, "messageFor");
+    UPLOAD_CLAIM_TTL_MS = 864e5;
     __name(signUploadClaim, "signUploadClaim");
     __name(verifyUploadClaim, "verifyUploadClaim");
     __name(newVideoKey, "newVideoKey");
@@ -76420,7 +76732,7 @@ var init_server_ts42 = __esm({
         const body = await readJson(request2);
         const claim2 = body ? readClaim(params.id, body) : null;
         if (!body || !claim2) return fail("Upload details required");
-        if (!await verifyUploadClaim(locals.env.APP_ENCRYPTION_KEY, claim2, String(body.token))) return fail("Bad upload token", 403);
+        if (!await verifyUploadClaim(locals.env.APP_ENCRYPTION_KEY, claim2, String(body.token), { allowExpired: true })) return fail("Bad upload token", 403);
         if (!await ownDraft(locals, params.id, user.id)) return fail("Not found", 404);
         await locals.media.multipart?.abort(claim2.key, claim2.uploadId).catch(() => {
         });
@@ -76458,6 +76770,7 @@ var init_server_ts43 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/complete/_server.ts.js"() {
     "use strict";
     init_client();
+    init_media_limits();
     init_draft_media();
     init_http();
     init_media();
@@ -76491,6 +76804,7 @@ var init_server_ts43 = __esm({
         try {
           if (size !== claim2.size) return fail("The upload is not the size it started as");
           const facts = requirePlayableVideo(await probeStoredVideo(locals.media, claim2.key, size));
+          if (!isMp4Brand(facts.brand)) return fail("File does not look like an MP4 video");
           const problem = await videoSlotProblem(locals, draft, claim2.segmentIndex);
           if (problem) return problem;
           const siblings = await locals.db.select({ id: draftMedia.id }).from(draftMedia).where(and(eq(draftMedia.draftId, params.id), eq(draftMedia.segmentIndex, claim2.segmentIndex)));
@@ -76548,6 +76862,8 @@ var init_server_ts44 = __esm({
         if (Number(request2.headers.get("content-length") ?? "") !== expected) return fail(`Part ${n} must be ${expected} bytes`, 400);
         if (!request2.body) return fail("Part body required");
         if (!await ownDraft(locals, params.id, user.id)) return fail("Not found", 404);
+        const busy = await rejectIfNotEditable(locals.db, params.id);
+        if (busy) return busy;
         if (!locals.media.multipart) return fail("This storage cannot take uploads in parts", 501);
         const part = await locals.media.multipart.uploadPart(claim2.key, claim2.uploadId, n, request2.body);
         return ok(part);
@@ -76706,7 +77022,7 @@ var init_server_ts49 = __esm({
         return json({
           ok: true,
           service: "cogsend",
-          version: "1.34.0",
+          version: "1.34.1",
           time: (/* @__PURE__ */ new Date()).toISOString(),
           account: { created: Boolean(account) }
         });
@@ -76844,7 +77160,12 @@ var init_server_ts53 = __esm({
     POST33 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
-        const text3 = await request2?.text().catch(() => "") ?? "";
+        let text3 = "";
+        try {
+          text3 = request2 ? await request2.text() : "";
+        } catch {
+          return fail("Could not read the request body", 400);
+        }
         let body = {};
         if (text3.trim()) try {
           body = JSON.parse(text3);
@@ -87827,7 +88148,7 @@ function isFresh(cache2, now) {
   return age < (cache2.latest ? OK_TTL_MS : FAIL_TTL_MS);
 }
 async function checkForRelease(db, options2 = {}) {
-  const current = options2.current ?? "1.34.0";
+  const current = options2.current ?? "1.34.1";
   const now = options2.now ?? /* @__PURE__ */ new Date();
   const cached3 = parseCache(await readAppSetting(db, CACHE_KEY));
   const prereleases = await readOfferPrereleases(db);
@@ -87940,7 +88261,7 @@ var init_server_ts60 = __esm({
       try {
         requireUser(locals.user);
         requireScope(locals, "read");
-        const refresh = url4.searchParams.get("refresh") === "1";
+        const refresh = url4.searchParams.get("refresh") === "1" && locals.authMethod === "session";
         return ok(await checkForRelease(locals.db, { refresh }));
       } catch (err) {
         return handleError(err);
@@ -88546,7 +88867,19 @@ var init_server_ts66 = __esm({
               deadline: now.getTime() + INLINE_PUBLISH_MS
             });
             locals.waitUntil(task.then(() => void 0).catch(() => void 0));
-            const outcome = await task;
+            let outcome;
+            try {
+              outcome = await task;
+            } catch (err) {
+              console.error(err);
+              retriesStarted += 1;
+              results.push({
+                id: id2,
+                ok: false,
+                error: "Retry did not finish \u2014 it will be tried again"
+              });
+              continue;
+            }
             if (outcome.deferred) {
               deferring = true;
               results.push({
@@ -88682,7 +89015,7 @@ var init_server_ts70 = __esm({
         const env3 = locals.bindings;
         const install = env3?.COGSEND_INSTALL === "button" ? "button" : "other";
         return ok({
-          version: "1.34.0",
+          version: "1.34.1",
           install,
           github: install === "button" ? githubUpdateTarget(env3?.COGSEND_REPO, env3?.COGSEND_BRANCH) : null,
           target,
@@ -88742,7 +89075,7 @@ var init_server_ts71 = __esm({
     DELETE13 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
-        await clearSavedToken(locals.db);
+        await forgetToken(locals.db);
         return ok({ savedToken: null });
       } catch (err) {
         return handleError(err);
@@ -88893,7 +89226,7 @@ function updaterContext(event, token, overrides = {}) {
     budget: event.locals.budget,
     host: event.url.host,
     runningVersionId: env3?.CF_VERSION_METADATA?.id ?? null,
-    currentVersion: "1.34.0"
+    currentVersion: "1.34.1"
   };
 }
 async function download(ctx, url4) {
@@ -89494,7 +89827,7 @@ var manifest2 = (() => {
     app_path: "_app",
     assets: /* @__PURE__ */ new Set(["apple-touch-icon.png", "robots.txt"]),
     mime_types: { ".png": "image/png", ".txt": "text/plain" },
-    client: { start: "_app/immutable/entry/start.BNyF8bgk.js", app: "_app/immutable/entry/app.pkIO8Lea.js", imports: ["_app/immutable/entry/start.BNyF8bgk.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BbjEIPVM.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/app.pkIO8Lea.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
+    client: { start: "_app/immutable/entry/start.BNyF8bgk.js", app: "_app/immutable/entry/app.BwcQC0yD.js", imports: ["_app/immutable/entry/start.BNyF8bgk.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BbjEIPVM.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/app.BwcQC0yD.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
     nodes: [
       __memo(() => Promise.resolve().then(() => (init__(), __exports))),
       __memo(() => Promise.resolve().then(() => (init__2(), __exports2))),
