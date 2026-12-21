@@ -10326,14 +10326,17 @@ function isVideo(m) {
 function facebookCallbackUri(appUrl) {
   return `${appUrl.replace(/\/+$/, "")}/api/connections/facebook/callback`;
 }
-function facebookAuthorizeUrl(appId, appUrl, state) {
-  return `${OAUTH_DIALOG_BASE}?${new URLSearchParams({
+function facebookAuthorizeUrl(appId, appUrl, state, configId) {
+  const params = new URLSearchParams({
     client_id: appId,
     redirect_uri: facebookCallbackUri(appUrl),
     state,
-    scope: FACEBOOK_SCOPES.join(","),
     response_type: "code"
-  }).toString()}`;
+  });
+  const trimmedConfigId = configId?.trim();
+  if (trimmedConfigId) params.set("config_id", trimmedConfigId);
+  else params.set("scope", FACEBOOK_SCOPES.join(","));
+  return `${OAUTH_DIALOG_BASE}?${params.toString()}`;
 }
 function facebookPostUrl(pageId, postId) {
   const parts = postId.split("_");
@@ -10518,6 +10521,7 @@ var init_facebook = __esm({
     GRAPH_VIDEO_BASE = "https://graph-video.facebook.com/v21.0";
     OAUTH_DIALOG_BASE = "https://www.facebook.com/v21.0/dialog/oauth";
     FACEBOOK_SCOPES = [
+      "business_management",
       "pages_show_list",
       "pages_read_engagement",
       "pages_manage_posts"
@@ -23985,6 +23989,7 @@ async function envFromPlatform(platformEnv, options2 = {}) {
     INSTAGRAM_APP_SECRET: asString(platformEnv?.INSTAGRAM_APP_SECRET) ?? fallback2.INSTAGRAM_APP_SECRET,
     FACEBOOK_APP_ID: asString(platformEnv?.FACEBOOK_APP_ID) ?? fallback2.FACEBOOK_APP_ID,
     FACEBOOK_APP_SECRET: asString(platformEnv?.FACEBOOK_APP_SECRET) ?? fallback2.FACEBOOK_APP_SECRET,
+    FACEBOOK_LOGIN_CONFIG_ID: asString(platformEnv?.FACEBOOK_LOGIN_CONFIG_ID) ?? fallback2.FACEBOOK_LOGIN_CONFIG_ID,
     YOUTUBE_CLIENT_ID: asString(platformEnv?.YOUTUBE_CLIENT_ID) ?? fallback2.YOUTUBE_CLIENT_ID,
     YOUTUBE_CLIENT_SECRET: asString(platformEnv?.YOUTUBE_CLIENT_SECRET) ?? fallback2.YOUTUBE_CLIENT_SECRET,
     X_CLIENT_ID: asString(platformEnv?.X_CLIENT_ID) ?? fallback2.X_CLIENT_ID,
@@ -24473,6 +24478,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS draft_shares_draft_uq ON draft_shares (draft_i
       INSTAGRAM_APP_SECRET: string().min(1).optional(),
       FACEBOOK_APP_ID: string().min(1).optional(),
       FACEBOOK_APP_SECRET: string().min(1).optional(),
+      FACEBOOK_LOGIN_CONFIG_ID: string().min(1).optional(),
       YOUTUBE_CLIENT_ID: string().min(1).optional(),
       YOUTUBE_CLIENT_SECRET: string().min(1).optional(),
       X_CLIENT_ID: string().min(1).optional(),
@@ -25772,7 +25778,7 @@ function is_prerendering(state) {
   return !!state.prerendering || state.prerender_default === true;
 }
 function with_version_header(response) {
-  response.headers.set("x-sveltekit-version", "1797213621953");
+  response.headers.set("x-sveltekit-version", "1797864211296");
   return response;
 }
 function throw_devalue_error(event, error3) {
@@ -28393,7 +28399,7 @@ function server_data_serializer(event, state) {
   let promise_id = 1;
   let max_nodes = -1;
   const iterator = create_async_iterator();
-  const global = "__sveltekit_1bydzjr";
+  const global = "__sveltekit_155x6u0";
   const defer = is_devalue_5 ? (_, id2) => `${global}.defer(${id2})` : (js2, id2) => js2`globalThis[${global}].defer(${id2})`;
   function get_replacer(index23) {
     return /* @__PURE__ */ __name(function replacer$1(thing, js2) {
@@ -29171,7 +29177,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       "crossorigin"
     ]);
   }
-  const global = "__sveltekit_1bydzjr";
+  const global = "__sveltekit_155x6u0";
   const { data, chunks } = data_serializer.get_data(csp);
   if (page_config.ssr && page_config.csr) body += `
 			${fetched.map((item) => serialize_data(item, resolve_opts.filterSerializedResponseHeaders, is_prerendering(state))).join("\n			")}`;
@@ -29196,7 +29202,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       }
     }
     const blocks = [];
-    const properties = [`base: ${base_expression}`, `version: ${s("1797213621953")}`];
+    const properties = [`base: ${base_expression}`, `version: ${s("1797864211296")}`];
     if (assets) properties.push(`assets: ${s(assets)}`);
     if (client.uses_env_dynamic_public) properties.push(`env: ${load_env_eagerly ? "null" : uneval(rendered_env)}`);
     if (chunks) {
@@ -33774,10 +33780,11 @@ var init_platform_setup = __esm({
       },
       facebook: {
         secrets: ["FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"],
+        optionalSecrets: ["FACEBOOK_LOGIN_CONFIG_ID"],
         callbackPath: "/api/connections/facebook/callback",
         consoleUrl: "https://developers.facebook.com/apps/",
         consoleName: "Meta for Developers",
-        consoleRequirement: "Create an app with the Manage everything on your Page use case (or add Facebook Login for Business), add the pages_show_list, pages_read_engagement and pages_manage_posts permissions, and add the redirect URI under Valid OAuth Redirect URIs.",
+        consoleRequirement: "Create an app with the Manage everything on your Page use case (or add Facebook Login for Business), add the business_management, pages_show_list, pages_read_engagement and pages_manage_posts permissions, and add the redirect URI under Valid OAuth Redirect URIs. A Facebook Login for Business app also needs a configuration holding those permissions, whose id you set as FACEBOOK_LOGIN_CONFIG_ID; a classic Login app does not.",
         redirectField: "Facebook Login \u2192 Settings \u2192 Valid OAuth Redirect URIs",
         docsAnchor: "facebook",
         note: "Connects a Facebook Page you manage (personal profiles cannot post through the API)."
@@ -34621,7 +34628,7 @@ var init__6 = __esm({
     index7 = 5;
     component6 = /* @__PURE__ */ __name(async () => component_cache6 ??= (await Promise.resolve().then(() => (init_page_svelte2(), page_svelte_exports2))).default, "component");
     server_id3 = "src/routes/accounts/+page.server.ts";
-    imports6 = ["_app/immutable/nodes/5.CFVsZ3nu.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js"];
+    imports6 = ["_app/immutable/nodes/5.BLy0MvEj.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js"];
     stylesheets6 = [];
     fonts6 = [];
   }
@@ -71681,7 +71688,7 @@ function UpdatesCard($$renderer, $$props) {
       description: "Install a new release, or go back to the one before, without leaving CogSend.",
       id: "instance",
       children: /* @__PURE__ */ __name(($$renderer3) => {
-        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.34.1")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
+        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.34.2")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
         $$renderer3.push(`<!--[-1-->Checking for updates\u2026`);
         $$renderer3.push(`<!--]--></p></div> `);
         $$renderer3.push(`<!--[0--><button type="button"${attr("disabled", releaseBusy, true)} class="shrink-0 rounded-full bg-stone-100 px-4 py-1.5 text-[12px] font-bold text-stone-700 transition-all hover:bg-stone-200 disabled:opacity-50">${escape_html("Check for updates")}</button>`);
@@ -71737,7 +71744,7 @@ var init__19 = __esm({
     "use strict";
     index20 = 18;
     component16 = /* @__PURE__ */ __name(async () => component_cache16 ??= (await Promise.resolve().then(() => (init_page_svelte12(), page_svelte_exports12))).default, "component");
-    imports19 = ["_app/immutable/nodes/18.Cf0toeQ4.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports19 = ["_app/immutable/nodes/18.DDdmcZlh.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets19 = [];
     fonts19 = [];
   }
@@ -73087,7 +73094,7 @@ var init_server_ts14 = __esm({
           expiresAt: new Date(Date.now() + OAUTH_PENDING_TTL_MS),
           createdAt: /* @__PURE__ */ new Date()
         });
-        return ok({ authorizeUrl: facebookAuthorizeUrl(appId, locals.env.APP_URL, bound) });
+        return ok({ authorizeUrl: facebookAuthorizeUrl(appId, locals.env.APP_URL, bound, credentials?.values.FACEBOOK_LOGIN_CONFIG_ID) });
       } catch (err) {
         return handleError(err);
       }
@@ -77022,7 +77029,7 @@ var init_server_ts49 = __esm({
         return json({
           ok: true,
           service: "cogsend",
-          version: "1.34.1",
+          version: "1.34.2",
           time: (/* @__PURE__ */ new Date()).toISOString(),
           account: { created: Boolean(account) }
         });
@@ -88148,7 +88155,7 @@ function isFresh(cache2, now) {
   return age < (cache2.latest ? OK_TTL_MS : FAIL_TTL_MS);
 }
 async function checkForRelease(db, options2 = {}) {
-  const current = options2.current ?? "1.34.1";
+  const current = options2.current ?? "1.34.2";
   const now = options2.now ?? /* @__PURE__ */ new Date();
   const cached3 = parseCache(await readAppSetting(db, CACHE_KEY));
   const prereleases = await readOfferPrereleases(db);
@@ -89015,7 +89022,7 @@ var init_server_ts70 = __esm({
         const env3 = locals.bindings;
         const install = env3?.COGSEND_INSTALL === "button" ? "button" : "other";
         return ok({
-          version: "1.34.1",
+          version: "1.34.2",
           install,
           github: install === "button" ? githubUpdateTarget(env3?.COGSEND_REPO, env3?.COGSEND_BRANCH) : null,
           target,
@@ -89226,7 +89233,7 @@ function updaterContext(event, token, overrides = {}) {
     budget: event.locals.budget,
     host: event.url.host,
     runningVersionId: env3?.CF_VERSION_METADATA?.id ?? null,
-    currentVersion: "1.34.1"
+    currentVersion: "1.34.2"
   };
 }
 async function download(ctx, url4) {
@@ -89827,7 +89834,7 @@ var manifest2 = (() => {
     app_path: "_app",
     assets: /* @__PURE__ */ new Set(["apple-touch-icon.png", "robots.txt"]),
     mime_types: { ".png": "image/png", ".txt": "text/plain" },
-    client: { start: "_app/immutable/entry/start.BNyF8bgk.js", app: "_app/immutable/entry/app.BwcQC0yD.js", imports: ["_app/immutable/entry/start.BNyF8bgk.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BbjEIPVM.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/app.BwcQC0yD.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
+    client: { start: "_app/immutable/entry/start.BNyF8bgk.js", app: "_app/immutable/entry/app.e6OPaK8a.js", imports: ["_app/immutable/entry/start.BNyF8bgk.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BbjEIPVM.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/app.e6OPaK8a.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
     nodes: [
       __memo(() => Promise.resolve().then(() => (init__(), __exports))),
       __memo(() => Promise.resolve().then(() => (init__2(), __exports2))),
