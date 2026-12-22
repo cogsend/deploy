@@ -7167,25 +7167,6 @@ var init_thread_segments = __esm({
 });
 
 // .svelte-kit/output/server/chunks/x-limits.js
-function toZernioPlatform(platform2) {
-  return TO_ZERNIO[platform2] ?? null;
-}
-function fromZernioPlatform(platform2) {
-  return FROM_ZERNIO[platform2] ?? null;
-}
-function isZernioConnection(meta) {
-  if (!meta) return false;
-  let parsed = meta;
-  if (typeof meta === "string") try {
-    parsed = JSON.parse(meta);
-  } catch {
-    return false;
-  }
-  return typeof parsed === "object" && parsed !== null && parsed.provider === "zernio";
-}
-function zernioRequestId(key) {
-  return key.replace(/[^\w.-]/g, "-").slice(0, 128);
-}
 function isValidDomain(domain) {
   const dot = domain.lastIndexOf(".");
   if (dot <= 0 || dot === domain.length - 1) return false;
@@ -7302,6 +7283,25 @@ function findRichText(text3) {
     });
   }
   return found.sort((a, b) => a.start - b.start);
+}
+function toZernioPlatform(platform2) {
+  return TO_ZERNIO[platform2] ?? null;
+}
+function fromZernioPlatform(platform2) {
+  return FROM_ZERNIO[platform2] ?? null;
+}
+function isZernioConnection(meta) {
+  if (!meta) return false;
+  let parsed = meta;
+  if (typeof meta === "string") try {
+    parsed = JSON.parse(meta);
+  } catch {
+    return false;
+  }
+  return typeof parsed === "object" && parsed !== null && parsed.provider === "zernio";
+}
+function zernioRequestId(key) {
+  return key.replace(/[^\w.-]/g, "-").slice(0, 128);
 }
 function shortenBlueskyUrl(url4, style = "short") {
   try {
@@ -7614,13 +7614,26 @@ function xLimitFor(meta) {
 function storedXLimit(value) {
   return typeof value === "number" && value >= 280 && value <= 25e3 ? Math.floor(value) : 280;
 }
-var ZERNIO_API_BASE, ZERNIO_PENDING_MARKER, TO_ZERNIO, FROM_ZERNIO, TLD_SET, HTTP_LINK_RE, BARE_LINK_RE, MENTION_RE, TAG_RE, PUNCT_RE, TAG_MAX_GRAPHEMES, overlaps, X_CASHTAG_MESSAGE, LINKEDIN_MAX_CHARS, INSTAGRAM_MAX_CHARS, FACEBOOK_MAX_CHARS, YOUTUBE_MAX_CHARS, TELEGRAM_MAX_CHARS, TELEGRAM_MAX_CAPTION_CHARS, EMOJI_GRAPHEME_RE, X_LIGHT_RANGES, EMOJI, xSegmenter, X_LONG_POST_MAX, X_FOLD;
+var TLD_SET, HTTP_LINK_RE, BARE_LINK_RE, MENTION_RE, TAG_RE, PUNCT_RE, TAG_MAX_GRAPHEMES, overlaps, ZERNIO_API_BASE, ZERNIO_PENDING_MARKER, TO_ZERNIO, FROM_ZERNIO, X_CASHTAG_MESSAGE, LINKEDIN_MAX_CHARS, INSTAGRAM_MAX_CHARS, FACEBOOK_MAX_CHARS, YOUTUBE_MAX_CHARS, TELEGRAM_MAX_CHARS, TELEGRAM_MAX_CAPTION_CHARS, EMOJI_GRAPHEME_RE, X_LIGHT_RANGES, EMOJI, xSegmenter, X_LONG_POST_MAX, X_FOLD;
 var init_x_limits = __esm({
   ".svelte-kit/output/server/chunks/x-limits.js"() {
     "use strict";
     init_bytes();
     init_links();
     init_thread_segments();
+    TLD_SET = new Set(/* @__PURE__ */ JSON.parse('["aaa","aarp","abb","abbott","abbvie","abc","able","abogado","abudhabi","ac","academy","accenture","accountant","accountants","aco","actor","ad","ads","adult","ae","aeg","aero","aetna","af","afl","africa","ag","agakhan","agency","ai","aig","airbus","airforce","airtel","akdn","al","alibaba","alipay","allfinanz","allstate","ally","alsace","alstom","am","amazon","americanexpress","americanfamily","amex","amfam","amica","amsterdam","analytics","android","anquan","anz","ao","aol","apartments","app","apple","aq","aquarelle","ar","arab","aramco","archi","army","arpa","art","arte","as","asda","asia","associates","at","athleta","attorney","au","auction","audi","audible","audio","auspost","author","auto","autos","aw","aws","ax","axa","az","azure","ba","baby","baidu","banamex","band","bank","bar","barcelona","barclaycard","barclays","barefoot","bargains","baseball","basketball","bauhaus","bayern","bb","bbc","bbt","bbva","bcg","bcn","bd","be","beats","beauty","beer","berlin","best","bestbuy","bet","bf","bg","bh","bharti","bi","bible","bid","bike","bing","bingo","bio","biz","bj","black","blackfriday","blockbuster","blog","bloomberg","blue","bm","bms","bmw","bn","bnpparibas","bo","boats","boehringer","bofa","bom","bond","boo","book","booking","bosch","bostik","boston","bot","boutique","box","br","bradesco","bridgestone","broadway","broker","brother","brussels","bs","bt","build","builders","business","buy","buzz","bv","bw","by","bz","bzh","ca","cab","cafe","cal","call","calvinklein","cam","camera","camp","canon","capetown","capital","capitalone","car","caravan","cards","care","career","careers","cars","casa","case","cash","casino","cat","catering","catholic","cba","cbn","cbre","cc","cd","center","ceo","cern","cf","cfa","cfd","cg","ch","chanel","channel","charity","chase","chat","cheap","chintai","christmas","chrome","church","ci","cipriani","circle","cisco","citadel","citi","citic","city","ck","cl","claims","cleaning","click","clinic","clinique","clothing","cloud","club","clubmed","cm","cn","co","coach","codes","coffee","college","cologne","com","commbank","community","company","compare","computer","comsec","condos","construction","consulting","contact","contractors","cooking","cool","coop","corsica","country","coupon","coupons","courses","cpa","cr","credit","creditcard","creditunion","cricket","crown","crs","cruise","cruises","cu","cuisinella","cv","cw","cx","cy","cymru","cyou","cz","dad","dance","data","date","dating","datsun","day","dclk","dds","de","deal","dealer","deals","degree","delivery","dell","deloitte","delta","democrat","dental","dentist","desi","design","dev","dhl","diamonds","diet","digital","direct","directory","discount","discover","dish","diy","dj","dk","dm","dnp","do","docs","doctor","dog","domains","dot","download","drive","dtv","dubai","dupont","durban","dvag","dvr","dz","earth","eat","ec","eco","edeka","edu","education","ee","eg","email","emerck","energy","engineer","engineering","enterprises","epson","equipment","er","ericsson","erni","es","esq","estate","et","eu","eurovision","eus","events","exchange","expert","exposed","express","extraspace","fage","fail","fairwinds","faith","family","fan","fans","farm","farmers","fashion","fast","fedex","feedback","ferrari","ferrero","fi","fidelity","fido","film","final","finance","financial","fire","firestone","firmdale","fish","fishing","fit","fitness","fj","fk","flickr","flights","flir","florist","flowers","fly","fm","fo","foo","food","football","ford","forex","forsale","forum","foundation","fox","fr","free","fresenius","frl","frogans","frontier","ftr","fujitsu","fun","fund","furniture","futbol","fyi","ga","gal","gallery","gallo","gallup","game","games","gap","garden","gay","gb","gbiz","gd","gdn","ge","gea","gent","genting","george","gf","gg","ggee","gh","gi","gift","gifts","gives","giving","gl","glass","gle","global","globo","gm","gmail","gmbh","gmo","gmx","gn","godaddy","gold","goldpoint","golf","goo","goodyear","goog","google","gop","got","gov","gp","gq","gr","grainger","graphics","gratis","green","gripe","grocery","group","gs","gt","gu","gucci","guge","guide","guitars","guru","gw","gy","hair","hamburg","hangout","haus","hbo","hdfc","hdfcbank","health","healthcare","help","helsinki","here","hermes","hiphop","hisamitsu","hitachi","hiv","hk","hkt","hm","hn","hockey","holdings","holiday","homedepot","homegoods","homes","homesense","honda","horse","hospital","host","hosting","hot","hotels","hotmail","house","how","hr","hsbc","ht","hu","hughes","hyatt","hyundai","ibm","icbc","ice","icu","id","ie","ieee","ifm","ikano","il","im","imamat","imdb","immo","immobilien","in","inc","industries","infiniti","info","ing","ink","institute","insurance","insure","int","international","intuit","investments","io","ipiranga","iq","ir","irish","is","ismaili","ist","istanbul","it","itau","itv","jaguar","java","jcb","je","jeep","jetzt","jewelry","jio","jll","jm","jmp","jnj","jo","jobs","joburg","jot","joy","jp","jpmorgan","jprs","juegos","juniper","kaufen","kddi","ke","kerryhotels","kerryproperties","kfh","kg","kh","ki","kia","kids","kim","kindle","kitchen","kiwi","km","kn","koeln","komatsu","kosher","kp","kpmg","kpn","kr","krd","kred","kuokgroup","kw","ky","kyoto","kz","la","lacaixa","lamborghini","lamer","land","landrover","lanxess","lasalle","lat","latino","latrobe","law","lawyer","lb","lc","lds","lease","leclerc","lefrak","legal","lego","lexus","lgbt","li","lidl","life","lifeinsurance","lifestyle","lighting","like","lilly","limited","limo","lincoln","link","live","living","lk","llc","llp","loan","loans","locker","locus","lol","london","lotte","lotto","love","lpl","lplfinancial","lr","ls","lt","ltd","ltda","lu","lundbeck","luxe","luxury","lv","ly","ma","madrid","maif","maison","makeup","man","management","mango","map","market","marketing","markets","marriott","marshalls","mattel","mba","mc","mckinsey","md","me","med","media","meet","melbourne","meme","memorial","men","menu","merckmsd","mg","mh","miami","microsoft","mil","mini","mint","mit","mitsubishi","mk","ml","mlb","mls","mm","mma","mn","mo","mobi","mobile","moda","moe","moi","mom","monash","money","monster","mormon","mortgage","moscow","moto","motorcycles","mov","movie","mp","mq","mr","ms","msd","mt","mtn","mtr","mu","museum","music","mv","mw","mx","my","mz","na","nab","nagoya","name","navy","nba","nc","ne","nec","net","netbank","netflix","network","neustar","new","news","next","nextdirect","nexus","nf","nfl","ng","ngo","nhk","ni","nico","nike","nikon","ninja","nissan","nissay","nl","no","nokia","norton","now","nowruz","nowtv","np","nr","nra","nrw","ntt","nu","nyc","nz","obi","observer","office","okinawa","olayan","olayangroup","ollo","om","omega","one","ong","onl","online","ooo","open","oracle","orange","org","organic","origins","osaka","otsuka","ott","ovh","pa","page","panasonic","paris","pars","partners","parts","party","pay","pccw","pe","pet","pf","pfizer","pg","ph","pharmacy","phd","philips","phone","photo","photography","photos","physio","pics","pictet","pictures","pid","pin","ping","pink","pioneer","pizza","pk","pl","place","play","playstation","plumbing","plus","pm","pn","pnc","pohl","poker","politie","porn","post","pr","praxi","press","prime","pro","prod","productions","prof","progressive","promo","properties","property","protection","pru","prudential","ps","pt","pub","pw","pwc","py","qa","qpon","quebec","quest","racing","radio","re","read","realestate","realtor","realty","recipes","red","redumbrella","rehab","reise","reisen","reit","reliance","ren","rent","rentals","repair","report","republican","rest","restaurant","review","reviews","rexroth","rich","richardli","ricoh","ril","rio","rip","ro","rocks","rodeo","rogers","room","rs","rsvp","ru","rugby","ruhr","run","rw","rwe","ryukyu","sa","saarland","safe","safety","sakura","sale","salon","samsclub","samsung","sandvik","sandvikcoromant","sanofi","sap","sarl","sas","save","saxo","sb","sbi","sbs","sc","scb","schaeffler","schmidt","scholarships","school","schule","schwarz","science","scot","sd","se","search","seat","secure","security","seek","select","sener","services","seven","sew","sex","sexy","sfr","sg","sh","shangrila","sharp","shell","shia","shiksha","shoes","shop","shopping","shouji","show","si","silk","sina","singles","site","sj","sk","ski","skin","sky","skype","sl","sling","sm","smart","smile","sn","sncf","so","soccer","social","softbank","software","sohu","solar","solutions","song","sony","soy","spa","space","sport","spot","sr","srl","ss","st","stada","staples","star","statebank","statefarm","stc","stcgroup","stockholm","storage","store","stream","studio","study","style","su","sucks","supplies","supply","support","surf","surgery","suzuki","sv","swatch","swiss","sx","sy","sydney","systems","sz","tab","taipei","talk","taobao","target","tatamotors","tatar","tattoo","tax","taxi","tc","tci","td","tdk","team","tech","technology","tel","temasek","tennis","teva","tf","tg","th","thd","theater","theatre","tiaa","tickets","tienda","tips","tires","tirol","tj","tjmaxx","tjx","tk","tkmaxx","tl","tm","tmall","tn","to","today","tokyo","tools","top","toray","toshiba","total","tours","town","toyota","toys","tr","trade","trading","training","travel","travelers","travelersinsurance","trust","trv","tt","tube","tui","tunes","tushu","tv","tvs","tw","tz","ua","ubank","ubs","ug","uk","unicom","university","uno","uol","ups","us","uy","uz","va","vacations","vana","vanguard","vc","ve","vegas","ventures","verisign","verm\xF6gensberater","verm\xF6gensberatung","versicherung","vet","vg","vi","viajes","video","vig","viking","villas","vin","vip","virgin","visa","vision","viva","vivo","vlaanderen","vn","vodka","volvo","vote","voting","voto","voyage","vu","wales","walmart","walter","wang","wanggou","watch","watches","weather","weatherchannel","webcam","weber","website","wed","wedding","weibo","weir","wf","whoswho","wien","wiki","williamhill","win","windows","wine","winners","wme","wolterskluwer","woodside","work","works","world","wow","ws","wtc","wtf","xbox","xerox","xihuan","xin","xxx","xyz","yachts","yahoo","yamaxun","yandex","ye","yodobashi","yoga","yokohama","you","youtube","yt","yun","za","zappos","zara","zero","zip","zm","zone","zuerich","zw","\u03B5\u03BB","\u03B5\u03C5","\u0431\u0433","\u0431\u0435\u043B","\u0434\u0435\u0442\u0438","\u0435\u044E","\u043A\u0430\u0442\u043E\u043B\u0438\u043A","\u043A\u043E\u043C","\u043C\u043A\u0434","\u043C\u043E\u043D","\u043C\u043E\u0441\u043A\u0432\u0430","\u043E\u043D\u043B\u0430\u0439\u043D","\u043E\u0440\u0433","\u0440\u0443\u0441","\u0440\u0444","\u0441\u0430\u0439\u0442","\u0441\u0440\u0431","\u0443\u043A\u0440","\u049B\u0430\u0437","\u0570\u0561\u0575","\u05D9\u05E9\u05E8\u05D0\u05DC","\u05E7\u05D5\u05DD","\u0627\u0628\u0648\u0638\u0628\u064A","\u0627\u0631\u0627\u0645\u0643\u0648","\u0627\u0644\u0627\u0631\u062F\u0646","\u0627\u0644\u0628\u062D\u0631\u064A\u0646","\u0627\u0644\u062C\u0632\u0627\u0626\u0631","\u0627\u0644\u0633\u0639\u0648\u062F\u064A\u0629","\u0627\u0644\u0639\u0644\u064A\u0627\u0646","\u0627\u0644\u0645\u063A\u0631\u0628","\u0627\u0645\u0627\u0631\u0627\u062A","\u0627\u06CC\u0631\u0627\u0646","\u0628\u0627\u0631\u062A","\u0628\u0627\u0632\u0627\u0631","\u0628\u064A\u062A\u0643","\u0628\u06BE\u0627\u0631\u062A","\u062A\u0648\u0646\u0633","\u0633\u0648\u062F\u0627\u0646","\u0633\u0648\u0631\u064A\u0629","\u0634\u0628\u0643\u0629","\u0639\u0631\u0627\u0642","\u0639\u0631\u0628","\u0639\u0645\u0627\u0646","\u0641\u0644\u0633\u0637\u064A\u0646","\u0642\u0637\u0631","\u0643\u0627\u062B\u0648\u0644\u064A\u0643","\u0643\u0648\u0645","\u0645\u0635\u0631","\u0645\u0644\u064A\u0633\u064A\u0627","\u0645\u0648\u0631\u064A\u062A\u0627\u0646\u064A\u0627","\u0645\u0648\u0642\u0639","\u0647\u0645\u0631\u0627\u0647","\u067E\u0627\u06A9\u0633\u062A\u0627\u0646","\u0680\u0627\u0631\u062A","\u0915\u0949\u092E","\u0928\u0947\u091F","\u092D\u093E\u0930\u0924","\u092D\u093E\u0930\u0924\u092E\u094D","\u092D\u093E\u0930\u094B\u0924","\u0938\u0902\u0917\u0920\u0928","\u09AC\u09BE\u0982\u09B2\u09BE","\u09AD\u09BE\u09B0\u09A4","\u09AD\u09BE\u09F0\u09A4","\u0A2D\u0A3E\u0A30\u0A24","\u0AAD\u0ABE\u0AB0\u0AA4","\u0B2D\u0B3E\u0B30\u0B24","\u0B87\u0BA8\u0BCD\u0BA4\u0BBF\u0BAF\u0BBE","\u0B87\u0BB2\u0B99\u0BCD\u0B95\u0BC8","\u0B9A\u0BBF\u0B99\u0BCD\u0B95\u0BAA\u0BCD\u0BAA\u0BC2\u0BB0\u0BCD","\u0C2D\u0C3E\u0C30\u0C24\u0C4D","\u0CAD\u0CBE\u0CB0\u0CA4","\u0D2D\u0D3E\u0D30\u0D24\u0D02","\u0DBD\u0D82\u0D9A\u0DCF","\u0E04\u0E2D\u0E21","\u0E44\u0E17\u0E22","\u0EA5\u0EB2\u0EA7","\u10D2\u10D4","\u307F\u3093\u306A","\u30A2\u30DE\u30BE\u30F3","\u30AF\u30E9\u30A6\u30C9","\u30B0\u30FC\u30B0\u30EB","\u30B3\u30E0","\u30B9\u30C8\u30A2","\u30BB\u30FC\u30EB","\u30D5\u30A1\u30C3\u30B7\u30E7\u30F3","\u30DD\u30A4\u30F3\u30C8","\u4E16\u754C","\u4E2D\u4FE1","\u4E2D\u56FD","\u4E2D\u570B","\u4E2D\u6587\u7F51","\u4E9A\u9A6C\u900A","\u4F01\u4E1A","\u4F5B\u5C71","\u4FE1\u606F","\u5065\u5EB7","\u516B\u5366","\u516C\u53F8","\u516C\u76CA","\u53F0\u6E7E","\u53F0\u7063","\u5546\u57CE","\u5546\u5E97","\u5546\u6807","\u5609\u91CC","\u5609\u91CC\u5927\u9152\u5E97","\u5728\u7EBF","\u5927\u62FF","\u5929\u4E3B\u6559","\u5A31\u4E50","\u5BB6\u96FB","\u5E7F\u4E1C","\u5FAE\u535A","\u6148\u5584","\u6211\u7231\u4F60","\u624B\u673A","\u62DB\u8058","\u653F\u52A1","\u653F\u5E9C","\u65B0\u52A0\u5761","\u65B0\u95FB","\u65F6\u5C1A","\u66F8\u7C4D","\u673A\u6784","\u6DE1\u9A6C\u9521","\u6E38\u620F","\u6FB3\u9580","\u70B9\u770B","\u79FB\u52A8","\u7EC4\u7EC7\u673A\u6784","\u7F51\u5740","\u7F51\u5E97","\u7F51\u7AD9","\u7F51\u7EDC","\u8054\u901A","\u8C37\u6B4C","\u8D2D\u7269","\u901A\u8CA9","\u96C6\u56E2","\u96FB\u8A0A\u76C8\u79D1","\u98DE\u5229\u6D66","\u98DF\u54C1","\u9910\u5385","\u9999\u683C\u91CC\u62C9","\u9999\u6E2F","\uB2F7\uB137","\uB2F7\uCEF4","\uC0BC\uC131","\uD55C\uAD6D"]'));
+    HTTP_LINK_RE = /https?:\/\/[^\s]+/gi;
+    BARE_LINK_RE = /(^|\s|\()((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)(\S*)/gi;
+    MENTION_RE = /(^|\s|\()@([a-zA-Z0-9.-]+)\b/g;
+    TAG_RE = /(^|\s)[#\uFF03]((?!\uFE0F)[^\s\u00AD\u2060\u200A\u200B\u200C\u200D\u20E2]*[^\d\s\p{P}\u00AD\u2060\u200A\u200B\u200C\u200D\u20E2]+[^\s\u00AD\u2060\u200A\u200B\u200C\u200D\u20E2]*)?/gu;
+    PUNCT_RE = /^\p{P}$/u;
+    TAG_MAX_GRAPHEMES = 64;
+    __name(isValidDomain, "isValidDomain");
+    __name(trimLinkEnd, "trimLinkEnd");
+    __name(trimTrailing, "trimTrailing");
+    __name(graphemeLength, "graphemeLength");
+    overlaps = /* @__PURE__ */ __name((a, b) => a.start < b.end && b.start < a.end, "overlaps");
+    __name(findRichText, "findRichText");
     ZERNIO_API_BASE = "https://zernio.com/api";
     ZERNIO_PENDING_MARKER = "zernio";
     TO_ZERNIO = {
@@ -7637,19 +7650,6 @@ var init_x_limits = __esm({
     __name(fromZernioPlatform, "fromZernioPlatform");
     __name(isZernioConnection, "isZernioConnection");
     __name(zernioRequestId, "zernioRequestId");
-    TLD_SET = new Set(/* @__PURE__ */ JSON.parse('["aaa","aarp","abb","abbott","abbvie","abc","able","abogado","abudhabi","ac","academy","accenture","accountant","accountants","aco","actor","ad","ads","adult","ae","aeg","aero","aetna","af","afl","africa","ag","agakhan","agency","ai","aig","airbus","airforce","airtel","akdn","al","alibaba","alipay","allfinanz","allstate","ally","alsace","alstom","am","amazon","americanexpress","americanfamily","amex","amfam","amica","amsterdam","analytics","android","anquan","anz","ao","aol","apartments","app","apple","aq","aquarelle","ar","arab","aramco","archi","army","arpa","art","arte","as","asda","asia","associates","at","athleta","attorney","au","auction","audi","audible","audio","auspost","author","auto","autos","aw","aws","ax","axa","az","azure","ba","baby","baidu","banamex","band","bank","bar","barcelona","barclaycard","barclays","barefoot","bargains","baseball","basketball","bauhaus","bayern","bb","bbc","bbt","bbva","bcg","bcn","bd","be","beats","beauty","beer","berlin","best","bestbuy","bet","bf","bg","bh","bharti","bi","bible","bid","bike","bing","bingo","bio","biz","bj","black","blackfriday","blockbuster","blog","bloomberg","blue","bm","bms","bmw","bn","bnpparibas","bo","boats","boehringer","bofa","bom","bond","boo","book","booking","bosch","bostik","boston","bot","boutique","box","br","bradesco","bridgestone","broadway","broker","brother","brussels","bs","bt","build","builders","business","buy","buzz","bv","bw","by","bz","bzh","ca","cab","cafe","cal","call","calvinklein","cam","camera","camp","canon","capetown","capital","capitalone","car","caravan","cards","care","career","careers","cars","casa","case","cash","casino","cat","catering","catholic","cba","cbn","cbre","cc","cd","center","ceo","cern","cf","cfa","cfd","cg","ch","chanel","channel","charity","chase","chat","cheap","chintai","christmas","chrome","church","ci","cipriani","circle","cisco","citadel","citi","citic","city","ck","cl","claims","cleaning","click","clinic","clinique","clothing","cloud","club","clubmed","cm","cn","co","coach","codes","coffee","college","cologne","com","commbank","community","company","compare","computer","comsec","condos","construction","consulting","contact","contractors","cooking","cool","coop","corsica","country","coupon","coupons","courses","cpa","cr","credit","creditcard","creditunion","cricket","crown","crs","cruise","cruises","cu","cuisinella","cv","cw","cx","cy","cymru","cyou","cz","dad","dance","data","date","dating","datsun","day","dclk","dds","de","deal","dealer","deals","degree","delivery","dell","deloitte","delta","democrat","dental","dentist","desi","design","dev","dhl","diamonds","diet","digital","direct","directory","discount","discover","dish","diy","dj","dk","dm","dnp","do","docs","doctor","dog","domains","dot","download","drive","dtv","dubai","dupont","durban","dvag","dvr","dz","earth","eat","ec","eco","edeka","edu","education","ee","eg","email","emerck","energy","engineer","engineering","enterprises","epson","equipment","er","ericsson","erni","es","esq","estate","et","eu","eurovision","eus","events","exchange","expert","exposed","express","extraspace","fage","fail","fairwinds","faith","family","fan","fans","farm","farmers","fashion","fast","fedex","feedback","ferrari","ferrero","fi","fidelity","fido","film","final","finance","financial","fire","firestone","firmdale","fish","fishing","fit","fitness","fj","fk","flickr","flights","flir","florist","flowers","fly","fm","fo","foo","food","football","ford","forex","forsale","forum","foundation","fox","fr","free","fresenius","frl","frogans","frontier","ftr","fujitsu","fun","fund","furniture","futbol","fyi","ga","gal","gallery","gallo","gallup","game","games","gap","garden","gay","gb","gbiz","gd","gdn","ge","gea","gent","genting","george","gf","gg","ggee","gh","gi","gift","gifts","gives","giving","gl","glass","gle","global","globo","gm","gmail","gmbh","gmo","gmx","gn","godaddy","gold","goldpoint","golf","goo","goodyear","goog","google","gop","got","gov","gp","gq","gr","grainger","graphics","gratis","green","gripe","grocery","group","gs","gt","gu","gucci","guge","guide","guitars","guru","gw","gy","hair","hamburg","hangout","haus","hbo","hdfc","hdfcbank","health","healthcare","help","helsinki","here","hermes","hiphop","hisamitsu","hitachi","hiv","hk","hkt","hm","hn","hockey","holdings","holiday","homedepot","homegoods","homes","homesense","honda","horse","hospital","host","hosting","hot","hotels","hotmail","house","how","hr","hsbc","ht","hu","hughes","hyatt","hyundai","ibm","icbc","ice","icu","id","ie","ieee","ifm","ikano","il","im","imamat","imdb","immo","immobilien","in","inc","industries","infiniti","info","ing","ink","institute","insurance","insure","int","international","intuit","investments","io","ipiranga","iq","ir","irish","is","ismaili","ist","istanbul","it","itau","itv","jaguar","java","jcb","je","jeep","jetzt","jewelry","jio","jll","jm","jmp","jnj","jo","jobs","joburg","jot","joy","jp","jpmorgan","jprs","juegos","juniper","kaufen","kddi","ke","kerryhotels","kerryproperties","kfh","kg","kh","ki","kia","kids","kim","kindle","kitchen","kiwi","km","kn","koeln","komatsu","kosher","kp","kpmg","kpn","kr","krd","kred","kuokgroup","kw","ky","kyoto","kz","la","lacaixa","lamborghini","lamer","land","landrover","lanxess","lasalle","lat","latino","latrobe","law","lawyer","lb","lc","lds","lease","leclerc","lefrak","legal","lego","lexus","lgbt","li","lidl","life","lifeinsurance","lifestyle","lighting","like","lilly","limited","limo","lincoln","link","live","living","lk","llc","llp","loan","loans","locker","locus","lol","london","lotte","lotto","love","lpl","lplfinancial","lr","ls","lt","ltd","ltda","lu","lundbeck","luxe","luxury","lv","ly","ma","madrid","maif","maison","makeup","man","management","mango","map","market","marketing","markets","marriott","marshalls","mattel","mba","mc","mckinsey","md","me","med","media","meet","melbourne","meme","memorial","men","menu","merckmsd","mg","mh","miami","microsoft","mil","mini","mint","mit","mitsubishi","mk","ml","mlb","mls","mm","mma","mn","mo","mobi","mobile","moda","moe","moi","mom","monash","money","monster","mormon","mortgage","moscow","moto","motorcycles","mov","movie","mp","mq","mr","ms","msd","mt","mtn","mtr","mu","museum","music","mv","mw","mx","my","mz","na","nab","nagoya","name","navy","nba","nc","ne","nec","net","netbank","netflix","network","neustar","new","news","next","nextdirect","nexus","nf","nfl","ng","ngo","nhk","ni","nico","nike","nikon","ninja","nissan","nissay","nl","no","nokia","norton","now","nowruz","nowtv","np","nr","nra","nrw","ntt","nu","nyc","nz","obi","observer","office","okinawa","olayan","olayangroup","ollo","om","omega","one","ong","onl","online","ooo","open","oracle","orange","org","organic","origins","osaka","otsuka","ott","ovh","pa","page","panasonic","paris","pars","partners","parts","party","pay","pccw","pe","pet","pf","pfizer","pg","ph","pharmacy","phd","philips","phone","photo","photography","photos","physio","pics","pictet","pictures","pid","pin","ping","pink","pioneer","pizza","pk","pl","place","play","playstation","plumbing","plus","pm","pn","pnc","pohl","poker","politie","porn","post","pr","praxi","press","prime","pro","prod","productions","prof","progressive","promo","properties","property","protection","pru","prudential","ps","pt","pub","pw","pwc","py","qa","qpon","quebec","quest","racing","radio","re","read","realestate","realtor","realty","recipes","red","redumbrella","rehab","reise","reisen","reit","reliance","ren","rent","rentals","repair","report","republican","rest","restaurant","review","reviews","rexroth","rich","richardli","ricoh","ril","rio","rip","ro","rocks","rodeo","rogers","room","rs","rsvp","ru","rugby","ruhr","run","rw","rwe","ryukyu","sa","saarland","safe","safety","sakura","sale","salon","samsclub","samsung","sandvik","sandvikcoromant","sanofi","sap","sarl","sas","save","saxo","sb","sbi","sbs","sc","scb","schaeffler","schmidt","scholarships","school","schule","schwarz","science","scot","sd","se","search","seat","secure","security","seek","select","sener","services","seven","sew","sex","sexy","sfr","sg","sh","shangrila","sharp","shell","shia","shiksha","shoes","shop","shopping","shouji","show","si","silk","sina","singles","site","sj","sk","ski","skin","sky","skype","sl","sling","sm","smart","smile","sn","sncf","so","soccer","social","softbank","software","sohu","solar","solutions","song","sony","soy","spa","space","sport","spot","sr","srl","ss","st","stada","staples","star","statebank","statefarm","stc","stcgroup","stockholm","storage","store","stream","studio","study","style","su","sucks","supplies","supply","support","surf","surgery","suzuki","sv","swatch","swiss","sx","sy","sydney","systems","sz","tab","taipei","talk","taobao","target","tatamotors","tatar","tattoo","tax","taxi","tc","tci","td","tdk","team","tech","technology","tel","temasek","tennis","teva","tf","tg","th","thd","theater","theatre","tiaa","tickets","tienda","tips","tires","tirol","tj","tjmaxx","tjx","tk","tkmaxx","tl","tm","tmall","tn","to","today","tokyo","tools","top","toray","toshiba","total","tours","town","toyota","toys","tr","trade","trading","training","travel","travelers","travelersinsurance","trust","trv","tt","tube","tui","tunes","tushu","tv","tvs","tw","tz","ua","ubank","ubs","ug","uk","unicom","university","uno","uol","ups","us","uy","uz","va","vacations","vana","vanguard","vc","ve","vegas","ventures","verisign","verm\xF6gensberater","verm\xF6gensberatung","versicherung","vet","vg","vi","viajes","video","vig","viking","villas","vin","vip","virgin","visa","vision","viva","vivo","vlaanderen","vn","vodka","volvo","vote","voting","voto","voyage","vu","wales","walmart","walter","wang","wanggou","watch","watches","weather","weatherchannel","webcam","weber","website","wed","wedding","weibo","weir","wf","whoswho","wien","wiki","williamhill","win","windows","wine","winners","wme","wolterskluwer","woodside","work","works","world","wow","ws","wtc","wtf","xbox","xerox","xihuan","xin","xxx","xyz","yachts","yahoo","yamaxun","yandex","ye","yodobashi","yoga","yokohama","you","youtube","yt","yun","za","zappos","zara","zero","zip","zm","zone","zuerich","zw","\u03B5\u03BB","\u03B5\u03C5","\u0431\u0433","\u0431\u0435\u043B","\u0434\u0435\u0442\u0438","\u0435\u044E","\u043A\u0430\u0442\u043E\u043B\u0438\u043A","\u043A\u043E\u043C","\u043C\u043A\u0434","\u043C\u043E\u043D","\u043C\u043E\u0441\u043A\u0432\u0430","\u043E\u043D\u043B\u0430\u0439\u043D","\u043E\u0440\u0433","\u0440\u0443\u0441","\u0440\u0444","\u0441\u0430\u0439\u0442","\u0441\u0440\u0431","\u0443\u043A\u0440","\u049B\u0430\u0437","\u0570\u0561\u0575","\u05D9\u05E9\u05E8\u05D0\u05DC","\u05E7\u05D5\u05DD","\u0627\u0628\u0648\u0638\u0628\u064A","\u0627\u0631\u0627\u0645\u0643\u0648","\u0627\u0644\u0627\u0631\u062F\u0646","\u0627\u0644\u0628\u062D\u0631\u064A\u0646","\u0627\u0644\u062C\u0632\u0627\u0626\u0631","\u0627\u0644\u0633\u0639\u0648\u062F\u064A\u0629","\u0627\u0644\u0639\u0644\u064A\u0627\u0646","\u0627\u0644\u0645\u063A\u0631\u0628","\u0627\u0645\u0627\u0631\u0627\u062A","\u0627\u06CC\u0631\u0627\u0646","\u0628\u0627\u0631\u062A","\u0628\u0627\u0632\u0627\u0631","\u0628\u064A\u062A\u0643","\u0628\u06BE\u0627\u0631\u062A","\u062A\u0648\u0646\u0633","\u0633\u0648\u062F\u0627\u0646","\u0633\u0648\u0631\u064A\u0629","\u0634\u0628\u0643\u0629","\u0639\u0631\u0627\u0642","\u0639\u0631\u0628","\u0639\u0645\u0627\u0646","\u0641\u0644\u0633\u0637\u064A\u0646","\u0642\u0637\u0631","\u0643\u0627\u062B\u0648\u0644\u064A\u0643","\u0643\u0648\u0645","\u0645\u0635\u0631","\u0645\u0644\u064A\u0633\u064A\u0627","\u0645\u0648\u0631\u064A\u062A\u0627\u0646\u064A\u0627","\u0645\u0648\u0642\u0639","\u0647\u0645\u0631\u0627\u0647","\u067E\u0627\u06A9\u0633\u062A\u0627\u0646","\u0680\u0627\u0631\u062A","\u0915\u0949\u092E","\u0928\u0947\u091F","\u092D\u093E\u0930\u0924","\u092D\u093E\u0930\u0924\u092E\u094D","\u092D\u093E\u0930\u094B\u0924","\u0938\u0902\u0917\u0920\u0928","\u09AC\u09BE\u0982\u09B2\u09BE","\u09AD\u09BE\u09B0\u09A4","\u09AD\u09BE\u09F0\u09A4","\u0A2D\u0A3E\u0A30\u0A24","\u0AAD\u0ABE\u0AB0\u0AA4","\u0B2D\u0B3E\u0B30\u0B24","\u0B87\u0BA8\u0BCD\u0BA4\u0BBF\u0BAF\u0BBE","\u0B87\u0BB2\u0B99\u0BCD\u0B95\u0BC8","\u0B9A\u0BBF\u0B99\u0BCD\u0B95\u0BAA\u0BCD\u0BAA\u0BC2\u0BB0\u0BCD","\u0C2D\u0C3E\u0C30\u0C24\u0C4D","\u0CAD\u0CBE\u0CB0\u0CA4","\u0D2D\u0D3E\u0D30\u0D24\u0D02","\u0DBD\u0D82\u0D9A\u0DCF","\u0E04\u0E2D\u0E21","\u0E44\u0E17\u0E22","\u0EA5\u0EB2\u0EA7","\u10D2\u10D4","\u307F\u3093\u306A","\u30A2\u30DE\u30BE\u30F3","\u30AF\u30E9\u30A6\u30C9","\u30B0\u30FC\u30B0\u30EB","\u30B3\u30E0","\u30B9\u30C8\u30A2","\u30BB\u30FC\u30EB","\u30D5\u30A1\u30C3\u30B7\u30E7\u30F3","\u30DD\u30A4\u30F3\u30C8","\u4E16\u754C","\u4E2D\u4FE1","\u4E2D\u56FD","\u4E2D\u570B","\u4E2D\u6587\u7F51","\u4E9A\u9A6C\u900A","\u4F01\u4E1A","\u4F5B\u5C71","\u4FE1\u606F","\u5065\u5EB7","\u516B\u5366","\u516C\u53F8","\u516C\u76CA","\u53F0\u6E7E","\u53F0\u7063","\u5546\u57CE","\u5546\u5E97","\u5546\u6807","\u5609\u91CC","\u5609\u91CC\u5927\u9152\u5E97","\u5728\u7EBF","\u5927\u62FF","\u5929\u4E3B\u6559","\u5A31\u4E50","\u5BB6\u96FB","\u5E7F\u4E1C","\u5FAE\u535A","\u6148\u5584","\u6211\u7231\u4F60","\u624B\u673A","\u62DB\u8058","\u653F\u52A1","\u653F\u5E9C","\u65B0\u52A0\u5761","\u65B0\u95FB","\u65F6\u5C1A","\u66F8\u7C4D","\u673A\u6784","\u6DE1\u9A6C\u9521","\u6E38\u620F","\u6FB3\u9580","\u70B9\u770B","\u79FB\u52A8","\u7EC4\u7EC7\u673A\u6784","\u7F51\u5740","\u7F51\u5E97","\u7F51\u7AD9","\u7F51\u7EDC","\u8054\u901A","\u8C37\u6B4C","\u8D2D\u7269","\u901A\u8CA9","\u96C6\u56E2","\u96FB\u8A0A\u76C8\u79D1","\u98DE\u5229\u6D66","\u98DF\u54C1","\u9910\u5385","\u9999\u683C\u91CC\u62C9","\u9999\u6E2F","\uB2F7\uB137","\uB2F7\uCEF4","\uC0BC\uC131","\uD55C\uAD6D"]'));
-    HTTP_LINK_RE = /https?:\/\/[^\s]+/gi;
-    BARE_LINK_RE = /(^|\s|\()((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)(\S*)/gi;
-    MENTION_RE = /(^|\s|\()@([a-zA-Z0-9.-]+)\b/g;
-    TAG_RE = /(^|\s)[#\uFF03]((?!\uFE0F)[^\s\u00AD\u2060\u200A\u200B\u200C\u200D\u20E2]*[^\d\s\p{P}\u00AD\u2060\u200A\u200B\u200C\u200D\u20E2]+[^\s\u00AD\u2060\u200A\u200B\u200C\u200D\u20E2]*)?/gu;
-    PUNCT_RE = /^\p{P}$/u;
-    TAG_MAX_GRAPHEMES = 64;
-    __name(isValidDomain, "isValidDomain");
-    __name(trimLinkEnd, "trimLinkEnd");
-    __name(trimTrailing, "trimTrailing");
-    __name(graphemeLength, "graphemeLength");
-    overlaps = /* @__PURE__ */ __name((a, b) => a.start < b.end && b.start < a.end, "overlaps");
-    __name(findRichText, "findRichText");
     __name(shortenBlueskyUrl, "shortenBlueskyUrl");
     __name(blueskyLinkStyleFor, "blueskyLinkStyleFor");
     __name(longestBlueskyLinkStyle, "longestBlueskyLinkStyle");
@@ -10169,69 +10169,14 @@ var init_x_post_preview = __esm({
   }
 });
 
-// .svelte-kit/output/server/chunks/timed-fetch.js
-function isUploadRequest(init2) {
-  if ((init2?.method || "GET").toUpperCase() === "PUT") return true;
-  const body = init2?.body;
-  if (body == null) return false;
-  if (typeof FormData !== "undefined" && body instanceof FormData) return true;
-  if (typeof Blob !== "undefined" && body instanceof Blob) return true;
-  if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return true;
-  if (typeof ReadableStream !== "undefined" && body instanceof ReadableStream) return true;
-  return false;
-}
-function providerTimeoutMs(init2) {
-  return isUploadRequest(init2) ? PROVIDER_UPLOAD_TIMEOUT_MS : PROVIDER_FETCH_TIMEOUT_MS;
-}
-function mergeSignals(timeoutMs, existing) {
-  const timeout = AbortSignal.timeout(timeoutMs);
-  if (!existing) return timeout;
-  if (typeof AbortSignal.any === "function") return AbortSignal.any([timeout, existing]);
-  return timeout;
-}
-function isTimeoutError(err) {
-  if (!(err instanceof Error)) return false;
-  return err.name === "TimeoutError" || err.name === "AbortError";
-}
-function withDefaultUserAgent(input, init2) {
-  const headers2 = new Headers(init2?.headers ?? (input instanceof Request ? input.headers : void 0));
-  if (!headers2.has("user-agent")) headers2.set("User-Agent", DEFAULT_USER_AGENT);
-  return headers2;
-}
-function timedFetch(timeoutMs) {
-  return async (input, init2) => {
-    const signal = mergeSignals(timeoutMs, init2?.signal);
-    const headers2 = withDefaultUserAgent(input, init2);
-    try {
-      return await fetch(input, {
-        ...init2,
-        headers: headers2,
-        signal
-      });
-    } catch (err) {
-      if (isTimeoutError(err)) throw Object.assign(/* @__PURE__ */ new Error("Provider request timed out"), { status: 504 });
-      throw err;
-    }
+// .svelte-kit/output/server/chunks/video.js
+function singlePost(content) {
+  const segments = content.thread && content.thread.length > 0 ? content.thread : [content];
+  return {
+    text: joinThreadTexts(segments.map((s2) => s2.text)),
+    media: segments.flatMap((s2) => s2.media ?? [])
   };
 }
-var PROVIDER_FETCH_TIMEOUT_MS, PROVIDER_UPLOAD_TIMEOUT_MS, DEFAULT_USER_AGENT, providerFetch;
-var init_timed_fetch = __esm({
-  ".svelte-kit/output/server/chunks/timed-fetch.js"() {
-    "use strict";
-    PROVIDER_FETCH_TIMEOUT_MS = 15e3;
-    PROVIDER_UPLOAD_TIMEOUT_MS = 6e4;
-    __name(isUploadRequest, "isUploadRequest");
-    __name(providerTimeoutMs, "providerTimeoutMs");
-    __name(mergeSignals, "mergeSignals");
-    __name(isTimeoutError, "isTimeoutError");
-    DEFAULT_USER_AGENT = "CogSend";
-    __name(withDefaultUserAgent, "withDefaultUserAgent");
-    __name(timedFetch, "timedFetch");
-    providerFetch = /* @__PURE__ */ __name((input, init2) => timedFetch(providerTimeoutMs(init2))(input, init2), "providerFetch");
-  }
-});
-
-// .svelte-kit/output/server/chunks/facebook.js
 function isVideoAttachment(m) {
   return (m.mime ?? "").toLowerCase().startsWith("video/");
 }
@@ -10313,13 +10258,882 @@ async function pollVideo(opts, check) {
   }
   return null;
 }
-function singlePost(content) {
-  const segments = content.thread && content.thread.length > 0 ? content.thread : [content];
-  return {
-    text: joinThreadTexts(segments.map((s2) => s2.text)),
-    media: segments.flatMap((s2) => s2.media ?? [])
+var MISSING_VIDEO_MESSAGE;
+var init_video = __esm({
+  ".svelte-kit/output/server/chunks/video.js"() {
+    "use strict";
+    init_media_limits();
+    init_thread_segments();
+    init_video_rules();
+    __name(singlePost, "singlePost");
+    __name(isVideoAttachment, "isVideoAttachment");
+    __name(segmentVideo, "segmentVideo");
+    __name(videoFactsOf, "videoFactsOf");
+    __name(videoValidation, "videoValidation");
+    MISSING_VIDEO_MESSAGE = "The video file is missing from storage \u2014 attach it again";
+    __name(requireMediaReader, "requireMediaReader");
+    __name(readVideoSlice, "readVideoSlice");
+    __name(storedVideoSize, "storedVideoSize");
+    __name(fixedLengthBody, "fixedLengthBody");
+    __name(wrapStream, "wrapStream");
+    __name(pollVideo, "pollVideo");
+  }
+});
+
+// .svelte-kit/output/server/chunks/timed-fetch.js
+function isUploadRequest(init2) {
+  if ((init2?.method || "GET").toUpperCase() === "PUT") return true;
+  const body = init2?.body;
+  if (body == null) return false;
+  if (typeof FormData !== "undefined" && body instanceof FormData) return true;
+  if (typeof Blob !== "undefined" && body instanceof Blob) return true;
+  if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return true;
+  if (typeof ReadableStream !== "undefined" && body instanceof ReadableStream) return true;
+  return false;
+}
+function providerTimeoutMs(init2) {
+  return isUploadRequest(init2) ? PROVIDER_UPLOAD_TIMEOUT_MS : PROVIDER_FETCH_TIMEOUT_MS;
+}
+function mergeSignals(timeoutMs, existing) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  if (!existing) return timeout;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([timeout, existing]);
+  return timeout;
+}
+function isTimeoutError(err) {
+  if (!(err instanceof Error)) return false;
+  return err.name === "TimeoutError" || err.name === "AbortError";
+}
+function withDefaultUserAgent(input, init2) {
+  const headers2 = new Headers(init2?.headers ?? (input instanceof Request ? input.headers : void 0));
+  if (!headers2.has("user-agent")) headers2.set("User-Agent", DEFAULT_USER_AGENT);
+  return headers2;
+}
+function timedFetch(timeoutMs) {
+  return async (input, init2) => {
+    const signal = mergeSignals(timeoutMs, init2?.signal);
+    const headers2 = withDefaultUserAgent(input, init2);
+    try {
+      return await fetch(input, {
+        ...init2,
+        headers: headers2,
+        signal
+      });
+    } catch (err) {
+      if (isTimeoutError(err)) throw Object.assign(/* @__PURE__ */ new Error("Provider request timed out"), { status: 504 });
+      throw err;
+    }
   };
 }
+var PROVIDER_FETCH_TIMEOUT_MS, PROVIDER_UPLOAD_TIMEOUT_MS, DEFAULT_USER_AGENT, providerFetch;
+var init_timed_fetch = __esm({
+  ".svelte-kit/output/server/chunks/timed-fetch.js"() {
+    "use strict";
+    PROVIDER_FETCH_TIMEOUT_MS = 15e3;
+    PROVIDER_UPLOAD_TIMEOUT_MS = 6e4;
+    __name(isUploadRequest, "isUploadRequest");
+    __name(providerTimeoutMs, "providerTimeoutMs");
+    __name(mergeSignals, "mergeSignals");
+    __name(isTimeoutError, "isTimeoutError");
+    DEFAULT_USER_AGENT = "CogSend";
+    __name(withDefaultUserAgent, "withDefaultUserAgent");
+    __name(timedFetch, "timedFetch");
+    providerFetch = /* @__PURE__ */ __name((input, init2) => timedFetch(providerTimeoutMs(init2))(input, init2), "providerFetch");
+  }
+});
+
+// .svelte-kit/output/server/chunks/platform-setup.js
+function isOAuthPlatform(id2) {
+  return Object.hasOwn(PLATFORM_SETUP, id2);
+}
+function needsSetup2(id2, configured) {
+  return isOAuthPlatform(id2) && !configured[id2];
+}
+function platformSecretNames(id2) {
+  const { secrets, optionalSecrets = [] } = PLATFORM_SETUP[id2];
+  return [...secrets, ...optionalSecrets];
+}
+function platformConfigured(id2, present) {
+  return PLATFORM_SETUP[id2].secrets.every((name) => present[name] === true);
+}
+function joinPlatformNames(names) {
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} or ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")}, or ${names[names.length - 1]}`;
+}
+function connectableNames(configured) {
+  return CONNECT_ORDER.filter((id2) => !needsSetup2(id2, configured)).map((id2) => platformName(id2));
+}
+function emptyStateSentence(configured) {
+  const names = connectableNames(configured);
+  if (!names.length) return "No accounts yet.";
+  return `No accounts yet. Connect ${joinPlatformNames(names)} to start posting.`;
+}
+var LINKEDIN_ORG_CALLBACK_PATH, PLATFORM_SETUP, CONNECT_ORDER;
+var init_platform_setup = __esm({
+  ".svelte-kit/output/server/chunks/platform-setup.js"() {
+    "use strict";
+    init_platforms();
+    LINKEDIN_ORG_CALLBACK_PATH = "/api/connections/linkedin/org/callback";
+    PLATFORM_SETUP = {
+      linkedin: {
+        secrets: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
+        optionalSecrets: ["LINKEDIN_PAGE_CLIENT_ID", "LINKEDIN_PAGE_CLIENT_SECRET"],
+        callbackPath: "/api/connections/linkedin/callback",
+        additionalCallbacks: [{
+          path: LINKEDIN_ORG_CALLBACK_PATH,
+          label: "the LinkedIn Page app",
+          redirectField: "the Auth tab \u2192 Authorized redirect URLs for your LinkedIn Page app"
+        }],
+        consoleUrl: "https://www.linkedin.com/developers/apps",
+        consoleName: "LinkedIn Developer Portal",
+        consoleRequirement: "Create the app, then add the Share on LinkedIn and Sign In with LinkedIn using OpenID Connect products: the first allows posting, the second returns the profile the account list shows.",
+        extraRequirement: "LinkedIn Page posting needs an app with only the Community Management API product. LinkedIn requires that product to be alone in its own app.",
+        orgConsoleRequirement: "Create the app, then add only the Community Management API product: LinkedIn requires that product to be alone in its own app, so it cannot share one with the profile app.",
+        redirectField: "the Auth tab \u2192 Authorized redirect URLs for your app",
+        docsAnchor: "linkedin",
+        note: "LinkedIn Page posting runs on the second app: LINKEDIN_PAGE_CLIENT_ID and LINKEDIN_PAGE_CLIENT_SECRET come from an app whose only product is the Community Management API."
+      },
+      threads: {
+        secrets: ["THREADS_APP_ID", "THREADS_APP_SECRET"],
+        callbackPath: "/api/connections/threads/callback",
+        consoleUrl: "https://developers.facebook.com/apps/",
+        consoleName: "Meta for Developers",
+        consoleRequirement: "Create the app with the Access the Threads API use case, and while it is still in development add the account you connect as a Threads tester and accept the invite.",
+        redirectField: "the Threads use case \u2192 Redirect Callback URLs",
+        docsAnchor: "threads"
+      },
+      instagram: {
+        secrets: ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"],
+        callbackPath: "/api/connections/instagram/callback",
+        consoleUrl: "https://developers.facebook.com/apps/",
+        consoleName: "Meta for Developers",
+        consoleRequirement: "Create the app with the Manage messaging & content on Instagram use case (or add it to an existing app), add the instagram_business_basic and instagram_business_content_publish permissions, and while it is still in development add the account you connect as an Instagram tester and accept the invite. The Instagram app ID and secret under API setup with Instagram login are the ones to use, not the Meta app\u2019s own.",
+        redirectField: "the Instagram use case \u2192 API setup with Instagram login \u2192 Set up Instagram business login \u2192 Redirect URL",
+        docsAnchor: "instagram",
+        note: "Only Business and Creator accounts can post through the API."
+      },
+      facebook: {
+        secrets: ["FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"],
+        optionalSecrets: ["FACEBOOK_LOGIN_CONFIG_ID"],
+        callbackPath: "/api/connections/facebook/callback",
+        consoleUrl: "https://developers.facebook.com/apps/",
+        consoleName: "Meta for Developers",
+        consoleRequirement: "Create an app with the Manage everything on your Page use case (or add Facebook Login for Business), add the business_management, pages_show_list, pages_read_engagement and pages_manage_posts permissions, and add the redirect URI under Valid OAuth Redirect URIs. A Facebook Login for Business app also needs a configuration holding those permissions, whose id you set as FACEBOOK_LOGIN_CONFIG_ID; a classic Login app does not.",
+        redirectField: "Facebook Login \u2192 Settings \u2192 Valid OAuth Redirect URIs",
+        docsAnchor: "facebook",
+        note: "Connects a Facebook Page you manage (personal profiles cannot post through the API)."
+      },
+      youtube: {
+        secrets: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"],
+        callbackPath: "/api/connections/youtube/callback",
+        consoleUrl: "https://console.cloud.google.com/apis/credentials",
+        consoleName: "Google Cloud Console",
+        consoleRequirement: "Enable the YouTube Data API v3, configure the OAuth consent screen (add yourself as a test user while in testing), then create an OAuth client ID of type Web application.",
+        redirectField: "Authorized redirect URIs",
+        docsAnchor: "youtube",
+        note: "Video only \u2014 vertical videos up to 3 minutes are published as Shorts."
+      },
+      x: {
+        secrets: ["X_CLIENT_ID"],
+        optionalSecrets: ["X_CLIENT_SECRET"],
+        callbackPath: "/api/connections/x/callback",
+        consoleUrl: "https://developer.x.com/en/portal/dashboard",
+        consoleName: "X Developer Portal",
+        consoleRequirement: "Create a Project and an App, then set up User authentication with OAuth 2.0 and the app type Web App.",
+        redirectField: "User authentication settings \u2192 Callback URI / Redirect URL",
+        docsAnchor: "x",
+        note: "Posting uses pay-per-use API credits. X_CLIENT_SECRET is only needed for a confidential Web App client."
+      }
+    };
+    __name(isOAuthPlatform, "isOAuthPlatform");
+    __name(needsSetup2, "needsSetup");
+    __name(platformSecretNames, "platformSecretNames");
+    Object.keys(PLATFORM_SETUP).flatMap((id2) => platformSecretNames(id2));
+    __name(platformConfigured, "platformConfigured");
+    CONNECT_ORDER = [
+      "bluesky",
+      "mastodon",
+      "telegram",
+      "linkedin",
+      "threads",
+      "instagram",
+      "facebook",
+      "youtube",
+      "x"
+    ];
+    __name(joinPlatformNames, "joinPlatformNames");
+    __name(connectableNames, "connectableNames");
+    __name(emptyStateSentence, "emptyStateSentence");
+  }
+});
+
+// .svelte-kit/output/server/chunks/linkedin.js
+function authorUrn(creds, meta) {
+  const organization = meta?.organizationUrn;
+  if (organization) return organization.startsWith("urn:li:organization:") ? organization : `urn:li:organization:${organization}`;
+  const urn = creds.personUrn || meta?.personUrn;
+  if (urn) return urn.startsWith("urn:li:person:") ? urn : `urn:li:person:${urn}`;
+  const sub = creds.openIdSub;
+  if (sub) return `urn:li:person:${sub}`;
+  throw new ProviderError("LinkedIn credentials require personUrn (reconnect account)", { code: "auth" });
+}
+function escapeLittleText(text3) {
+  return text3.replace(/[\\|{}@[\]()<>#*_~]/g, (ch, offset) => {
+    if (ch === "#") {
+      const before = offset === 0 ? "" : text3[offset - 1];
+      const after = text3[offset + 1] ?? "";
+      if ((before === "" || /\s/.test(before)) && /[\p{L}\p{N}]/u.test(after)) return ch;
+    }
+    return `\\${ch}`;
+  });
+}
+function linkedinAltText(m) {
+  const alt = m?.alt?.trim();
+  return alt ? alt.slice(0, LINKEDIN_MAX_ALT_TEXT) : void 0;
+}
+async function loadBytes(m) {
+  if (m.bytes) return m.bytes;
+  throw new Error("Media requires bytes");
+}
+function linkedinPostUrl(urn) {
+  if (!urn) return null;
+  return `https://www.linkedin.com/feed/update/${encodeURIComponent(urn)}/`;
+}
+function restHeaders(token) {
+  return {
+    Authorization: `Bearer ${token}`,
+    "LinkedIn-Version": LINKEDIN_VERSION,
+    "X-Restli-Protocol-Version": "2.0.0",
+    "Content-Type": "application/json"
+  };
+}
+async function initializeImageUpload(token, ownerUrn, fetchImpl) {
+  const res = await fetchImpl("https://api.linkedin.com/rest/images?action=initializeUpload", {
+    method: "POST",
+    headers: restHeaders(token),
+    body: JSON.stringify({ initializeUploadRequest: { owner: ownerUrn } })
+  });
+  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn image init failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+  const data = await res.json();
+  const uploadUrl = data.value?.uploadUrl;
+  const imageUrn = data.value?.image;
+  if (!uploadUrl || !imageUrn) throw new Error("LinkedIn image init returned no uploadUrl/image");
+  return {
+    uploadUrl,
+    imageUrn
+  };
+}
+function normalizeVideoInstructions(value, fileSize) {
+  const list = value ?? {};
+  if (typeof list.uploadUrl === "string" && list.uploadUrl) return [{
+    url: list.uploadUrl,
+    firstByte: 0,
+    lastByte: fileSize - 1
+  }];
+  const raw = list.uploadUrls ?? list.uploadInstructions ?? [];
+  const out = [];
+  for (const entry of raw) if (typeof entry === "string" && entry) out.push({
+    url: entry,
+    firstByte: 0,
+    lastByte: fileSize - 1
+  });
+  else if (entry && typeof entry === "object") {
+    const e = entry;
+    const url4 = typeof e.uploadUrl === "string" ? e.uploadUrl : typeof e.url === "string" ? e.url : "";
+    if (!url4) continue;
+    const first2 = typeof e.firstByte === "number" ? e.firstByte : 0;
+    const last2 = typeof e.lastByte === "number" ? e.lastByte : fileSize - 1;
+    out.push({
+      url: url4,
+      firstByte: first2,
+      lastByte: last2
+    });
+  }
+  out.sort((a, b) => a.firstByte - b.firstByte);
+  let cursor = 0;
+  for (const inst of out) {
+    if (!Number.isInteger(inst.firstByte) || !Number.isInteger(inst.lastByte) || inst.firstByte < 0 || inst.lastByte >= fileSize || inst.lastByte < inst.firstByte || inst.firstByte !== cursor) throw new Error("LinkedIn video init returned invalid upload instructions");
+    cursor = inst.lastByte + 1;
+  }
+  if (out.length > 0 && cursor !== fileSize) throw new Error("LinkedIn video init returned incomplete upload instructions");
+  return out;
+}
+function videoUploadState(value) {
+  if (!value) return null;
+  const v = value;
+  if (typeof v.videoUrn !== "string" || typeof v.uploadToken !== "string" || !Array.isArray(v.instructions) || !Array.isArray(v.etags)) return null;
+  return v;
+}
+async function initializeVideoUpload(token, ownerUrn, fileSize, withThumbnail, fetchImpl) {
+  const res = await fetchImpl("https://api.linkedin.com/rest/videos?action=initializeUpload", {
+    method: "POST",
+    headers: restHeaders(token),
+    body: JSON.stringify({ initializeUploadRequest: {
+      owner: ownerUrn,
+      fileSizeBytes: fileSize,
+      uploadCaptions: false,
+      uploadThumbnail: withThumbnail
+    } })
+  });
+  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn video init failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+  const value = (await res.json()).value ?? {};
+  const instructions = normalizeVideoInstructions(value, fileSize);
+  const videoUrn = value.video ?? "";
+  const uploadToken = value.uploadToken ?? "";
+  if (!videoUrn || instructions.length === 0) throw new Error("LinkedIn video init returned no upload instructions");
+  return {
+    videoUrn,
+    uploadToken,
+    instructions,
+    ...value.thumbnailUploadUrl ? { thumbnailUrl: value.thumbnailUploadUrl } : {},
+    etags: []
+  };
+}
+async function presignedUploadError(prefix, res) {
+  const body = await res.text();
+  const contentType = res.headers.get("content-type");
+  if (res.status === 401 || res.status === 403) return new ProviderError(`${prefix} failed (${res.status}): ${summarizeUpstreamBody(body, contentType)}`, {
+    status: res.status,
+    code: "upstream",
+    dropPending: true
+  });
+  return providerErrorForStatus(prefix, res.status, body, {
+    contentType,
+    retryAfter: res.headers.get("retry-after")
+  });
+}
+async function uploadVideoPart(slice, url4, mime, fetchImpl) {
+  const res = await fetchImpl(url4, {
+    method: "PUT",
+    headers: { "Content-Type": mime },
+    body: slice
+  });
+  if (!res.ok) throw await presignedUploadError("LinkedIn video part upload", res);
+  const etag2 = res.headers.get("ETag");
+  if (!etag2) throw new Error("LinkedIn video part upload returned no ETag");
+  return etag2.replace(/^"|"$/g, "");
+}
+async function finalizeVideoUpload(token, videoUrn, uploadToken, uploadedPartIds, fetchImpl) {
+  const res = await fetchImpl("https://api.linkedin.com/rest/videos?action=finalizeUpload", {
+    method: "POST",
+    headers: restHeaders(token),
+    body: JSON.stringify({ finalizeUploadRequest: {
+      video: videoUrn,
+      uploadToken,
+      uploadedPartIds
+    } })
+  });
+  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn video finalize failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+}
+async function videoStatus(token, videoUrn, fetchImpl) {
+  try {
+    const res = await fetchImpl(`https://api.linkedin.com/rest/videos/${encodeURIComponent(videoUrn)}`, { headers: restHeaders(token) });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return typeof data.status === "string" ? data.status : null;
+  } catch {
+    return null;
+  }
+}
+async function readyVideo(video, token, owner, fetchImpl, opts) {
+  if (!video.storageKey) throw new Error("LinkedIn video is missing its storage key");
+  const storageKey = video.storageKey;
+  const reader = requireMediaReader(opts?.mediaReader);
+  const callsLeft = opts?.callsLeft ?? (() => Infinity);
+  const timeLeft = opts?.timeLeft ?? (() => Infinity);
+  let state = videoUploadState(resumedVideoState(opts?.resume, 0, storageKey));
+  const park = /* @__PURE__ */ __name((current, retryAfterMs) => {
+    throw processingError("LinkedIn", {
+      segment: 0,
+      storageKey,
+      state: current
+    }, retryAfterMs);
+  }, "park");
+  if (!state) state = await initializeVideoUpload(token, owner, await storedVideoSize(reader, storageKey), Boolean(video.coverKey), fetchImpl);
+  while (state.etags.length < state.instructions.length) {
+    if (callsLeft() < 10 || timeLeft() < 1e4) park(state, 15e3);
+    const inst = state.instructions[state.etags.length];
+    const etag2 = await uploadVideoPart(await readVideoSlice(reader, storageKey, inst.firstByte, inst.lastByte), inst.url, video.mime, fetchImpl);
+    state = {
+      ...state,
+      etags: [...state.etags, etag2]
+    };
+  }
+  if (!state.finalized) {
+    if (state.thumbnailUrl && video.coverKey && !state.thumbnailSent) {
+      if (callsLeft() < 11) park(state, 15e3);
+      try {
+        const coverSize = await reader.size(video.coverKey);
+        const cover = coverSize ? await reader.getRange(video.coverKey, 0, coverSize - 1) : null;
+        if (cover) await fetchImpl(state.thumbnailUrl, {
+          method: "PUT",
+          headers: { "Content-Type": "image/jpeg" },
+          body: cover
+        });
+      } catch {
+      }
+      state = {
+        ...state,
+        thumbnailSent: true
+      };
+    }
+    if (callsLeft() < 9) park(state, 15e3);
+    await finalizeVideoUpload(token, state.videoUrn, state.uploadToken, state.etags, fetchImpl);
+    state = {
+      ...state,
+      finalized: true
+    };
+  }
+  const videoUrn = state.videoUrn;
+  return await pollVideo({
+    polls: VIDEO_STATUS_POLLS,
+    delayMs: VIDEO_STATUS_POLL_MS,
+    reserve: VIDEO_RESERVE_CALLS,
+    callsLeft,
+    timeLeft
+  }, async () => {
+    const status = await videoStatus(token, videoUrn, fetchImpl);
+    if (status === "AVAILABLE") return videoUrn;
+    if (status === "PROCESSING_FAILED") throw new ProviderError("LinkedIn could not process the video \u2014 attach it again", { code: "forbidden" });
+    return null;
+  }) ?? park(state, 3e4);
+}
+async function putImageBytes(uploadUrl, bytes2, mime, fetchImpl) {
+  const res = await fetchImpl(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": mime },
+    body: bytes2
+  });
+  if (!res.ok) throw await presignedUploadError("LinkedIn image upload", res);
+}
+async function resolveArticleCard(text3, owner, token, fetchImpl) {
+  const url4 = extractFirstUrl(text3 || "");
+  if (!url4) return void 0;
+  let og;
+  try {
+    og = await fetchLinkCard(url4, fetchImpl);
+  } catch {
+    return;
+  }
+  const title = (og.title || og.siteName || url4).slice(0, 200);
+  const description = (og.description || og.title || url4).slice(0, 1e3);
+  if (!title) return void 0;
+  let thumbnail;
+  if (og.image) try {
+    const img = await fetchOgImage(og.image, fetchImpl);
+    const okMime = img && [
+      "image/jpeg",
+      "image/png",
+      "image/gif"
+    ].includes(img.mime);
+    if (img && okMime && img.bytes.length <= 8e6) {
+      const init2 = await initializeImageUpload(token, owner, fetchImpl);
+      await putImageBytes(init2.uploadUrl, img.bytes, img.mime, fetchImpl);
+      thumbnail = init2.imageUrn;
+    }
+  } catch {
+  }
+  return {
+    source: url4,
+    title,
+    description,
+    ...thumbnail ? { thumbnail } : {}
+  };
+}
+function linkedinAuthorizeUrl(clientId, appUrl, state, scopes = [
+  "openid",
+  "profile",
+  "email",
+  "w_member_social"
+], callbackPath = "/api/connections/linkedin/callback") {
+  const redirect2 = `${appUrl.replace(/\/$/, "")}${callbackPath}`;
+  return `https://www.linkedin.com/oauth/v2/authorization?${new URLSearchParams({
+    response_type: "code",
+    client_id: clientId,
+    redirect_uri: redirect2,
+    scope: scopes.join(" "),
+    state
+  }).toString()}`;
+}
+async function linkedinExchangeCode(args, fetchImpl = providerFetch) {
+  const redirect2 = `${args.appUrl.replace(/\/$/, "")}/api/connections/linkedin/callback`;
+  const tokRes = await fetchImpl("https://www.linkedin.com/oauth/v2/accessToken", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code: args.code,
+      client_id: args.clientId,
+      client_secret: args.clientSecret,
+      redirect_uri: redirect2
+    })
+  });
+  if (!tokRes.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn token exchange failed (${tokRes.status}): ${(await tokRes.text()).slice(0, 300)}`), { status: tokRes.status });
+  const tok = await tokRes.json();
+  const meRes = await fetchImpl("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: `Bearer ${tok.access_token}` } });
+  if (!meRes.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn userinfo failed (${meRes.status}): ${(await meRes.text()).slice(0, 300)}`), { status: meRes.status });
+  const me = await meRes.json();
+  if (!me.sub) throw new Error("LinkedIn userinfo returned no sub");
+  const personUrn = `urn:li:person:${me.sub}`;
+  return {
+    accessToken: tok.access_token,
+    refreshToken: tok.refresh_token,
+    expiresAt: tok.expires_in ? Date.now() + tok.expires_in * 1e3 : void 0,
+    tokenType: "Bearer",
+    scopes: tok.scope ? tok.scope.split(/[ ,]+/).filter(Boolean) : void 0,
+    clientId: args.clientId,
+    clientSecret: args.clientSecret,
+    personUrn,
+    openIdSub: me.sub,
+    handle: me.email || me.name || me.sub,
+    displayName: me.name || me.email || "LinkedIn",
+    avatarUrl: me.picture,
+    maxCharacters: LINKEDIN_MAX_CHARS2
+  };
+}
+async function linkedinVerify(creds, fetchImpl = providerFetch) {
+  if (!creds.accessToken) throw new Error("Missing accessToken");
+  const res = await fetchImpl("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: `Bearer ${creds.accessToken}` } });
+  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn verify failed (${res.status})`), { status: res.status });
+  const me = await res.json();
+  return {
+    displayName: me.name,
+    avatarUrl: me.picture,
+    handle: me.email || me.name || me.sub
+  };
+}
+async function linkedinExchangeOrgCode(args, fetchImpl = providerFetch) {
+  const redirect2 = `${args.appUrl.replace(/\/$/, "")}${LINKEDIN_ORG_CALLBACK_PATH}`;
+  const res = await fetchImpl("https://www.linkedin.com/oauth/v2/accessToken", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code: args.code,
+      client_id: args.clientId,
+      client_secret: args.clientSecret,
+      redirect_uri: redirect2
+    })
+  });
+  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn token exchange failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+  const tok = await res.json();
+  if (!tok.access_token) throw new Error("LinkedIn token exchange returned no access token");
+  const granted = tok.scope ? tok.scope.split(/[ ,]+/).filter(Boolean) : void 0;
+  if (granted && !granted.includes("w_organization_social")) throw new Error("The LinkedIn Page app did not grant the posting scope (w_organization_social). Re-authorize and accept the page permissions.");
+  return {
+    accessToken: tok.access_token,
+    refreshToken: tok.refresh_token,
+    expiresAt: tok.expires_in ? Date.now() + tok.expires_in * 1e3 : void 0,
+    tokenType: "Bearer",
+    scopes: granted
+  };
+}
+async function linkedinOrganizations(token, fetchImpl = providerFetch) {
+  const res = await fetchImpl("https://api.linkedin.com/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED&count=100", { headers: restHeaders(token) });
+  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn organization lookup failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+  const entries = ((await res.json()).elements ?? []).map((element2) => {
+    const urn = element2.organization ?? element2.organizationTarget;
+    if (!urn?.startsWith("urn:li:organization:")) return null;
+    const id2 = urn.split(":").pop();
+    return id2 ? {
+      id: id2,
+      urn
+    } : null;
+  }).filter((entry) => entry !== null);
+  return Promise.all(entries.map(async ({ id: id2, urn }) => {
+    let name = "LinkedIn organization";
+    let nameFetched = false;
+    let vanityName;
+    let avatarUrn;
+    try {
+      const profile = await fetchImpl(`https://api.linkedin.com/rest/organizations/${encodeURIComponent(id2)}`, { headers: restHeaders(token) });
+      if (profile.ok) {
+        const org = await profile.json();
+        if (org.localizedName) {
+          name = org.localizedName;
+          nameFetched = true;
+        }
+        if (org.vanityName) vanityName = org.vanityName;
+        const logo = org.logoV2?.cropped || org.logoV2?.original;
+        if (typeof logo === "string" && logo.startsWith("urn:li:")) avatarUrn = logo;
+      }
+    } catch {
+    }
+    return {
+      id: id2,
+      name,
+      nameFetched,
+      ...vanityName ? { vanityName } : {},
+      authorUrn: urn,
+      ...avatarUrn ? { avatarUrn } : {}
+    };
+  }));
+}
+async function linkedinVerifyOrganization(token, organizationId, fetchImpl = providerFetch) {
+  const res = await fetchImpl(`https://api.linkedin.com/rest/organizations/${encodeURIComponent(organizationId)}`, { headers: restHeaders(token) });
+  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn organization verify failed (${res.status})`), { status: res.status });
+  const org = await res.json();
+  const logo = org.logoV2?.cropped || org.logoV2?.original;
+  return {
+    name: org.localizedName,
+    vanityName: org.vanityName,
+    ...typeof logo === "string" && logo.startsWith("urn:li:") ? { avatarUrn: logo } : {}
+  };
+}
+async function linkedinResolveLogoUrls(urns, token, fetchImpl = providerFetch) {
+  const unique = [...new Set(urns)].filter((u) => typeof u === "string" && u.startsWith("urn:"));
+  const resolved = /* @__PURE__ */ new Map();
+  if (!unique.length) return resolved;
+  const byImageUrn = new Map(unique.map((u) => [u.startsWith("urn:li:image:") ? u : u.replace(/^urn:li:[^:]+:/, "urn:li:image:"), u]));
+  try {
+    const res = await fetchImpl(`https://api.linkedin.com/rest/images?ids=List(${[...byImageUrn.keys()].map((u) => encodeURIComponent(u)).join(",")})`, { headers: restHeaders(token) });
+    if (!res.ok) return resolved;
+    const body = await res.json();
+    for (const [imageUrn, originalUrn] of byImageUrn) {
+      const url4 = body.results?.[imageUrn]?.downloadUrl;
+      if (url4) resolved.set(originalUrn, url4);
+    }
+  } catch {
+  }
+  return resolved;
+}
+var LINKEDIN_MAX_CHARS2, LINKEDIN_VIDEO_MIMES, LINKEDIN_VERSION, REFRESH_SKEW_MS, LINKEDIN_ORG_SCOPES, LINKEDIN_MAX_ALT_TEXT, VIDEO_RESERVE_CALLS, VIDEO_STATUS_POLLS, VIDEO_STATUS_POLL_MS, linkedinProvider;
+var init_linkedin = __esm({
+  ".svelte-kit/output/server/chunks/linkedin.js"() {
+    "use strict";
+    init_links();
+    init_x_limits();
+    init_x_post_preview();
+    init_video();
+    init_types();
+    init_media_limits();
+    init_platform_setup();
+    init_timed_fetch();
+    LINKEDIN_MAX_CHARS2 = 3e3;
+    LINKEDIN_VIDEO_MIMES = ["video/mp4"];
+    LINKEDIN_VERSION = "202609";
+    REFRESH_SKEW_MS = 6048e5;
+    LINKEDIN_ORG_SCOPES = [
+      "r_organization_social",
+      "w_organization_social",
+      "rw_organization_admin"
+    ];
+    __name(authorUrn, "authorUrn");
+    __name(escapeLittleText, "escapeLittleText");
+    LINKEDIN_MAX_ALT_TEXT = 4086;
+    __name(linkedinAltText, "linkedinAltText");
+    __name(loadBytes, "loadBytes");
+    __name(linkedinPostUrl, "linkedinPostUrl");
+    __name(restHeaders, "restHeaders");
+    __name(initializeImageUpload, "initializeImageUpload");
+    __name(normalizeVideoInstructions, "normalizeVideoInstructions");
+    __name(videoUploadState, "videoUploadState");
+    __name(initializeVideoUpload, "initializeVideoUpload");
+    __name(presignedUploadError, "presignedUploadError");
+    __name(uploadVideoPart, "uploadVideoPart");
+    __name(finalizeVideoUpload, "finalizeVideoUpload");
+    __name(videoStatus, "videoStatus");
+    VIDEO_RESERVE_CALLS = 8;
+    VIDEO_STATUS_POLLS = 4;
+    VIDEO_STATUS_POLL_MS = 3e3;
+    __name(readyVideo, "readyVideo");
+    __name(putImageBytes, "putImageBytes");
+    __name(resolveArticleCard, "resolveArticleCard");
+    linkedinProvider = {
+      id: "linkedin",
+      capabilities: {
+        maxImages: 4,
+        maxImageBytes: LINKEDIN_MAX_IMAGE_BYTES,
+        supportsCW: false,
+        supportsVisibility: false,
+        supportsThreads: false
+      },
+      validate(content, meta) {
+        const issues = [];
+        const { text: text3, media } = singlePost(content);
+        if (!text3 && media.length === 0) issues.push({
+          field: "text",
+          message: "Segment needs text or media",
+          code: "empty"
+        });
+        const check = validateLinkedinText(text3, LINKEDIN_MAX_CHARS2);
+        if (!check.ok) issues.push({
+          field: "text",
+          message: check.message || "Text too long",
+          code: "max_length"
+        });
+        const videos = media.filter((m) => (m.mime || "").toLowerCase().startsWith("video/"));
+        const images = media.filter((m) => !(m.mime || "").toLowerCase().startsWith("video/"));
+        if (images.length > 4) issues.push({
+          field: "media",
+          message: `LinkedIn allows max 4 images`,
+          code: "max_images"
+        });
+        if (videos.length > 1) issues.push({
+          field: "media",
+          message: "LinkedIn allows one video per post",
+          code: "max_videos"
+        });
+        if (videos.length > 0 && images.length > 0) issues.push({
+          field: "media",
+          message: "LinkedIn video posts cannot include images",
+          code: "video_with_images"
+        });
+        for (const m of videos) if (!LINKEDIN_VIDEO_MIMES.includes((m.mime || "").toLowerCase())) issues.push({
+          field: "media",
+          message: "LinkedIn video must be MP4",
+          code: "mime"
+        });
+        if (videos.length === 1 && images.length === 0) issues.push(...videoValidation("linkedin", media, meta, "media"));
+        for (const m of images) {
+          if (mediaByteLength(m) > 8e6) issues.push({
+            field: "media",
+            message: "LinkedIn allows max 8MB per image",
+            code: "max_image_bytes"
+          });
+          if (m.mime === "image/webp") issues.push({
+            field: "media",
+            message: "LinkedIn does not accept WebP \u2014 use JPEG, PNG, or GIF",
+            code: "mime"
+          });
+        }
+        return issues;
+      },
+      async publish(content, creds, meta, fetchImpl = providerFetch, opts) {
+        const resumed = opts?.resume?.segmentIds;
+        if (resumed?.length) return {
+          remotePostId: resumed[0] || void 0,
+          remoteUrl: opts?.resume?.remoteUrl || void 0
+        };
+        if (!creds.accessToken) throw new ProviderError("LinkedIn credentials require accessToken (reconnect)", { code: "auth" });
+        const owner = authorUrn(creds, meta);
+        const { text: text3, media } = singlePost(content);
+        if (!text3 && media.length === 0) throw new Error("Segment needs text or media");
+        const token = creds.accessToken;
+        const videos = media.filter((m) => (m.mime || "").toLowerCase().startsWith("video/"));
+        const images = media.filter((m) => !(m.mime || "").toLowerCase().startsWith("video/"));
+        if (images.length > 4) throw new Error(`LinkedIn allows max 4 images`);
+        if (videos.length > 1) throw new Error("LinkedIn allows one video per post");
+        if (videos.length > 0 && images.length > 0) throw new Error("LinkedIn video posts cannot include images");
+        let videoUrn = null;
+        if (videos.length === 1) {
+          const video = videos[0];
+          if (!LINKEDIN_VIDEO_MIMES.includes((video.mime || "").toLowerCase())) throw new Error("LinkedIn video must be MP4");
+          videoUrn = await readyVideo(video, token, owner, fetchImpl, opts);
+        }
+        const imageUrns = [];
+        for (const m of images) {
+          const bytes2 = await loadBytes(m);
+          if (bytes2.length > 8e6) throw new Error("LinkedIn allows max 8MB per image");
+          const { uploadUrl, imageUrn } = await initializeImageUpload(token, owner, fetchImpl);
+          await putImageBytes(uploadUrl, bytes2, m.mime, fetchImpl);
+          imageUrns.push(imageUrn);
+        }
+        const body = {
+          author: owner,
+          commentary: escapeLittleText(text3),
+          visibility: "PUBLIC",
+          distribution: {
+            feedDistribution: "MAIN_FEED",
+            targetEntities: [],
+            thirdPartyDistributionChannels: []
+          },
+          lifecycleState: "PUBLISHED",
+          isReshareDisabledByAuthor: false
+        };
+        if (videoUrn) body.content = { media: { id: videoUrn } };
+        else if (imageUrns.length === 1) body.content = { media: {
+          id: imageUrns[0],
+          altText: linkedinAltText(images[0])
+        } };
+        else if (imageUrns.length > 1) body.content = { multiImage: { images: imageUrns.map((id2, i) => ({
+          id: id2,
+          altText: linkedinAltText(images[i])
+        })) } };
+        else try {
+          const article = await resolveArticleCard(text3, owner, token, fetchImpl);
+          if (article) body.content = { article };
+        } catch {
+        }
+        let res;
+        try {
+          res = await fetchImpl("https://api.linkedin.com/rest/posts", {
+            method: "POST",
+            headers: restHeaders(token),
+            body: JSON.stringify(body)
+          });
+        } catch (err) {
+          throw unconfirmedPostError("LinkedIn", err);
+        }
+        if (!res.ok) {
+          const failed = Object.assign(/* @__PURE__ */ new Error(`LinkedIn post failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
+          throw res.status >= 500 ? unconfirmedPostError("LinkedIn", failed) : failed;
+        }
+        const restId = res.headers.get("x-restli-id") || res.headers.get("X-Restli-Id");
+        const data = await res.json().catch(() => ({}));
+        const candidate = restId || data.id || data.urn;
+        const urn = typeof candidate === "string" && candidate.trim() ? candidate : null;
+        if (!urn) console.error("[linkedin] post accepted without an id; no permalink will be recorded");
+        const remoteUrl = urn ? linkedinPostUrl(urn) ?? void 0 : void 0;
+        await opts?.checkpoint?.({
+          segmentIds: [urn ?? ""],
+          remoteUrl: remoteUrl ?? null
+        });
+        return {
+          remotePostId: urn ?? void 0,
+          remoteUrl
+        };
+      },
+      refreshImpossibleReason(creds) {
+        if (creds.refreshToken && creds.clientId && creds.clientSecret) return null;
+        if (!creds.expiresAt || creds.expiresAt > Date.now()) return null;
+        return "LinkedIn token expired and cannot be refreshed \u2014 reconnect";
+      },
+      async refreshIfNeeded(creds, fetchImpl = providerFetch) {
+        if (!creds.refreshToken || !creds.clientId || !creds.clientSecret) return creds;
+        if (creds.expiresAt && creds.expiresAt - Date.now() > REFRESH_SKEW_MS) return creds;
+        const res = await fetchImpl("https://www.linkedin.com/oauth/v2/accessToken", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            grant_type: "refresh_token",
+            refresh_token: creds.refreshToken,
+            client_id: creds.clientId,
+            client_secret: creds.clientSecret
+          })
+        });
+        if (!res.ok) {
+          if (res.status === 400 || res.status === 401 || res.status === 403) throw new ProviderError(`LinkedIn token refresh rejected (${res.status}) \u2014 reconnect`, {
+            status: 401,
+            code: "auth"
+          });
+          return creds;
+        }
+        const data = await res.json();
+        if (!data.access_token) throw new ProviderError("LinkedIn token refresh returned no token \u2014 reconnect", {
+          status: 401,
+          code: "auth"
+        });
+        return {
+          ...creds,
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token || creds.refreshToken,
+          expiresAt: data.expires_in ? Date.now() + data.expires_in * 1e3 : creds.expiresAt
+        };
+      }
+    };
+    __name(linkedinAuthorizeUrl, "linkedinAuthorizeUrl");
+    __name(linkedinExchangeCode, "linkedinExchangeCode");
+    __name(linkedinVerify, "linkedinVerify");
+    __name(linkedinExchangeOrgCode, "linkedinExchangeOrgCode");
+    __name(linkedinOrganizations, "linkedinOrganizations");
+    __name(linkedinVerifyOrganization, "linkedinVerifyOrganization");
+    __name(linkedinResolveLogoUrls, "linkedinResolveLogoUrls");
+  }
+});
+
+// .svelte-kit/output/server/chunks/facebook.js
 function isVideo(m) {
   return (m.mime || "").toLowerCase().startsWith("video/");
 }
@@ -10494,28 +11308,15 @@ async function uploadPhoto(input) {
     body: form
   }, "photo upload", input.fetchImpl, input.published);
 }
-var MISSING_VIDEO_MESSAGE, GRAPH_BASE, GRAPH_VIDEO_BASE, OAUTH_DIALOG_BASE, FACEBOOK_SCOPES, facebookProvider;
+var GRAPH_BASE, GRAPH_VIDEO_BASE, OAUTH_DIALOG_BASE, FACEBOOK_SCOPES, facebookProvider;
 var init_facebook = __esm({
   ".svelte-kit/output/server/chunks/facebook.js"() {
     "use strict";
     init_media_limits();
     init_x_limits();
-    init_thread_segments();
+    init_video();
     init_timed_fetch();
     init_types();
-    init_video_rules();
-    __name(isVideoAttachment, "isVideoAttachment");
-    __name(segmentVideo, "segmentVideo");
-    __name(videoFactsOf, "videoFactsOf");
-    __name(videoValidation, "videoValidation");
-    MISSING_VIDEO_MESSAGE = "The video file is missing from storage \u2014 attach it again";
-    __name(requireMediaReader, "requireMediaReader");
-    __name(readVideoSlice, "readVideoSlice");
-    __name(storedVideoSize, "storedVideoSize");
-    __name(fixedLengthBody, "fixedLengthBody");
-    __name(wrapStream, "wrapStream");
-    __name(pollVideo, "pollVideo");
-    __name(singlePost, "singlePost");
     __name(isVideo, "isVideo");
     GRAPH_BASE = "https://graph.facebook.com/v21.0";
     GRAPH_VIDEO_BASE = "https://graph-video.facebook.com/v21.0";
@@ -11439,338 +12240,6 @@ async function instagramVerify(creds, fetchImpl = providerFetch) {
     username: facts.username
   };
 }
-function authorUrn(creds, meta) {
-  const urn = creds.personUrn || meta?.personUrn;
-  if (urn) return urn.startsWith("urn:li:person:") ? urn : `urn:li:person:${urn}`;
-  const sub = creds.openIdSub;
-  if (sub) return `urn:li:person:${sub}`;
-  throw new ProviderError("LinkedIn credentials require personUrn (reconnect account)", { code: "auth" });
-}
-function escapeLittleText(text3) {
-  return text3.replace(/[\\|{}@[\]()<>#*_~]/g, (ch, offset) => {
-    if (ch === "#") {
-      const before = offset === 0 ? "" : text3[offset - 1];
-      const after = text3[offset + 1] ?? "";
-      if ((before === "" || /\s/.test(before)) && /[\p{L}\p{N}]/u.test(after)) return ch;
-    }
-    return `\\${ch}`;
-  });
-}
-function linkedinAltText(m) {
-  const alt = m?.alt?.trim();
-  return alt ? alt.slice(0, LINKEDIN_MAX_ALT_TEXT) : void 0;
-}
-async function loadBytes$1(m) {
-  if (m.bytes) return m.bytes;
-  throw new Error("Media requires bytes");
-}
-function linkedinPostUrl(urn) {
-  if (!urn) return null;
-  return `https://www.linkedin.com/feed/update/${encodeURIComponent(urn)}/`;
-}
-function restHeaders(token) {
-  return {
-    Authorization: `Bearer ${token}`,
-    "LinkedIn-Version": LINKEDIN_VERSION,
-    "X-Restli-Protocol-Version": "2.0.0",
-    "Content-Type": "application/json"
-  };
-}
-async function initializeImageUpload(token, ownerUrn, fetchImpl) {
-  const res = await fetchImpl("https://api.linkedin.com/rest/images?action=initializeUpload", {
-    method: "POST",
-    headers: restHeaders(token),
-    body: JSON.stringify({ initializeUploadRequest: { owner: ownerUrn } })
-  });
-  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn image init failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
-  const data = await res.json();
-  const uploadUrl = data.value?.uploadUrl;
-  const imageUrn = data.value?.image;
-  if (!uploadUrl || !imageUrn) throw new Error("LinkedIn image init returned no uploadUrl/image");
-  return {
-    uploadUrl,
-    imageUrn
-  };
-}
-function normalizeVideoInstructions(value, fileSize) {
-  const list = value ?? {};
-  if (typeof list.uploadUrl === "string" && list.uploadUrl) return [{
-    url: list.uploadUrl,
-    firstByte: 0,
-    lastByte: fileSize - 1
-  }];
-  const raw = list.uploadUrls ?? list.uploadInstructions ?? [];
-  const out = [];
-  for (const entry of raw) if (typeof entry === "string" && entry) out.push({
-    url: entry,
-    firstByte: 0,
-    lastByte: fileSize - 1
-  });
-  else if (entry && typeof entry === "object") {
-    const e = entry;
-    const url4 = typeof e.uploadUrl === "string" ? e.uploadUrl : typeof e.url === "string" ? e.url : "";
-    if (!url4) continue;
-    const first2 = typeof e.firstByte === "number" ? e.firstByte : 0;
-    const last2 = typeof e.lastByte === "number" ? e.lastByte : fileSize - 1;
-    out.push({
-      url: url4,
-      firstByte: first2,
-      lastByte: last2
-    });
-  }
-  out.sort((a, b) => a.firstByte - b.firstByte);
-  let cursor = 0;
-  for (const inst of out) {
-    if (!Number.isInteger(inst.firstByte) || !Number.isInteger(inst.lastByte) || inst.firstByte < 0 || inst.lastByte >= fileSize || inst.lastByte < inst.firstByte || inst.firstByte !== cursor) throw new Error("LinkedIn video init returned invalid upload instructions");
-    cursor = inst.lastByte + 1;
-  }
-  if (out.length > 0 && cursor !== fileSize) throw new Error("LinkedIn video init returned incomplete upload instructions");
-  return out;
-}
-function videoUploadState(value) {
-  if (!value) return null;
-  const v = value;
-  if (typeof v.videoUrn !== "string" || typeof v.uploadToken !== "string" || !Array.isArray(v.instructions) || !Array.isArray(v.etags)) return null;
-  return v;
-}
-async function initializeVideoUpload(token, ownerUrn, fileSize, withThumbnail, fetchImpl) {
-  const res = await fetchImpl("https://api.linkedin.com/rest/videos?action=initializeUpload", {
-    method: "POST",
-    headers: restHeaders(token),
-    body: JSON.stringify({ initializeUploadRequest: {
-      owner: ownerUrn,
-      fileSizeBytes: fileSize,
-      uploadCaptions: false,
-      uploadThumbnail: withThumbnail
-    } })
-  });
-  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn video init failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
-  const value = (await res.json()).value ?? {};
-  const instructions = normalizeVideoInstructions(value, fileSize);
-  const videoUrn = value.video ?? "";
-  const uploadToken = value.uploadToken ?? "";
-  if (!videoUrn || instructions.length === 0) throw new Error("LinkedIn video init returned no upload instructions");
-  return {
-    videoUrn,
-    uploadToken,
-    instructions,
-    ...value.thumbnailUploadUrl ? { thumbnailUrl: value.thumbnailUploadUrl } : {},
-    etags: []
-  };
-}
-async function presignedUploadError(prefix, res) {
-  const body = await res.text();
-  const contentType = res.headers.get("content-type");
-  if (res.status === 401 || res.status === 403) return new ProviderError(`${prefix} failed (${res.status}): ${summarizeUpstreamBody(body, contentType)}`, {
-    status: res.status,
-    code: "upstream",
-    dropPending: true
-  });
-  return providerErrorForStatus(prefix, res.status, body, {
-    contentType,
-    retryAfter: res.headers.get("retry-after")
-  });
-}
-async function uploadVideoPart(slice, url4, mime, fetchImpl) {
-  const res = await fetchImpl(url4, {
-    method: "PUT",
-    headers: { "Content-Type": mime },
-    body: slice
-  });
-  if (!res.ok) throw await presignedUploadError("LinkedIn video part upload", res);
-  const etag2 = res.headers.get("ETag");
-  if (!etag2) throw new Error("LinkedIn video part upload returned no ETag");
-  return etag2.replace(/^"|"$/g, "");
-}
-async function finalizeVideoUpload(token, videoUrn, uploadToken, uploadedPartIds, fetchImpl) {
-  const res = await fetchImpl("https://api.linkedin.com/rest/videos?action=finalizeUpload", {
-    method: "POST",
-    headers: restHeaders(token),
-    body: JSON.stringify({ finalizeUploadRequest: {
-      video: videoUrn,
-      uploadToken,
-      uploadedPartIds
-    } })
-  });
-  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn video finalize failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
-}
-async function videoStatus(token, videoUrn, fetchImpl) {
-  try {
-    const res = await fetchImpl(`https://api.linkedin.com/rest/videos/${encodeURIComponent(videoUrn)}`, { headers: restHeaders(token) });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return typeof data.status === "string" ? data.status : null;
-  } catch {
-    return null;
-  }
-}
-async function readyVideo$1(video, token, owner, fetchImpl, opts) {
-  if (!video.storageKey) throw new Error("LinkedIn video is missing its storage key");
-  const storageKey = video.storageKey;
-  const reader = requireMediaReader(opts?.mediaReader);
-  const callsLeft = opts?.callsLeft ?? (() => Infinity);
-  const timeLeft = opts?.timeLeft ?? (() => Infinity);
-  let state = videoUploadState(resumedVideoState(opts?.resume, 0, storageKey));
-  const park = /* @__PURE__ */ __name((current, retryAfterMs) => {
-    throw processingError("LinkedIn", {
-      segment: 0,
-      storageKey,
-      state: current
-    }, retryAfterMs);
-  }, "park");
-  if (!state) state = await initializeVideoUpload(token, owner, await storedVideoSize(reader, storageKey), Boolean(video.coverKey), fetchImpl);
-  while (state.etags.length < state.instructions.length) {
-    if (callsLeft() < 10 || timeLeft() < 1e4) park(state, 15e3);
-    const inst = state.instructions[state.etags.length];
-    const etag2 = await uploadVideoPart(await readVideoSlice(reader, storageKey, inst.firstByte, inst.lastByte), inst.url, video.mime, fetchImpl);
-    state = {
-      ...state,
-      etags: [...state.etags, etag2]
-    };
-  }
-  if (!state.finalized) {
-    if (state.thumbnailUrl && video.coverKey && !state.thumbnailSent) {
-      if (callsLeft() < 11) park(state, 15e3);
-      try {
-        const coverSize = await reader.size(video.coverKey);
-        const cover = coverSize ? await reader.getRange(video.coverKey, 0, coverSize - 1) : null;
-        if (cover) await fetchImpl(state.thumbnailUrl, {
-          method: "PUT",
-          headers: { "Content-Type": "image/jpeg" },
-          body: cover
-        });
-      } catch {
-      }
-      state = {
-        ...state,
-        thumbnailSent: true
-      };
-    }
-    if (callsLeft() < 9) park(state, 15e3);
-    await finalizeVideoUpload(token, state.videoUrn, state.uploadToken, state.etags, fetchImpl);
-    state = {
-      ...state,
-      finalized: true
-    };
-  }
-  const videoUrn = state.videoUrn;
-  return await pollVideo({
-    polls: VIDEO_STATUS_POLLS$1,
-    delayMs: VIDEO_STATUS_POLL_MS$1,
-    reserve: VIDEO_RESERVE_CALLS,
-    callsLeft,
-    timeLeft
-  }, async () => {
-    const status = await videoStatus(token, videoUrn, fetchImpl);
-    if (status === "AVAILABLE") return videoUrn;
-    if (status === "PROCESSING_FAILED") throw new ProviderError("LinkedIn could not process the video \u2014 attach it again", { code: "forbidden" });
-    return null;
-  }) ?? park(state, 3e4);
-}
-async function putImageBytes(uploadUrl, bytes2, mime, fetchImpl) {
-  const res = await fetchImpl(uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Type": mime },
-    body: bytes2
-  });
-  if (!res.ok) throw await presignedUploadError("LinkedIn image upload", res);
-}
-async function resolveArticleCard(text3, owner, token, fetchImpl) {
-  const url4 = extractFirstUrl(text3 || "");
-  if (!url4) return void 0;
-  let og;
-  try {
-    og = await fetchLinkCard(url4, fetchImpl);
-  } catch {
-    return;
-  }
-  const title = (og.title || og.siteName || url4).slice(0, 200);
-  const description = (og.description || og.title || url4).slice(0, 1e3);
-  if (!title) return void 0;
-  let thumbnail;
-  if (og.image) try {
-    const img = await fetchOgImage(og.image, fetchImpl);
-    const okMime = img && [
-      "image/jpeg",
-      "image/png",
-      "image/gif"
-    ].includes(img.mime);
-    if (img && okMime && img.bytes.length <= 8e6) {
-      const init2 = await initializeImageUpload(token, owner, fetchImpl);
-      await putImageBytes(init2.uploadUrl, img.bytes, img.mime, fetchImpl);
-      thumbnail = init2.imageUrn;
-    }
-  } catch {
-  }
-  return {
-    source: url4,
-    title,
-    description,
-    ...thumbnail ? { thumbnail } : {}
-  };
-}
-function linkedinAuthorizeUrl(clientId, appUrl, state, scopes = [
-  "openid",
-  "profile",
-  "email",
-  "w_member_social"
-]) {
-  const redirect2 = `${appUrl.replace(/\/$/, "")}/api/connections/linkedin/callback`;
-  return `https://www.linkedin.com/oauth/v2/authorization?${new URLSearchParams({
-    response_type: "code",
-    client_id: clientId,
-    redirect_uri: redirect2,
-    scope: scopes.join(" "),
-    state
-  }).toString()}`;
-}
-async function linkedinExchangeCode(args, fetchImpl = providerFetch) {
-  const redirect2 = `${args.appUrl.replace(/\/$/, "")}/api/connections/linkedin/callback`;
-  const tokRes = await fetchImpl("https://www.linkedin.com/oauth/v2/accessToken", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
-      code: args.code,
-      client_id: args.clientId,
-      client_secret: args.clientSecret,
-      redirect_uri: redirect2
-    })
-  });
-  if (!tokRes.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn token exchange failed (${tokRes.status}): ${(await tokRes.text()).slice(0, 300)}`), { status: tokRes.status });
-  const tok = await tokRes.json();
-  const meRes = await fetchImpl("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: `Bearer ${tok.access_token}` } });
-  if (!meRes.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn userinfo failed (${meRes.status}): ${(await meRes.text()).slice(0, 300)}`), { status: meRes.status });
-  const me = await meRes.json();
-  if (!me.sub) throw new Error("LinkedIn userinfo returned no sub");
-  const personUrn = `urn:li:person:${me.sub}`;
-  return {
-    accessToken: tok.access_token,
-    refreshToken: tok.refresh_token,
-    expiresAt: tok.expires_in ? Date.now() + tok.expires_in * 1e3 : void 0,
-    tokenType: "Bearer",
-    scopes: tok.scope ? tok.scope.split(" ") : void 0,
-    clientId: args.clientId,
-    clientSecret: args.clientSecret,
-    personUrn,
-    openIdSub: me.sub,
-    handle: me.email || me.name || me.sub,
-    displayName: me.name || me.email || "LinkedIn",
-    avatarUrl: me.picture,
-    maxCharacters: LINKEDIN_MAX_CHARS2
-  };
-}
-async function linkedinVerify(creds, fetchImpl = providerFetch) {
-  if (!creds.accessToken) throw new Error("Missing accessToken");
-  const res = await fetchImpl("https://api.linkedin.com/v2/userinfo", { headers: { Authorization: `Bearer ${creds.accessToken}` } });
-  if (!res.ok) throw Object.assign(/* @__PURE__ */ new Error(`LinkedIn verify failed (${res.status})`), { status: res.status });
-  const me = await res.json();
-  return {
-    displayName: me.name,
-    avatarUrl: me.picture,
-    handle: me.email || me.name || me.sub
-  };
-}
 function normalizeInstance(url4, allowLocal) {
   let u = url4.trim();
   if (!u.startsWith("http://") && !u.startsWith("https://")) u = `https://${u}`;
@@ -11909,7 +12378,7 @@ ${media.alt}\r
     contentType: `multipart/form-data; boundary=${boundary}`
   };
 }
-async function readyVideo(instanceUrl, token, media, segmentIndex, fetchImpl, opts) {
+async function readyVideo2(instanceUrl, token, media, segmentIndex, fetchImpl, opts) {
   if (!media.storageKey) throw new Error("Mastodon video is missing its storage key");
   const storageKey = media.storageKey;
   const resumed = resumedVideoState(opts?.resume, segmentIndex, storageKey);
@@ -11933,8 +12402,8 @@ async function readyVideo(instanceUrl, token, media, segmentIndex, fetchImpl, op
   }
   const id2 = mediaId;
   const status = await pollVideo({
-    polls: VIDEO_STATUS_POLLS,
-    delayMs: VIDEO_STATUS_POLL_MS,
+    polls: VIDEO_STATUS_POLLS2,
+    delayMs: VIDEO_STATUS_POLL_MS2,
     reserve: 6,
     callsLeft: opts?.callsLeft,
     timeLeft: opts?.timeLeft
@@ -11945,7 +12414,7 @@ async function readyVideo(instanceUrl, token, media, segmentIndex, fetchImpl, op
     throw await mastodonError("Mastodon media processing", res);
   });
   if (status === 200) return mediaId;
-  if (status === 404) return readyVideo(instanceUrl, token, media, segmentIndex, fetchImpl, {
+  if (status === 404) return readyVideo2(instanceUrl, token, media, segmentIndex, fetchImpl, {
     ...opts,
     resume: void 0
   });
@@ -12566,7 +13035,7 @@ function unpackXPendingSecret(decrypted) {
   }
   return { clientSecret: decrypted };
 }
-async function loadBytes(m) {
+async function loadBytes2(m) {
   if (m.bytes) return m.bytes;
   throw new Error("Media requires bytes");
 }
@@ -12583,7 +13052,7 @@ function processingState(payload2) {
   };
 }
 async function uploadOneMedia(token, m, fetchImpl, budget) {
-  const bytes2 = await loadBytes(m);
+  const bytes2 = await loadBytes2(m);
   const mediaType = (m.mime || "image/jpeg").toLowerCase().split(";")[0].trim();
   const mediaCategory = isGif(m) ? "tweet_gif" : "tweet_image";
   const initRes = await fetchImpl(`${X_API}/2/media/upload/initialize`, {
@@ -13297,7 +13766,7 @@ function providerFor(conn) {
 function estimateKeyFor(conn) {
   return isZernioConnection(conn.metaJson) ? "zernio" : conn.platform;
 }
-var DEFAULT_PDS, ACCESS_JWT_SKEW_MS, VIDEO_SERVICE, VIDEO_SERVICE_DID, VIDEO_JOB_POLLS, VIDEO_JOB_POLL_MS, MENTION_LOOKUP_MS, MENTION_CALL_MARGIN, blueskyProvider, GRAPH, SCOPES, PROFILE_FIELDS, POSTING_ACCOUNT_TYPES, REFRESH_SKEW_MS$3, PHOTO_POLLS, PHOTO_POLL_MS, REEL_POLLS, REEL_POLL_MS, POLL_RESERVE, DAILY_LIMIT_RETRY_MS, AUTH_CODES, RATE_CODES, TRANSIENT_CODES, MEDIA_FETCH_SUBCODES, DAILY_LIMIT_SUBCODE, RETRIED_MEDIA_CODES, instagramProvider, PERSONAL_ACCOUNT_MESSAGE, LINKEDIN_MAX_CHARS2, LINKEDIN_VIDEO_MIMES, LINKEDIN_VERSION, REFRESH_SKEW_MS$2, LINKEDIN_MAX_ALT_TEXT, VIDEO_RESERVE_CALLS, VIDEO_STATUS_POLLS$1, VIDEO_STATUS_POLL_MS$1, linkedinProvider, MAX_INSTANCE_REDIRECTS, MEDIA_PROCESS_POLL_ATTEMPTS, MEDIA_PROCESS_POLL_MS, MIME_EXTENSIONS, VIDEO_STATUS_POLLS, VIDEO_STATUS_POLL_MS, mastodonProvider, THREADS_IMAGE_MIMES, THREADS_API_VERSION, REFRESH_SKEW_MS$1, CONTAINER_STATUS_ATTEMPTS, CONTAINER_STATUS_POLL_MS, CAROUSEL_CHILD_ROUNDS, CAROUSEL_CHILD_CALL_BUDGET, CAROUSEL_STATUS_CONCURRENCY, CAROUSEL_PARENT_POLL_ATTEMPTS, MEDIA_FETCH_RETRY_DELAYS_MS, CAROUSEL_FETCH_RETRY_DELAYS_MS, CAROUSEL_NO_RETRY_ABOVE, THREADS_SEGMENT_DELAY_MS, PERMALINK_ATTEMPTS, PERMALINK_RETRY_DELAYS_MS, META_TRANSIENT_CODES, META_RATE_CODES, META_PERMISSION_TEXT, THREADS_PROFILE_FIELDS, threadsProvider, X_IMAGE_MIMES, X_UPLOAD_CHUNK_BYTES, X_MEDIA_POLL_ATTEMPTS, X_MEDIA_POLL_MAX_WAIT_MS, REFRESH_SKEW_MS, X_API, X_AUTHORIZE_URL, X_SCOPES, NON_PLAN_403, isVideo$1, X_VIDEO_RESERVE_CALLS, xProvider, TELEGRAM_API_BASE, BOT_TOKEN_RE, NUMERIC_CHAT_ID_RE, USERNAME_RE, telegramProvider, GOOGLE_AUTH_URL, GOOGLE_TOKEN_URL, YOUTUBE_API_BASE, YOUTUBE_UPLOAD_URL, YOUTUBE_SCOPES, YOUTUBE_ANGLE_BRACKETS, youtubeProvider, providers$1, providers;
+var DEFAULT_PDS, ACCESS_JWT_SKEW_MS, VIDEO_SERVICE, VIDEO_SERVICE_DID, VIDEO_JOB_POLLS, VIDEO_JOB_POLL_MS, MENTION_LOOKUP_MS, MENTION_CALL_MARGIN, blueskyProvider, GRAPH, SCOPES, PROFILE_FIELDS, POSTING_ACCOUNT_TYPES, REFRESH_SKEW_MS$2, PHOTO_POLLS, PHOTO_POLL_MS, REEL_POLLS, REEL_POLL_MS, POLL_RESERVE, DAILY_LIMIT_RETRY_MS, AUTH_CODES, RATE_CODES, TRANSIENT_CODES, MEDIA_FETCH_SUBCODES, DAILY_LIMIT_SUBCODE, RETRIED_MEDIA_CODES, instagramProvider, PERSONAL_ACCOUNT_MESSAGE, MAX_INSTANCE_REDIRECTS, MEDIA_PROCESS_POLL_ATTEMPTS, MEDIA_PROCESS_POLL_MS, MIME_EXTENSIONS, VIDEO_STATUS_POLLS2, VIDEO_STATUS_POLL_MS2, mastodonProvider, THREADS_IMAGE_MIMES, THREADS_API_VERSION, REFRESH_SKEW_MS$1, CONTAINER_STATUS_ATTEMPTS, CONTAINER_STATUS_POLL_MS, CAROUSEL_CHILD_ROUNDS, CAROUSEL_CHILD_CALL_BUDGET, CAROUSEL_STATUS_CONCURRENCY, CAROUSEL_PARENT_POLL_ATTEMPTS, MEDIA_FETCH_RETRY_DELAYS_MS, CAROUSEL_FETCH_RETRY_DELAYS_MS, CAROUSEL_NO_RETRY_ABOVE, THREADS_SEGMENT_DELAY_MS, PERMALINK_ATTEMPTS, PERMALINK_RETRY_DELAYS_MS, META_TRANSIENT_CODES, META_RATE_CODES, META_PERMISSION_TEXT, THREADS_PROFILE_FIELDS, threadsProvider, X_IMAGE_MIMES, X_UPLOAD_CHUNK_BYTES, X_MEDIA_POLL_ATTEMPTS, X_MEDIA_POLL_MAX_WAIT_MS, REFRESH_SKEW_MS2, X_API, X_AUTHORIZE_URL, X_SCOPES, NON_PLAN_403, isVideo$1, X_VIDEO_RESERVE_CALLS, xProvider, TELEGRAM_API_BASE, BOT_TOKEN_RE, NUMERIC_CHAT_ID_RE, USERNAME_RE, telegramProvider, GOOGLE_AUTH_URL, GOOGLE_TOKEN_URL, YOUTUBE_API_BASE, YOUTUBE_UPLOAD_URL, YOUTUBE_SCOPES, YOUTUBE_ANGLE_BRACKETS, youtubeProvider, providers$1, providers;
 var init_providers = __esm({
   ".svelte-kit/output/server/chunks/providers.js"() {
     "use strict";
@@ -13306,11 +13775,13 @@ var init_providers = __esm({
     init_x_post_preview();
     init_media_limits();
     init_types();
-    init_facebook();
+    init_video();
     init_timed_fetch();
     init_poll();
     init_human_error();
+    init_linkedin();
     init_bytes();
+    init_facebook();
     init_platforms();
     init_zernio();
     DEFAULT_PDS = "https://bsky.social";
@@ -13436,7 +13907,7 @@ var init_providers = __esm({
     SCOPES = ["instagram_business_basic", "instagram_business_content_publish"];
     PROFILE_FIELDS = "user_id,username,name,account_type,profile_picture_url";
     POSTING_ACCOUNT_TYPES = /* @__PURE__ */ new Set(["BUSINESS", "MEDIA_CREATOR"]);
-    REFRESH_SKEW_MS$3 = 6048e5;
+    REFRESH_SKEW_MS$2 = 6048e5;
     PHOTO_POLLS = 6;
     PHOTO_POLL_MS = 2e3;
     REEL_POLLS = 12;
@@ -13675,7 +14146,7 @@ var init_providers = __esm({
       },
       async refreshIfNeeded(creds, fetchImpl = providerFetch) {
         if (!creds.accessToken) return creds;
-        if (creds.expiresAt && creds.expiresAt - Date.now() > REFRESH_SKEW_MS$3) return creds;
+        if (creds.expiresAt && creds.expiresAt - Date.now() > REFRESH_SKEW_MS$2) return creds;
         try {
           const res = await fetchImpl(`https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(creds.accessToken)}`);
           if (!res.ok) {
@@ -13708,217 +14179,6 @@ var init_providers = __esm({
     PERSONAL_ACCOUNT_MESSAGE = "Instagram only lets Business and Creator accounts post through its API \u2014 switch the account type in Instagram's settings, then connect again";
     __name(instagramExchangeCode, "instagramExchangeCode");
     __name(instagramVerify, "instagramVerify");
-    LINKEDIN_MAX_CHARS2 = 3e3;
-    LINKEDIN_VIDEO_MIMES = ["video/mp4"];
-    LINKEDIN_VERSION = "202609";
-    REFRESH_SKEW_MS$2 = 6048e5;
-    __name(authorUrn, "authorUrn");
-    __name(escapeLittleText, "escapeLittleText");
-    LINKEDIN_MAX_ALT_TEXT = 4086;
-    __name(linkedinAltText, "linkedinAltText");
-    __name(loadBytes$1, "loadBytes$1");
-    __name(linkedinPostUrl, "linkedinPostUrl");
-    __name(restHeaders, "restHeaders");
-    __name(initializeImageUpload, "initializeImageUpload");
-    __name(normalizeVideoInstructions, "normalizeVideoInstructions");
-    __name(videoUploadState, "videoUploadState");
-    __name(initializeVideoUpload, "initializeVideoUpload");
-    __name(presignedUploadError, "presignedUploadError");
-    __name(uploadVideoPart, "uploadVideoPart");
-    __name(finalizeVideoUpload, "finalizeVideoUpload");
-    __name(videoStatus, "videoStatus");
-    VIDEO_RESERVE_CALLS = 8;
-    VIDEO_STATUS_POLLS$1 = 4;
-    VIDEO_STATUS_POLL_MS$1 = 3e3;
-    __name(readyVideo$1, "readyVideo$1");
-    __name(putImageBytes, "putImageBytes");
-    __name(resolveArticleCard, "resolveArticleCard");
-    linkedinProvider = {
-      id: "linkedin",
-      capabilities: {
-        maxImages: 4,
-        maxImageBytes: LINKEDIN_MAX_IMAGE_BYTES,
-        supportsCW: false,
-        supportsVisibility: false,
-        supportsThreads: false
-      },
-      validate(content, meta) {
-        const issues = [];
-        const { text: text3, media } = singlePost(content);
-        if (!text3 && media.length === 0) issues.push({
-          field: "text",
-          message: "Segment needs text or media",
-          code: "empty"
-        });
-        const check = validateLinkedinText(text3, LINKEDIN_MAX_CHARS2);
-        if (!check.ok) issues.push({
-          field: "text",
-          message: check.message || "Text too long",
-          code: "max_length"
-        });
-        const videos = media.filter((m) => (m.mime || "").toLowerCase().startsWith("video/"));
-        const images = media.filter((m) => !(m.mime || "").toLowerCase().startsWith("video/"));
-        if (images.length > 4) issues.push({
-          field: "media",
-          message: `LinkedIn allows max 4 images`,
-          code: "max_images"
-        });
-        if (videos.length > 1) issues.push({
-          field: "media",
-          message: "LinkedIn allows one video per post",
-          code: "max_videos"
-        });
-        if (videos.length > 0 && images.length > 0) issues.push({
-          field: "media",
-          message: "LinkedIn video posts cannot include images",
-          code: "video_with_images"
-        });
-        for (const m of videos) if (!LINKEDIN_VIDEO_MIMES.includes((m.mime || "").toLowerCase())) issues.push({
-          field: "media",
-          message: "LinkedIn video must be MP4",
-          code: "mime"
-        });
-        if (videos.length === 1 && images.length === 0) issues.push(...videoValidation("linkedin", media, meta, "media"));
-        for (const m of images) {
-          if (mediaByteLength(m) > 8e6) issues.push({
-            field: "media",
-            message: "LinkedIn allows max 8MB per image",
-            code: "max_image_bytes"
-          });
-          if (m.mime === "image/webp") issues.push({
-            field: "media",
-            message: "LinkedIn does not accept WebP \u2014 use JPEG, PNG, or GIF",
-            code: "mime"
-          });
-        }
-        return issues;
-      },
-      async publish(content, creds, meta, fetchImpl = providerFetch, opts) {
-        const resumed = opts?.resume?.segmentIds;
-        if (resumed?.length) return {
-          remotePostId: resumed[0] || void 0,
-          remoteUrl: opts?.resume?.remoteUrl || void 0
-        };
-        if (!creds.accessToken) throw new ProviderError("LinkedIn credentials require accessToken (reconnect)", { code: "auth" });
-        const owner = authorUrn(creds, meta);
-        const { text: text3, media } = singlePost(content);
-        if (!text3 && media.length === 0) throw new Error("Segment needs text or media");
-        const token = creds.accessToken;
-        const videos = media.filter((m) => (m.mime || "").toLowerCase().startsWith("video/"));
-        const images = media.filter((m) => !(m.mime || "").toLowerCase().startsWith("video/"));
-        if (images.length > 4) throw new Error(`LinkedIn allows max 4 images`);
-        if (videos.length > 1) throw new Error("LinkedIn allows one video per post");
-        if (videos.length > 0 && images.length > 0) throw new Error("LinkedIn video posts cannot include images");
-        let videoUrn = null;
-        if (videos.length === 1) {
-          const video = videos[0];
-          if (!LINKEDIN_VIDEO_MIMES.includes((video.mime || "").toLowerCase())) throw new Error("LinkedIn video must be MP4");
-          videoUrn = await readyVideo$1(video, token, owner, fetchImpl, opts);
-        }
-        const imageUrns = [];
-        for (const m of images) {
-          const bytes2 = await loadBytes$1(m);
-          if (bytes2.length > 8e6) throw new Error("LinkedIn allows max 8MB per image");
-          const { uploadUrl, imageUrn } = await initializeImageUpload(token, owner, fetchImpl);
-          await putImageBytes(uploadUrl, bytes2, m.mime, fetchImpl);
-          imageUrns.push(imageUrn);
-        }
-        const body = {
-          author: owner,
-          commentary: escapeLittleText(text3),
-          visibility: "PUBLIC",
-          distribution: {
-            feedDistribution: "MAIN_FEED",
-            targetEntities: [],
-            thirdPartyDistributionChannels: []
-          },
-          lifecycleState: "PUBLISHED",
-          isReshareDisabledByAuthor: false
-        };
-        if (videoUrn) body.content = { media: { id: videoUrn } };
-        else if (imageUrns.length === 1) body.content = { media: {
-          id: imageUrns[0],
-          altText: linkedinAltText(images[0])
-        } };
-        else if (imageUrns.length > 1) body.content = { multiImage: { images: imageUrns.map((id2, i) => ({
-          id: id2,
-          altText: linkedinAltText(images[i])
-        })) } };
-        else try {
-          const article = await resolveArticleCard(text3, owner, token, fetchImpl);
-          if (article) body.content = { article };
-        } catch {
-        }
-        let res;
-        try {
-          res = await fetchImpl("https://api.linkedin.com/rest/posts", {
-            method: "POST",
-            headers: restHeaders(token),
-            body: JSON.stringify(body)
-          });
-        } catch (err) {
-          throw unconfirmedPostError("LinkedIn", err);
-        }
-        if (!res.ok) {
-          const failed = Object.assign(/* @__PURE__ */ new Error(`LinkedIn post failed (${res.status}): ${(await res.text()).slice(0, 300)}`), { status: res.status });
-          throw res.status >= 500 ? unconfirmedPostError("LinkedIn", failed) : failed;
-        }
-        const restId = res.headers.get("x-restli-id") || res.headers.get("X-Restli-Id");
-        const data = await res.json().catch(() => ({}));
-        const candidate = restId || data.id || data.urn;
-        const urn = typeof candidate === "string" && candidate.trim() ? candidate : null;
-        if (!urn) console.error("[linkedin] post accepted without an id; no permalink will be recorded");
-        const remoteUrl = urn ? linkedinPostUrl(urn) ?? void 0 : void 0;
-        await opts?.checkpoint?.({
-          segmentIds: [urn ?? ""],
-          remoteUrl: remoteUrl ?? null
-        });
-        return {
-          remotePostId: urn ?? void 0,
-          remoteUrl
-        };
-      },
-      refreshImpossibleReason(creds) {
-        if (creds.refreshToken && creds.clientId && creds.clientSecret) return null;
-        if (!creds.expiresAt || creds.expiresAt > Date.now()) return null;
-        return "LinkedIn token expired and cannot be refreshed \u2014 reconnect";
-      },
-      async refreshIfNeeded(creds, fetchImpl = providerFetch) {
-        if (!creds.refreshToken || !creds.clientId || !creds.clientSecret) return creds;
-        if (creds.expiresAt && creds.expiresAt - Date.now() > REFRESH_SKEW_MS$2) return creds;
-        const res = await fetchImpl("https://www.linkedin.com/oauth/v2/accessToken", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({
-            grant_type: "refresh_token",
-            refresh_token: creds.refreshToken,
-            client_id: creds.clientId,
-            client_secret: creds.clientSecret
-          })
-        });
-        if (!res.ok) {
-          if (res.status === 400 || res.status === 401 || res.status === 403) throw new ProviderError(`LinkedIn token refresh rejected (${res.status}) \u2014 reconnect`, {
-            status: 401,
-            code: "auth"
-          });
-          return creds;
-        }
-        const data = await res.json();
-        if (!data.access_token) throw new ProviderError("LinkedIn token refresh returned no token \u2014 reconnect", {
-          status: 401,
-          code: "auth"
-        });
-        return {
-          ...creds,
-          accessToken: data.access_token,
-          refreshToken: data.refresh_token || creds.refreshToken,
-          expiresAt: data.expires_in ? Date.now() + data.expires_in * 1e3 : creds.expiresAt
-        };
-      }
-    };
-    __name(linkedinAuthorizeUrl, "linkedinAuthorizeUrl");
-    __name(linkedinExchangeCode, "linkedinExchangeCode");
-    __name(linkedinVerify, "linkedinVerify");
     __name(normalizeInstance, "normalizeInstance");
     __name(sanitizeMastodonInstanceUrl, "sanitizeMastodonInstanceUrl");
     MAX_INSTANCE_REDIRECTS = 5;
@@ -13940,10 +14200,10 @@ var init_providers = __esm({
     __name(mastodonError, "mastodonError");
     __name(uploadMedia, "uploadMedia");
     __name(waitForMastodonMedia, "waitForMastodonMedia");
-    VIDEO_STATUS_POLLS = 6;
-    VIDEO_STATUS_POLL_MS = 3e3;
+    VIDEO_STATUS_POLLS2 = 6;
+    VIDEO_STATUS_POLL_MS2 = 3e3;
     __name(videoUploadBody, "videoUploadBody");
-    __name(readyVideo, "readyVideo");
+    __name(readyVideo2, "readyVideo");
     __name(postStatus, "postStatus");
     mastodonProvider = {
       id: "mastodon",
@@ -14016,7 +14276,7 @@ var init_providers = __esm({
             const seg = segments[i];
             const mediaIds = [];
             const video = segmentVideo(seg.media);
-            if (video) mediaIds.push(await readyVideo(instanceUrl, creds.accessToken, video, i, guarded, opts));
+            if (video) mediaIds.push(await readyVideo2(instanceUrl, creds.accessToken, video, i, guarded, opts));
             else {
               const images = (seg.media ?? []).slice(0, 4);
               for (let idx = 0; idx < images.length; idx++) {
@@ -14548,7 +14808,7 @@ var init_providers = __esm({
     X_UPLOAD_CHUNK_BYTES = 5e6;
     X_MEDIA_POLL_ATTEMPTS = 10;
     X_MEDIA_POLL_MAX_WAIT_MS = 5e3;
-    REFRESH_SKEW_MS = 3e5;
+    REFRESH_SKEW_MS2 = 3e5;
     X_API = "https://api.x.com";
     X_AUTHORIZE_URL = "https://x.com/i/oauth2/authorize";
     X_SCOPES = [
@@ -14580,7 +14840,7 @@ var init_providers = __esm({
     __name(xVerify, "xVerify");
     __name(packXPendingSecret, "packXPendingSecret");
     __name(unpackXPendingSecret, "unpackXPendingSecret");
-    __name(loadBytes, "loadBytes");
+    __name(loadBytes2, "loadBytes");
     __name(sleep$1, "sleep$1");
     __name(processingState, "processingState");
     __name(uploadOneMedia, "uploadOneMedia");
@@ -14716,7 +14976,7 @@ var init_providers = __esm({
       },
       async refreshIfNeeded(creds, fetchImpl = providerFetch) {
         if (!creds.refreshToken) return creds;
-        if (creds.expiresAt && creds.expiresAt - Date.now() > REFRESH_SKEW_MS) return creds;
+        if (creds.expiresAt && creds.expiresAt - Date.now() > REFRESH_SKEW_MS2) return creds;
         if (!creds.clientId) return creds;
         const body = new URLSearchParams({
           grant_type: "refresh_token",
@@ -15509,7 +15769,8 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
       result = await provider.publish(content, workingCreds, {
         maxCharacters: meta.maxCharacters,
         handle: conn.handle || void 0,
-        compactLinks: meta.compactLinks
+        compactLinks: meta.compactLinks,
+        organizationUrn: meta.organizationUrn
       }, fetchImpl, {
         resume: resumeFrom ?? void 0,
         allowLocalHosts: isLocalAppUrl(env3.APP_URL),
@@ -23983,6 +24244,8 @@ async function envFromPlatform(platformEnv, options2 = {}) {
     API_TOKEN: asString(platformEnv?.API_TOKEN) ?? fallback2.API_TOKEN,
     LINKEDIN_CLIENT_ID: asString(platformEnv?.LINKEDIN_CLIENT_ID) ?? fallback2.LINKEDIN_CLIENT_ID,
     LINKEDIN_CLIENT_SECRET: asString(platformEnv?.LINKEDIN_CLIENT_SECRET) ?? fallback2.LINKEDIN_CLIENT_SECRET,
+    LINKEDIN_PAGE_CLIENT_ID: asString(platformEnv?.LINKEDIN_PAGE_CLIENT_ID) ?? fallback2.LINKEDIN_PAGE_CLIENT_ID,
+    LINKEDIN_PAGE_CLIENT_SECRET: asString(platformEnv?.LINKEDIN_PAGE_CLIENT_SECRET) ?? fallback2.LINKEDIN_PAGE_CLIENT_SECRET,
     THREADS_APP_ID: asString(platformEnv?.THREADS_APP_ID) ?? fallback2.THREADS_APP_ID,
     THREADS_APP_SECRET: asString(platformEnv?.THREADS_APP_SECRET) ?? fallback2.THREADS_APP_SECRET,
     INSTAGRAM_APP_ID: asString(platformEnv?.INSTAGRAM_APP_ID) ?? fallback2.INSTAGRAM_APP_ID,
@@ -24472,6 +24735,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS draft_shares_draft_uq ON draft_shares (draft_i
       SKIP_TOTP: string().optional(),
       LINKEDIN_CLIENT_ID: string().min(1).optional(),
       LINKEDIN_CLIENT_SECRET: string().min(1).optional(),
+      LINKEDIN_PAGE_CLIENT_ID: string().min(1).optional(),
+      LINKEDIN_PAGE_CLIENT_SECRET: string().min(1).optional(),
       THREADS_APP_ID: string().min(1).optional(),
       THREADS_APP_SECRET: string().min(1).optional(),
       INSTAGRAM_APP_ID: string().min(1).optional(),
@@ -25778,7 +26043,7 @@ function is_prerendering(state) {
   return !!state.prerendering || state.prerender_default === true;
 }
 function with_version_header(response) {
-  response.headers.set("x-sveltekit-version", "1797864211296");
+  response.headers.set("x-sveltekit-version", "1797932348557");
   return response;
 }
 function throw_devalue_error(event, error3) {
@@ -28399,7 +28664,7 @@ function server_data_serializer(event, state) {
   let promise_id = 1;
   let max_nodes = -1;
   const iterator = create_async_iterator();
-  const global = "__sveltekit_155x6u0";
+  const global = "__sveltekit_6vd8e5";
   const defer = is_devalue_5 ? (_, id2) => `${global}.defer(${id2})` : (js2, id2) => js2`globalThis[${global}].defer(${id2})`;
   function get_replacer(index23) {
     return /* @__PURE__ */ __name(function replacer$1(thing, js2) {
@@ -29177,7 +29442,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       "crossorigin"
     ]);
   }
-  const global = "__sveltekit_155x6u0";
+  const global = "__sveltekit_6vd8e5";
   const { data, chunks } = data_serializer.get_data(csp);
   if (page_config.ssr && page_config.csr) body += `
 			${fetched.map((item) => serialize_data(item, resolve_opts.filterSerializedResponseHeaders, is_prerendering(state))).join("\n			")}`;
@@ -29202,7 +29467,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       }
     }
     const blocks = [];
-    const properties = [`base: ${base_expression}`, `version: ${s("1797864211296")}`];
+    const properties = [`base: ${base_expression}`, `version: ${s("1797932348557")}`];
     if (assets) properties.push(`assets: ${s(assets)}`);
     if (client.uses_env_dynamic_public) properties.push(`env: ${load_env_eagerly ? "null" : uneval(rendered_env)}`);
     if (chunks) {
@@ -32267,8 +32532,8 @@ var init__ = __esm({
     component = /* @__PURE__ */ __name(async () => component_cache ??= (await Promise.resolve().then(() => (init_layout_svelte(), layout_svelte_exports))).default, "component");
     universal_id = "src/routes/+layout.ts";
     server_id = "src/routes/+layout.server.ts";
-    imports = ["_app/immutable/nodes/0.DrJSy4lA.js", "_app/immutable/chunks/BLXQ4ufn.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/CTqdT5d9.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/Xk59Jujm.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BZdsXLkI.js"];
-    stylesheets = ["_app/immutable/assets/0.0I5osJIU.css"];
+    imports = ["_app/immutable/nodes/0.Dne0rqAA.js", "_app/immutable/chunks/BLXQ4ufn.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/CTqdT5d9.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/Xk59Jujm.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BZdsXLkI.js"];
+    stylesheets = ["_app/immutable/assets/0.BIefkNqG.css"];
     fonts = [];
   }
 });
@@ -33717,122 +33982,6 @@ var init_connect_error = __esm({
   }
 });
 
-// .svelte-kit/output/server/chunks/platform-setup.js
-function isOAuthPlatform(id2) {
-  return Object.hasOwn(PLATFORM_SETUP, id2);
-}
-function needsSetup2(id2, configured) {
-  return isOAuthPlatform(id2) && !configured[id2];
-}
-function platformSecretNames(id2) {
-  const { secrets, optionalSecrets = [] } = PLATFORM_SETUP[id2];
-  return [...secrets, ...optionalSecrets];
-}
-function platformConfigured(id2, present) {
-  return PLATFORM_SETUP[id2].secrets.every((name) => present[name] === true);
-}
-function joinPlatformNames(names) {
-  if (names.length <= 1) return names[0] ?? "";
-  if (names.length === 2) return `${names[0]} or ${names[1]}`;
-  return `${names.slice(0, -1).join(", ")}, or ${names[names.length - 1]}`;
-}
-function connectableNames(configured) {
-  return CONNECT_ORDER.filter((id2) => !needsSetup2(id2, configured)).map((id2) => platformName(id2));
-}
-function emptyStateSentence(configured) {
-  const names = connectableNames(configured);
-  if (!names.length) return "No accounts yet.";
-  return `No accounts yet. Connect ${joinPlatformNames(names)} to start posting.`;
-}
-var PLATFORM_SETUP, CONNECT_ORDER;
-var init_platform_setup = __esm({
-  ".svelte-kit/output/server/chunks/platform-setup.js"() {
-    "use strict";
-    init_platforms();
-    PLATFORM_SETUP = {
-      linkedin: {
-        secrets: ["LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET"],
-        callbackPath: "/api/connections/linkedin/callback",
-        consoleUrl: "https://www.linkedin.com/developers/apps",
-        consoleName: "LinkedIn Developer Portal",
-        consoleRequirement: "Create the app, then add the Share on LinkedIn and Sign In with LinkedIn using OpenID Connect products: the first allows posting, the second returns the profile the account list shows.",
-        redirectField: "the Auth tab \u2192 Authorized redirect URLs for your app",
-        docsAnchor: "linkedin"
-      },
-      threads: {
-        secrets: ["THREADS_APP_ID", "THREADS_APP_SECRET"],
-        callbackPath: "/api/connections/threads/callback",
-        consoleUrl: "https://developers.facebook.com/apps/",
-        consoleName: "Meta for Developers",
-        consoleRequirement: "Create the app with the Access the Threads API use case, and while it is still in development add the account you connect as a Threads tester and accept the invite.",
-        redirectField: "the Threads use case \u2192 Redirect Callback URLs",
-        docsAnchor: "threads"
-      },
-      instagram: {
-        secrets: ["INSTAGRAM_APP_ID", "INSTAGRAM_APP_SECRET"],
-        callbackPath: "/api/connections/instagram/callback",
-        consoleUrl: "https://developers.facebook.com/apps/",
-        consoleName: "Meta for Developers",
-        consoleRequirement: "Create the app with the Manage messaging & content on Instagram use case (or add it to an existing app), add the instagram_business_basic and instagram_business_content_publish permissions, and while it is still in development add the account you connect as an Instagram tester and accept the invite. The Instagram app ID and secret under API setup with Instagram login are the ones to use, not the Meta app\u2019s own.",
-        redirectField: "the Instagram use case \u2192 API setup with Instagram login \u2192 Set up Instagram business login \u2192 Redirect URL",
-        docsAnchor: "instagram",
-        note: "Only Business and Creator accounts can post through the API."
-      },
-      facebook: {
-        secrets: ["FACEBOOK_APP_ID", "FACEBOOK_APP_SECRET"],
-        optionalSecrets: ["FACEBOOK_LOGIN_CONFIG_ID"],
-        callbackPath: "/api/connections/facebook/callback",
-        consoleUrl: "https://developers.facebook.com/apps/",
-        consoleName: "Meta for Developers",
-        consoleRequirement: "Create an app with the Manage everything on your Page use case (or add Facebook Login for Business), add the business_management, pages_show_list, pages_read_engagement and pages_manage_posts permissions, and add the redirect URI under Valid OAuth Redirect URIs. A Facebook Login for Business app also needs a configuration holding those permissions, whose id you set as FACEBOOK_LOGIN_CONFIG_ID; a classic Login app does not.",
-        redirectField: "Facebook Login \u2192 Settings \u2192 Valid OAuth Redirect URIs",
-        docsAnchor: "facebook",
-        note: "Connects a Facebook Page you manage (personal profiles cannot post through the API)."
-      },
-      youtube: {
-        secrets: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"],
-        callbackPath: "/api/connections/youtube/callback",
-        consoleUrl: "https://console.cloud.google.com/apis/credentials",
-        consoleName: "Google Cloud Console",
-        consoleRequirement: "Enable the YouTube Data API v3, configure the OAuth consent screen (add yourself as a test user while in testing), then create an OAuth client ID of type Web application.",
-        redirectField: "Authorized redirect URIs",
-        docsAnchor: "youtube",
-        note: "Video only \u2014 vertical videos up to 3 minutes are published as Shorts."
-      },
-      x: {
-        secrets: ["X_CLIENT_ID"],
-        optionalSecrets: ["X_CLIENT_SECRET"],
-        callbackPath: "/api/connections/x/callback",
-        consoleUrl: "https://developer.x.com/en/portal/dashboard",
-        consoleName: "X Developer Portal",
-        consoleRequirement: "Create a Project and an App, then set up User authentication with OAuth 2.0 and the app type Web App.",
-        redirectField: "User authentication settings \u2192 Callback URI / Redirect URL",
-        docsAnchor: "x",
-        note: "Posting uses pay-per-use API credits. X_CLIENT_SECRET is only needed for a confidential Web App client."
-      }
-    };
-    __name(isOAuthPlatform, "isOAuthPlatform");
-    __name(needsSetup2, "needsSetup");
-    __name(platformSecretNames, "platformSecretNames");
-    Object.keys(PLATFORM_SETUP).flatMap((id2) => platformSecretNames(id2));
-    __name(platformConfigured, "platformConfigured");
-    CONNECT_ORDER = [
-      "bluesky",
-      "mastodon",
-      "telegram",
-      "linkedin",
-      "threads",
-      "instagram",
-      "facebook",
-      "youtube",
-      "x"
-    ];
-    __name(joinPlatformNames, "joinPlatformNames");
-    __name(connectableNames, "connectableNames");
-    __name(emptyStateSentence, "emptyStateSentence");
-  }
-});
-
 // .svelte-kit/output/server/chunks/platform-credentials.js
 function platformAppSettingKey(id2) {
   return `${KEY_PREFIX}${id2}`;
@@ -33896,6 +34045,18 @@ async function resolvePlatformCredentials(db, env3, id2) {
     source: "app"
   } : null;
 }
+async function resolveOptionalSecretValues(db, env3, id2, names) {
+  const fromEnv = {};
+  for (const name of names) {
+    const value = env3[name];
+    if (typeof value === "string" && value.length > 0) fromEnv[name] = value;
+  }
+  if (names.every((name) => fromEnv[name])) return fromEnv;
+  const fromApp = await storedValues(db, env3, id2);
+  const stored = {};
+  for (const name of names) if (fromApp[name]) stored[name] = fromApp[name];
+  return names.every((name) => stored[name]) ? stored : null;
+}
 async function platformCredentialStatus(db, env3) {
   let rows;
   try {
@@ -33908,23 +34069,34 @@ async function platformCredentialStatus(db, env3) {
   }
   const stored = new Map(rows.map((row) => [row.key, row.value]));
   const secrets = {};
+  const envSecrets = {};
   const sources = {};
   const configured = {};
+  const storedPairs = {};
   const savedClientIds = {};
   for (const id2 of PLATFORM_IDS2) {
     const fromEnv = envValues(env3, id2);
     const fromApp = await decryptStored(id2, stored.get(platformAppSettingKey(id2)), env3);
-    const winner = resolve2(id2, fromEnv, fromApp);
-    sources[id2] = winner?.source ?? null;
+    sources[id2] = resolve2(id2, fromEnv, fromApp)?.source ?? null;
+    const optionalNames = PLATFORM_SETUP[id2].optionalSecrets ?? [];
+    storedPairs[id2] = {
+      required: PLATFORM_SETUP[id2].secrets.every((name) => Boolean(fromApp[name])),
+      optional: optionalNames.length > 0 && optionalNames.every((name) => Boolean(fromApp[name]))
+    };
     const savedId = fromApp[PLATFORM_SETUP[id2].secrets[0]];
     savedClientIds[id2] = savedId ? savedId.slice(-4) : null;
-    for (const name of platformSecretNames(id2)) secrets[name] = winner ? Boolean(winner.values[name]) : Boolean(fromEnv[name] || fromApp[name]);
+    for (const name of platformSecretNames(id2)) {
+      secrets[name] = Boolean(fromEnv[name] || fromApp[name]);
+      envSecrets[name] = Boolean(fromEnv[name]);
+    }
     configured[id2] = platformConfigured(id2, secrets);
   }
   return {
     configured,
     secrets,
+    envSecrets,
     sources,
+    storedPairs,
     savedClientIds
   };
 }
@@ -33932,9 +34104,14 @@ function configuredByEnv(env3, id2) {
   return hasRequired(id2, envValues(env3, id2));
 }
 async function savePlatformCredentials(db, env3, id2, input) {
-  const values = pickSecrets(id2, input);
-  const missing = PLATFORM_SETUP[id2].secrets.filter((name) => !values[name]);
-  if (missing.length) throw new Error(`Missing ${missing.join(", ")}`);
+  const inputValues = pickSecrets(id2, input);
+  const missing = PLATFORM_SETUP[id2].secrets.filter((name) => !inputValues[name]);
+  const orgPairComplete = id2 === "linkedin" && Boolean(inputValues.LINKEDIN_PAGE_CLIENT_ID) && Boolean(inputValues.LINKEDIN_PAGE_CLIENT_SECRET);
+  if (missing.length && !orgPairComplete) throw new Error(`Missing ${missing.join(", ")}`);
+  const values = id2 === "linkedin" ? {
+    ...await storedValues(db, env3, id2),
+    ...inputValues
+  } : inputValues;
   const value = await encryptJson(values, env3.APP_ENCRYPTION_KEY);
   const now = /* @__PURE__ */ new Date();
   await db.insert(appSettings).values({
@@ -33949,8 +34126,41 @@ async function savePlatformCredentials(db, env3, id2, input) {
     }
   });
 }
-async function deletePlatformCredentials(db, id2) {
-  await db.delete(appSettings).where(eq(appSettings.key, platformAppSettingKey(id2)));
+function writesRequired(id2, input) {
+  const values = pickSecrets(id2, input);
+  return PLATFORM_SETUP[id2].secrets.some((name) => Boolean(values[name]));
+}
+async function deletePlatformCredentials(db, env3, id2, names) {
+  if (!names?.length) {
+    await db.delete(appSettings).where(eq(appSettings.key, platformAppSettingKey(id2)));
+    return;
+  }
+  const known = platformSecretNames(id2);
+  const remove = names.filter((name) => known.includes(name));
+  if (!remove.length) return;
+  const fromApp = await storedValues(db, env3, id2);
+  const rest = {};
+  let removed = false;
+  for (const [name, value2] of Object.entries(fromApp)) if (remove.includes(name)) removed = true;
+  else rest[name] = value2;
+  if (!removed) return;
+  if (!Object.keys(rest).length) {
+    await db.delete(appSettings).where(eq(appSettings.key, platformAppSettingKey(id2)));
+    return;
+  }
+  const value = await encryptJson(rest, env3.APP_ENCRYPTION_KEY);
+  const now = /* @__PURE__ */ new Date();
+  await db.insert(appSettings).values({
+    key: platformAppSettingKey(id2),
+    value,
+    updatedAt: now
+  }).onConflictDoUpdate({
+    target: appSettings.key,
+    set: {
+      value,
+      updatedAt: now
+    }
+  });
 }
 var KEY_PREFIX, PLATFORM_IDS2;
 var init_platform_credentials = __esm({
@@ -33969,9 +34179,11 @@ var init_platform_credentials = __esm({
     __name(storedValues, "storedValues");
     __name(resolve2, "resolve");
     __name(resolvePlatformCredentials, "resolvePlatformCredentials");
+    __name(resolveOptionalSecretValues, "resolveOptionalSecretValues");
     __name(platformCredentialStatus, "platformCredentialStatus");
     __name(configuredByEnv, "configuredByEnv");
     __name(savePlatformCredentials, "savePlatformCredentials");
+    __name(writesRequired, "writesRequired");
     __name(deletePlatformCredentials, "deletePlatformCredentials");
   }
 });
@@ -34049,8 +34261,109 @@ var init_serialize = __esm({
   }
 });
 
+// .svelte-kit/output/server/chunks/linkedin-logo-cache.js
+async function readLinkedinLogoCache(db, opts = {}) {
+  return parseJson(await readAppSetting(db, LOGO_CACHE_SETTING, { fresh: opts.fresh }), {});
+}
+function cachedLinkedinLogoUrl(cache2, urn, now = Date.now()) {
+  const entry = cache2[urn];
+  return entry?.url && (entry.urlExpiresAt ?? 0) > now ? entry.url : null;
+}
+function linkedinLogoBackingOff(cache2, urn, now = Date.now()) {
+  const failedAt = cache2[urn]?.failedAt;
+  return failedAt !== void 0 && now - failedAt < 216e5;
+}
+async function rememberLinkedinLogoOutcomes(db, resolved, failed) {
+  const cache2 = await readLinkedinLogoCache(db, { fresh: true });
+  const now = Date.now();
+  for (const [urn, url4] of resolved) cache2[urn] = {
+    url: url4,
+    urlExpiresAt: now + LOGO_URL_TTL_MS
+  };
+  for (const urn of failed) if (!resolved.has(urn)) cache2[urn] = { failedAt: now };
+  await writeAppSetting(db, LOGO_CACHE_SETTING, JSON.stringify(cache2));
+}
+async function forgetLinkedinLogoFailure(db, urn) {
+  const cache2 = await readLinkedinLogoCache(db, { fresh: true });
+  if (cache2[urn]?.failedAt === void 0) return;
+  delete cache2[urn];
+  await writeAppSetting(db, LOGO_CACHE_SETTING, JSON.stringify(cache2));
+}
+var LOGO_CACHE_SETTING, LOGO_URL_TTL_MS;
+var init_linkedin_logo_cache = __esm({
+  ".svelte-kit/output/server/chunks/linkedin-logo-cache.js"() {
+    "use strict";
+    init_client();
+    init_app_settings();
+    LOGO_CACHE_SETTING = "linkedin_logo_cache";
+    LOGO_URL_TTL_MS = 864e5;
+    __name(readLinkedinLogoCache, "readLinkedinLogoCache");
+    __name(cachedLinkedinLogoUrl, "cachedLinkedinLogoUrl");
+    __name(linkedinLogoBackingOff, "linkedinLogoBackingOff");
+    __name(rememberLinkedinLogoOutcomes, "rememberLinkedinLogoOutcomes");
+    __name(forgetLinkedinLogoFailure, "forgetLinkedinLogoFailure");
+  }
+});
+
 // .svelte-kit/output/server/chunks/connection-list.js
-async function listConnections(db, env3, userId) {
+async function resolveConnectionAvatars(db, env3, rows, opts = {}) {
+  const isLogoRow = /* @__PURE__ */ __name((row) => row.platform === "linkedin" && typeof row.avatarUrl === "string" && row.avatarUrl.startsWith("urn:"), "isLogoRow");
+  const logoRows = rows.filter((row) => isLogoRow(row));
+  if (!logoRows.length) return [...rows];
+  const cache2 = await readLinkedinLogoCache(db);
+  const now = Date.now();
+  const logoUrls = /* @__PURE__ */ new Map();
+  const pending2 = [];
+  for (const row of logoRows) {
+    const cached3 = cachedLinkedinLogoUrl(cache2, row.avatarUrl, now);
+    if (cached3) logoUrls.set(row.id, cached3);
+    else if (!linkedinLogoBackingOff(cache2, row.avatarUrl, now)) pending2.push(row);
+  }
+  if (pending2.length && opts.schedule) opts.schedule(resolvePendingLogoUrns(db, env3, pending2).catch(() => void 0));
+  return rows.map((row) => isLogoRow(row) ? {
+    ...row,
+    avatarUrl: logoUrls.get(row.id) ?? null
+  } : row);
+}
+async function resolvePendingLogoUrns(db, env3, logoRows) {
+  const stored = await db.select({
+    id: connections.id,
+    credentialsEncrypted: connections.credentialsEncrypted
+  }).from(connections).where(inArray(connections.id, logoRows.map((row) => row.id)));
+  const byToken = /* @__PURE__ */ new Map();
+  const unusable = [];
+  for (const row of logoRows) {
+    const cred = stored.find((c) => c.id === row.id);
+    if (!cred) {
+      unusable.push(row.avatarUrl);
+      continue;
+    }
+    try {
+      const creds = await decryptJson(cred.credentialsEncrypted, env3.APP_ENCRYPTION_KEY);
+      if (!creds.accessToken) {
+        unusable.push(row.avatarUrl);
+        continue;
+      }
+      const list = byToken.get(creds.accessToken) ?? [];
+      list.push(row.avatarUrl);
+      byToken.set(creds.accessToken, list);
+    } catch {
+      unusable.push(row.avatarUrl);
+    }
+  }
+  const resolved = /* @__PURE__ */ new Map();
+  const failed = [...unusable];
+  await Promise.all([...byToken].map(async ([token, urns]) => {
+    const urls = await linkedinResolveLogoUrls(urns, token);
+    for (const urn of urns) {
+      const url4 = urls.get(urn);
+      if (url4) resolved.set(urn, url4);
+      else failed.push(urn);
+    }
+  }));
+  await rememberLinkedinLogoOutcomes(db, resolved, failed);
+}
+async function listConnections(db, env3, userId, opts = {}) {
   const rows = await db.select({
     id: connections.id,
     platform: connections.platform,
@@ -34062,12 +34375,14 @@ async function listConnections(db, env3, userId) {
     metaJson: connections.metaJson,
     createdAt: connections.createdAt
   }).from(connections).where(and(eq(connections.userId, userId), ne(connections.status, "disconnected"))).orderBy(desc(connections.createdAt));
-  const { configured, secrets, sources, savedClientIds } = await platformCredentialStatus(db, env3);
+  const { configured, secrets, envSecrets, sources, storedPairs, savedClientIds } = await platformCredentialStatus(db, env3);
   return {
-    connections: rows.map(serializeConnection),
+    connections: (await resolveConnectionAvatars(db, env3, rows, opts)).map(serializeConnection),
     configured,
     secrets,
+    envSecrets,
     sources,
+    storedPairs,
     savedClientIds,
     appUrl: env3.APP_URL
   };
@@ -34077,7 +34392,12 @@ var init_connection_list = __esm({
     "use strict";
     init_client();
     init_platform_credentials();
+    init_linkedin();
+    init_crypto();
     init_serialize();
+    init_linkedin_logo_cache();
+    __name(resolveConnectionAvatars, "resolveConnectionAvatars");
+    __name(resolvePendingLogoUrns, "resolvePendingLogoUrns");
     __name(listConnections, "listConnections");
   }
 });
@@ -34100,7 +34420,7 @@ var init_page_server_ts2 = __esm({
       const install = locals.bindings?.COGSEND_INSTALL === "button" ? "button" : "other";
       try {
         return {
-          ...await listConnections(locals.db, locals.env, user.id),
+          ...await listConnections(locals.db, locals.env, user.id, { schedule: locals.waitUntil }),
           install,
           connectError,
           loadFailed: false
@@ -34118,6 +34438,7 @@ var init_page_server_ts2 = __esm({
             x: false
           },
           secrets: {},
+          envSecrets: {},
           sources: {
             linkedin: null,
             threads: null,
@@ -34133,6 +34454,32 @@ var init_page_server_ts2 = __esm({
             facebook: null,
             youtube: null,
             x: null
+          },
+          storedPairs: {
+            linkedin: {
+              required: false,
+              optional: false
+            },
+            threads: {
+              required: false,
+              optional: false
+            },
+            instagram: {
+              required: false,
+              optional: false
+            },
+            facebook: {
+              required: false,
+              optional: false
+            },
+            youtube: {
+              required: false,
+              optional: false
+            },
+            x: {
+              required: false,
+              optional: false
+            }
           },
           appUrl: locals.env.APP_URL,
           install,
@@ -34387,8 +34734,10 @@ function _page2($$renderer, $$props) {
       x: true
     };
     data.secrets;
+    data.envSecrets;
     data.sources;
     data.savedClientIds;
+    data.storedPairs;
     let msg = null;
     let err = data.loadFailed ? "Could not load accounts" : null;
     let loading = false;
@@ -34514,7 +34863,7 @@ function _page2($$renderer, $$props) {
         let account = each_array_1[index23];
         const needsReconnect2 = account.status !== "active";
         const label = accountLabel(account.displayName, account.handle, account.instanceUrl) || platformName(account.platform);
-        $$renderer2.push(`<div${attr_class(`flex items-start gap-4 p-4 transition-colors hover:bg-stone-50/50 sm:px-6 ${index23 !== connections2.length - 1 ? "border-b border-stone-100" : ""}`)}>`);
+        $$renderer2.push(`<div${attr("data-testid", `account-${account.id}`)}${attr_class(`flex items-start gap-4 p-4 transition-colors hover:bg-stone-50/50 sm:px-6 ${index23 !== connections2.length - 1 ? "border-b border-stone-100" : ""}`)}>`);
         AccountAvatar($$renderer2, {
           platform: account.platform,
           handle: account.handle,
@@ -34628,7 +34977,7 @@ var init__6 = __esm({
     index7 = 5;
     component6 = /* @__PURE__ */ __name(async () => component_cache6 ??= (await Promise.resolve().then(() => (init_page_svelte2(), page_svelte_exports2))).default, "component");
     server_id3 = "src/routes/accounts/+page.server.ts";
-    imports6 = ["_app/immutable/nodes/5.BLy0MvEj.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js"];
+    imports6 = ["_app/immutable/nodes/5.BtMD58xi.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js"];
     stylesheets6 = [];
     fonts6 = [];
   }
@@ -34687,6 +35036,7 @@ var init_page_server_ts3 = __esm({
     init_draft_record();
     init_require();
     init_serialize();
+    init_connection_list();
     load4 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       const user = requireUser(locals.user);
       const draftId = url4.searchParams.get("id");
@@ -34712,7 +35062,7 @@ var init_page_server_ts3 = __esm({
       }) : Promise.resolve(null)]);
       const [rows, userRows] = listed;
       return {
-        connections: rows.map(serializeConnection),
+        connections: (await resolveConnectionAvatars(locals.db, locals.env, rows, { schedule: locals.waitUntil })).map(serializeConnection),
         settings: parseProfileSettings(userRows[0]?.settingsJson ?? null),
         displayName: userRows[0]?.displayName ?? user.displayName ?? null,
         draft,
@@ -68332,7 +68682,7 @@ function boundSum(alias, status, bound) {
   const upper = bound.end == null ? sql`` : sql` and ${publishTargets.updatedAt} < ${bound.end}`;
   return sql`coalesce(sum(case when ${publishTargets.status} = ${status} and ${publishTargets.updatedAt} >= ${bound.start}${upper} then 1 else 0 end), 0)`.as(alias);
 }
-async function loadInsights(db, userId, daysRaw, timeZone) {
+async function loadInsights(db, env3, userId, daysRaw, timeZone, opts = {}) {
   const days = parseInsightRange(daysRaw);
   const span2 = rangeSpanDays(days);
   const nowMs = Date.now();
@@ -68354,7 +68704,7 @@ async function loadInsights(db, userId, daysRaw, timeZone) {
     }
     seriesQueries.push(db.select(shape).from(publishTargets).innerJoin(drafts, eq(publishTargets.draftId, drafts.id)).where(and(owned, gte(publishTargets.updatedAt, new Date(frames.previousSinceMs)))));
   }
-  const [connRows, scheduledRows, accountRows, failureRows, ...seriesResultSets] = await batchQueries(db, [
+  const [rawConnRows, scheduledRows, accountRows, failureRows, ...seriesResultSets] = await batchQueries(db, [
     db.select({
       id: connections.id,
       platform: connections.platform,
@@ -68385,6 +68735,7 @@ async function loadInsights(db, userId, daysRaw, timeZone) {
     }).from(publishTargets).innerJoin(drafts, eq(publishTargets.draftId, drafts.id)).where(and(eq(drafts.userId, userId), eq(publishTargets.status, "failed"), gte(publishTargets.updatedAt, new Date(frames.sinceMs)))).groupBy(publishTargets.connectionId, publishTargets.errorMessage),
     ...seriesQueries
   ]);
+  const connRows = await resolveConnectionAvatars(db, env3, rawConnRows, opts);
   const platformByConnection = new Map(connRows.map((c) => [c.id, c.platform]));
   const statsByConnection = new Map(accountRows.map((row) => [row.connectionId, row]));
   const seriesRow = {};
@@ -68473,6 +68824,7 @@ var init_insights_report = __esm({
     init_platforms();
     init_human_error();
     init_time_zone();
+    init_connection_list();
     DAY_MS2 = 864e5;
     INSIGHT_RANGES = [
       7,
@@ -68524,7 +68876,7 @@ var init_page_server_ts6 = __esm({
     load7 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       const user = requireUser(locals.user);
       try {
-        return { insights: await loadInsights(locals.db, user.id, url4.searchParams.get("days"), user.timezone) };
+        return { insights: await loadInsights(locals.db, locals.env, user.id, url4.searchParams.get("days"), user.timezone, { schedule: locals.waitUntil }) };
       } catch (err) {
         console.error("[insights] load failed", err);
         return { insights: null };
@@ -69311,8 +69663,8 @@ function cardParts(text3) {
 var init_linkify = __esm({
   ".svelte-kit/output/server/chunks/linkify.js"() {
     "use strict";
-    init_x_limits();
     init_links();
+    init_x_limits();
     init_excerpt();
     init_server();
     __name(LinkedText, "LinkedText");
@@ -69538,7 +69890,7 @@ async function loadDraftSummaries(db, userId, limit = 200, opts = {}) {
     next: hasMore && last2 ? cursorOf(last2) : null
   };
 }
-async function loadQueueList(db, userId, limit = 100, opts = {}) {
+async function loadQueueList(db, env3, userId, limit = 100, opts = {}) {
   const upcoming = sql`${publishTargets.status} in ('scheduled', 'pending', 'publishing')`;
   const history = sql`${publishTargets.status} in ('failed', 'published')`;
   const waitingAt = sql`coalesce(${publishTargets.scheduledFor}, -1)`;
@@ -69562,7 +69914,7 @@ async function loadQueueList(db, userId, limit = 100, opts = {}) {
   const endsWaiting = hasMore && !!last2 && !["failed", "published"].includes(last2.status);
   let next = null;
   if (hasMore && last2) next = endsWaiting ? `u:${last2.scheduledFor?.getTime() ?? -1}:${last2.updatedAt.getTime()}:${last2.id}` : cursorOf(last2);
-  const connById = new Map(allConns.map((c) => [c.id, c]));
+  const connById = new Map((await resolveConnectionAvatars(db, env3, allConns, { schedule: opts.schedule })).map((c) => [c.id, c]));
   const queuedDraftIds = [...new Set(targetRows.map((t) => t.draftId))];
   let waitingTotals;
   if (endsWaiting) {
@@ -69643,6 +69995,7 @@ var init_post_list = __esm({
   ".svelte-kit/output/server/chunks/post-list.js"() {
     "use strict";
     init_client();
+    init_connection_list();
     init_serialize();
     __name(parseListLimit, "parseListLimit");
     __name(parseListCursor, "parseListCursor");
@@ -69671,7 +70024,7 @@ var init_page_server_ts12 = __esm({
     load13 = /* @__PURE__ */ __name(async ({ locals }) => {
       const user = requireUser(locals.user);
       try {
-        const [drafts2, queue] = await Promise.all([loadDraftSummaries(locals.db, user.id), loadQueueList(locals.db, user.id)]);
+        const [drafts2, queue] = await Promise.all([loadDraftSummaries(locals.db, user.id), loadQueueList(locals.db, locals.env, user.id, void 0, { schedule: locals.waitUntil })]);
         return {
           drafts: drafts2.drafts,
           draftsHasMore: drafts2.hasMore,
@@ -71688,7 +72041,7 @@ function UpdatesCard($$renderer, $$props) {
       description: "Install a new release, or go back to the one before, without leaving CogSend.",
       id: "instance",
       children: /* @__PURE__ */ __name(($$renderer3) => {
-        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.34.2")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
+        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.35.0")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
         $$renderer3.push(`<!--[-1-->Checking for updates\u2026`);
         $$renderer3.push(`<!--]--></p></div> `);
         $$renderer3.push(`<!--[0--><button type="button"${attr("disabled", releaseBusy, true)} class="shrink-0 rounded-full bg-stone-100 px-4 py-1.5 text-[12px] font-bold text-stone-700 transition-all hover:bg-stone-200 disabled:opacity-50">${escape_html("Check for updates")}</button>`);
@@ -71744,7 +72097,7 @@ var init__19 = __esm({
     "use strict";
     index20 = 18;
     component16 = /* @__PURE__ */ __name(async () => component_cache16 ??= (await Promise.resolve().then(() => (init_page_svelte12(), page_svelte_exports12))).default, "component");
-    imports19 = ["_app/immutable/nodes/18.DDdmcZlh.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports19 = ["_app/immutable/nodes/18.CsL4J1-j.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets19 = [];
     fonts19 = [];
   }
@@ -72812,7 +73165,7 @@ var init_server_ts12 = __esm({
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
-        return ok(await listConnections(locals.db, locals.env, user.id));
+        return ok(await listConnections(locals.db, locals.env, user.id, { schedule: locals.waitUntil }));
       } catch (err) {
         return handleError(err);
       }
@@ -72909,7 +73262,12 @@ function createOAuthCallback(opts) {
         status: "active",
         updatedAt: now
       };
-      const existing = findExistingConnection(await locals.db.select().from(connections).where(and(eq(connections.userId, pending2.userId), eq(connections.platform, opts.platform), ...opts.matchInstanceUrl ? [eq(connections.instanceUrl, exchanged.instanceUrl || "")] : [])), exchanged.handle || "", opts.accountIdKey ? exchanged.meta[opts.accountIdKey] : void 0, opts.accountIdKey);
+      let candidates = await locals.db.select().from(connections).where(and(eq(connections.userId, pending2.userId), eq(connections.platform, opts.platform), ...opts.matchInstanceUrl ? [eq(connections.instanceUrl, exchanged.instanceUrl || "")] : []));
+      if (opts.excludeMetaKey) {
+        const excluded = opts.excludeMetaKey;
+        candidates = candidates.filter((row) => !(excluded in parseJson(row.metaJson, {})));
+      }
+      const existing = findExistingConnection(candidates, exchanged.handle || "", opts.accountIdKey ? exchanged.meta[opts.accountIdKey] : void 0, opts.accountIdKey);
       if (existing) {
         const meta = opts.reconcileMeta ? opts.reconcileMeta(exchanged.meta, parseJson(existing.metaJson, {})) : exchanged.meta;
         await locals.db.update(connections).set({
@@ -73068,8 +73426,8 @@ var init_server_ts14 = __esm({
     init_oauth_state();
     init_platform_credentials();
     init_platform_setup2();
-    init_facebook();
     init_providers();
+    init_facebook();
     init_require();
     POST9 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
       try {
@@ -73169,8 +73527,8 @@ var init_server_ts15 = __esm({
     init_crypto();
     init_facebook_pages();
     init_oauth_callback();
-    init_facebook();
     init_oauth_state();
+    init_facebook();
     init_providers();
     GET6 = /* @__PURE__ */ __name(async ({ url: url4, locals, cookies }) => {
       const appUrl = locals.env.APP_URL.replace(/\/$/, "");
@@ -73405,7 +73763,7 @@ var server_ts_exports19 = {};
 __export(server_ts_exports19, {
   POST: () => POST12
 });
-var POST12;
+var PAGE_SECRET_NAMES, POST12;
 var init_server_ts19 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/linkedin/_server.ts.js"() {
     "use strict";
@@ -73416,17 +73774,17 @@ var init_server_ts19 = __esm({
     init_http();
     init_platform_credentials();
     init_platform_setup2();
+    init_platform_setup();
     init_providers();
+    init_linkedin();
     init_auth();
     init_oauth_state();
     init_require();
-    POST12 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
+    PAGE_SECRET_NAMES = ["LINKEDIN_PAGE_CLIENT_ID", "LINKEDIN_PAGE_CLIENT_SECRET"];
+    POST12 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
-        const credentials = await resolvePlatformCredentials(locals.db, locals.env, "linkedin");
-        const clientId = credentials?.values.LINKEDIN_CLIENT_ID;
-        const clientSecret = credentials?.values.LINKEDIN_CLIENT_SECRET;
-        if (!clientId || !clientSecret) return platformNotConfigured("linkedin");
+        const organization = (await request2.json().catch(() => null))?.target === "organization";
         const state = randomHex(16);
         const sessionId = cookies.get("cog_session") ?? `machine:${user.id}`;
         const bound = await bindOAuthState({
@@ -73434,6 +73792,28 @@ var init_server_ts19 = __esm({
           pendingId: state,
           sessionId
         });
+        if (organization) {
+          const org = await resolveOptionalSecretValues(locals.db, locals.env, "linkedin", PAGE_SECRET_NAMES);
+          if (!org) return fail("LinkedIn Page posting needs the Community Management app: add its client id and secret under the LinkedIn app credentials", 409, {
+            code: "platform_not_configured",
+            platform: "linkedin",
+            secrets: [...PAGE_SECRET_NAMES]
+          });
+          await locals.db.insert(oauthPending).values({
+            id: state,
+            userId: user.id,
+            instanceUrl: "linkedin_org",
+            clientId: org.LINKEDIN_PAGE_CLIENT_ID,
+            clientSecretEnc: await encryptSecret(org.LINKEDIN_PAGE_CLIENT_SECRET, locals.env.APP_ENCRYPTION_KEY),
+            expiresAt: new Date(Date.now() + OAUTH_PENDING_TTL_MS),
+            createdAt: /* @__PURE__ */ new Date()
+          });
+          return ok({ authorizeUrl: linkedinAuthorizeUrl(org.LINKEDIN_PAGE_CLIENT_ID, locals.env.APP_URL, bound, [...LINKEDIN_ORG_SCOPES], LINKEDIN_ORG_CALLBACK_PATH) });
+        }
+        const credentials = await resolvePlatformCredentials(locals.db, locals.env, "linkedin");
+        const clientId = credentials?.values.LINKEDIN_CLIENT_ID;
+        const clientSecret = credentials?.values.LINKEDIN_CLIENT_SECRET;
+        if (!clientId || !clientSecret) return platformNotConfigured("linkedin");
         await locals.db.insert(oauthPending).values({
           id: state,
           userId: user.id,
@@ -73461,12 +73841,14 @@ var init_server_ts20 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/linkedin/callback/_server.ts.js"() {
     "use strict";
     init_oauth_callback();
+    init_linkedin();
     init_crypto();
     init_providers();
     GET9 = createOAuthCallback({
       platform: "linkedin",
       pendingMarker: "linkedin",
       accountIdKey: "personUrn",
+      excludeMetaKey: "organizationUrn",
       async complete({ pending: pending2, code, env: env3 }) {
         const clientSecret = await decryptSecret(pending2.clientSecretEnc, env3.APP_ENCRYPTION_KEY);
         const exchanged = await linkedinExchangeCode({
@@ -73500,13 +73882,237 @@ var init_server_ts20 = __esm({
   }
 });
 
-// .svelte-kit/output/server/entries/endpoints/api/connections/mastodon/_server.ts.js
+// .svelte-kit/output/server/chunks/linkedin-orgs.js
+async function upsertLinkedinOrgConnection(input) {
+  const handle2 = input.organization.vanityName ?? input.organization.name;
+  const encrypted = await encryptJson({
+    accessToken: input.token.accessToken,
+    refreshToken: input.token.refreshToken,
+    expiresAt: input.token.expiresAt,
+    tokenType: input.token.tokenType ?? "Bearer",
+    scopes: input.token.scopes,
+    clientId: input.clientId,
+    clientSecret: input.clientSecret
+  }, input.encryptionKey);
+  const meta = {
+    organizationUrn: input.organization.authorUrn,
+    organizationId: input.organization.id,
+    maxCharacters: LINKEDIN_MAX_CHARS2
+  };
+  const now = /* @__PURE__ */ new Date();
+  const data = {
+    displayName: input.organization.name,
+    handle: handle2,
+    credentialsEncrypted: encrypted,
+    metaJson: JSON.stringify(meta),
+    status: "active",
+    updatedAt: now
+  };
+  const avatarUrl = input.organization.avatarUrn ?? null;
+  const candidates = (await input.db.select().from(connections).where(and(eq(connections.userId, input.userId), eq(connections.platform, "linkedin")))).filter((row) => Boolean(parseJson(row.metaJson, {}).organizationUrn));
+  const existing = findExistingConnection(candidates, handle2, input.organization.id, "organizationId");
+  if (existing) {
+    const update = input.organization.nameFetched === false ? {
+      ...data,
+      displayName: existing.displayName ?? data.displayName,
+      handle: existing.handle ?? data.handle
+    } : data;
+    await input.db.update(connections).set(avatarUrl ? {
+      ...update,
+      avatarUrl
+    } : update).where(eq(connections.id, existing.id));
+    const logoUrn = avatarUrl ?? existing.avatarUrl;
+    if (logoUrn) await forgetLinkedinLogoFailure(input.db, logoUrn);
+  } else await input.db.insert(connections).values({
+    id: newId(),
+    userId: input.userId,
+    platform: "linkedin",
+    ...data,
+    avatarUrl,
+    createdAt: now
+  });
+}
+var init_linkedin_orgs = __esm({
+  ".svelte-kit/output/server/chunks/linkedin-orgs.js"() {
+    "use strict";
+    init_client();
+    init_linkedin();
+    init_crypto();
+    init_oauth_callback();
+    init_linkedin_logo_cache();
+    __name(upsertLinkedinOrgConnection, "upsertLinkedinOrgConnection");
+  }
+});
+
+// .svelte-kit/output/server/entries/endpoints/api/connections/linkedin/organizations/_server.ts.js
 var server_ts_exports21 = {};
 __export(server_ts_exports21, {
+  GET: () => GET10,
   POST: () => POST13
 });
-var POST13;
+var GET10, POST13;
 var init_server_ts21 = __esm({
+  ".svelte-kit/output/server/entries/endpoints/api/connections/linkedin/organizations/_server.ts.js"() {
+    "use strict";
+    init_client();
+    init_crypto();
+    init_linkedin_orgs();
+    init_linkedin();
+    init_http();
+    init_require();
+    GET10 = /* @__PURE__ */ __name(async ({ url: url4, locals }) => {
+      try {
+        const user = requireSession(locals.user, locals.authMethod);
+        const pendingId = url4.searchParams.get("pending")?.trim();
+        if (!pendingId) return fail("Missing pending selection id", 400);
+        const pending2 = await first(locals.db.select().from(oauthPending).where(and(eq(oauthPending.id, pendingId), eq(oauthPending.userId, user.id), eq(oauthPending.instanceUrl, "linkedin_org_pages"))));
+        if (!pending2 || pending2.expiresAt < /* @__PURE__ */ new Date()) {
+          if (pending2) await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
+          return fail("Page selection expired \u2014 connect LinkedIn again", 410);
+        }
+        const blob2 = await decryptJson(pending2.clientSecretEnc, locals.env.APP_ENCRYPTION_KEY);
+        const urns = blob2.organizations.flatMap((o) => o.avatarUrn ? [o.avatarUrn] : []);
+        const logos = urns.length ? await linkedinResolveLogoUrls(urns, blob2.accessToken) : /* @__PURE__ */ new Map();
+        return ok({ organizations: blob2.organizations.map((o) => ({
+          id: o.id,
+          name: o.name,
+          vanityName: o.vanityName ?? null,
+          avatarUrl: o.avatarUrn && logos.get(o.avatarUrn) || null
+        })) });
+      } catch (err) {
+        return handleError(err);
+      }
+    }, "GET");
+    POST13 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+      try {
+        const user = requireSession(locals.user, locals.authMethod);
+        const body = await request2.json().catch(() => null);
+        const pendingId = typeof body?.pendingId === "string" ? body.pendingId.trim() : "";
+        const organizationIds = Array.isArray(body?.organizationIds) ? body.organizationIds.filter((id2) => typeof id2 === "string" && id2.trim().length > 0) : [];
+        if (!pendingId) return fail("Missing pending selection id", 400);
+        if (organizationIds.length === 0) return fail("Select at least one LinkedIn Page", 400);
+        const pending2 = await first(locals.db.select().from(oauthPending).where(and(eq(oauthPending.id, pendingId), eq(oauthPending.userId, user.id), eq(oauthPending.instanceUrl, "linkedin_org_pages"))));
+        if (!pending2 || pending2.expiresAt < /* @__PURE__ */ new Date()) {
+          if (pending2) await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
+          return fail("Page selection expired \u2014 connect LinkedIn again", 410);
+        }
+        const blob2 = await decryptJson(pending2.clientSecretEnc, locals.env.APP_ENCRYPTION_KEY);
+        const wanted = new Set(organizationIds);
+        const chosen = blob2.organizations.filter((o) => wanted.has(o.id));
+        if (chosen.length === 0) return fail("Selected page not found", 400);
+        for (const organization of chosen) await upsertLinkedinOrgConnection({
+          db: locals.db,
+          userId: user.id,
+          clientId: pending2.clientId,
+          clientSecret: blob2.clientSecret,
+          encryptionKey: locals.env.APP_ENCRYPTION_KEY,
+          token: blob2,
+          organization
+        });
+        await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
+        return ok({ connected: chosen.length });
+      } catch (err) {
+        return handleError(err);
+      }
+    }, "POST");
+  }
+});
+
+// .svelte-kit/output/server/entries/endpoints/api/connections/linkedin/org/callback/_server.ts.js
+var server_ts_exports22 = {};
+__export(server_ts_exports22, {
+  GET: () => GET11
+});
+var GET11;
+var init_server_ts22 = __esm({
+  ".svelte-kit/output/server/entries/endpoints/api/connections/linkedin/org/callback/_server.ts.js"() {
+    "use strict";
+    init_exports();
+    init_client();
+    init_bytes();
+    init_human_error();
+    init_auth();
+    init_connect_error();
+    init_linkedin();
+    init_crypto();
+    init_linkedin_orgs();
+    init_oauth_callback();
+    init_oauth_state();
+    init_providers();
+    GET11 = /* @__PURE__ */ __name(async ({ url: url4, locals, cookies }) => {
+      const appUrl = locals.env.APP_URL.replace(/\/$/, "");
+      const secret = locals.env.AUTH_SECRET;
+      const code = url4.searchParams.get("code");
+      const state = url4.searchParams.get("state");
+      const error3 = url4.searchParams.get("error");
+      if (error3) redirect(302, `${appUrl}/accounts?error=${encodeURIComponent(error3)}`, toAppOrigin(appUrl));
+      if (!code || !state) redirect(302, `${appUrl}/accounts?error=missing_code`, toAppOrigin(appUrl));
+      const candidate = splitOAuthState(state);
+      const pending2 = candidate ? await first(locals.db.select().from(oauthPending).where(eq(oauthPending.id, candidate))) : null;
+      const sessionId = cookies.get("cog_session") ?? (pending2 ? `machine:${pending2.userId}` : null);
+      const pendingId = await verifyOAuthState({
+        secret: locals.env.AUTH_SECRET,
+        state,
+        sessionId
+      });
+      if (!pending2 || !pendingId || pending2.id !== pendingId || pending2.expiresAt < /* @__PURE__ */ new Date() || pending2.instanceUrl !== "linkedin_org") {
+        if (pending2) await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
+        redirect(302, `${appUrl}/accounts?error=oauth_expired`, toAppOrigin(appUrl));
+      }
+      try {
+        const clientSecret = await decryptSecret(pending2.clientSecretEnc, locals.env.APP_ENCRYPTION_KEY);
+        const token = await linkedinExchangeOrgCode({
+          clientId: pending2.clientId,
+          clientSecret,
+          code,
+          appUrl: locals.env.APP_URL
+        });
+        await locals.db.delete(oauthPending).where(eq(oauthPending.id, pending2.id));
+        const organizations = await linkedinOrganizations(token.accessToken);
+        if (organizations.length === 0) redirect(302, await accountsErrorUrl(appUrl, secret, "No LinkedIn Pages found \u2014 CogSend posts only to pages where you hold the ADMINISTRATOR role"), toAppOrigin(appUrl));
+        if (organizations.length === 1) {
+          await upsertLinkedinOrgConnection({
+            db: locals.db,
+            userId: pending2.userId,
+            clientId: pending2.clientId,
+            clientSecret,
+            encryptionKey: locals.env.APP_ENCRYPTION_KEY,
+            token,
+            organization: organizations[0]
+          });
+          redirect(302, `${appUrl}/accounts?connected=linkedin`, toAppOrigin(appUrl));
+        }
+        const pickId = randomHex(16);
+        await locals.db.insert(oauthPending).values({
+          id: pickId,
+          userId: pending2.userId,
+          instanceUrl: "linkedin_org_pages",
+          clientId: pending2.clientId,
+          clientSecretEnc: await encryptJson({
+            ...token,
+            clientSecret,
+            organizations
+          }, locals.env.APP_ENCRYPTION_KEY),
+          expiresAt: new Date(Date.now() + OAUTH_PENDING_TTL_MS),
+          createdAt: /* @__PURE__ */ new Date()
+        });
+        redirect(302, `${appUrl}/accounts?li_pick=${encodeURIComponent(pickId)}`, toAppOrigin(appUrl));
+      } catch (e) {
+        if (isRedirect(e)) throw e;
+        const message = e instanceof Error ? e.message : "oauth_failed";
+        redirect(302, await accountsErrorUrl(appUrl, secret, message), toAppOrigin(appUrl));
+      }
+    }, "GET");
+  }
+});
+
+// .svelte-kit/output/server/entries/endpoints/api/connections/mastodon/_server.ts.js
+var server_ts_exports23 = {};
+__export(server_ts_exports23, {
+  POST: () => POST14
+});
+var POST14;
+var init_server_ts23 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/mastodon/_server.ts.js"() {
     "use strict";
     init_auth();
@@ -73516,10 +74122,10 @@ var init_server_ts21 = __esm({
     init_client();
     init_http();
     init_providers();
-    init_oauth_state();
     init_timed_fetch();
+    init_oauth_state();
     init_require();
-    POST13 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies }) => {
+    POST14 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => null);
@@ -73560,20 +74166,20 @@ var init_server_ts21 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/mastodon/callback/_server.ts.js
-var server_ts_exports22 = {};
-__export(server_ts_exports22, {
-  GET: () => GET10
+var server_ts_exports24 = {};
+__export(server_ts_exports24, {
+  GET: () => GET12
 });
-var GET10;
-var init_server_ts22 = __esm({
+var GET12;
+var init_server_ts24 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/mastodon/callback/_server.ts.js"() {
     "use strict";
     init_auth();
     init_oauth_callback();
-    init_crypto();
     init_timed_fetch();
+    init_crypto();
     init_providers();
-    GET10 = createOAuthCallback({
+    GET12 = createOAuthCallback({
       platform: "mastodon",
       matchInstanceUrl: true,
       async complete({ pending: pending2, code, env: env3 }) {
@@ -73604,22 +74210,22 @@ var init_server_ts22 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/telegram/_server.ts.js
-var server_ts_exports23 = {};
-__export(server_ts_exports23, {
-  POST: () => POST14
+var server_ts_exports25 = {};
+__export(server_ts_exports25, {
+  POST: () => POST15
 });
-var POST14;
-var init_server_ts23 = __esm({
+var POST15;
+var init_server_ts25 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/telegram/_server.ts.js"() {
     "use strict";
     init_client();
     init_crypto();
     init_http();
     init_oauth_callback();
-    init_providers();
     init_types();
+    init_providers();
     init_require();
-    POST14 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST15 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => null);
@@ -73678,12 +74284,12 @@ var init_server_ts23 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/threads/_server.ts.js
-var server_ts_exports24 = {};
-__export(server_ts_exports24, {
-  POST: () => POST15
+var server_ts_exports26 = {};
+__export(server_ts_exports26, {
+  POST: () => POST16
 });
-var POST15;
-var init_server_ts24 = __esm({
+var POST16;
+var init_server_ts26 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/threads/_server.ts.js"() {
     "use strict";
     init_bytes();
@@ -73697,7 +74303,7 @@ var init_server_ts24 = __esm({
     init_auth();
     init_oauth_state();
     init_require();
-    POST15 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
+    POST16 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const credentials = await resolvePlatformCredentials(locals.db, locals.env, "threads");
@@ -73729,18 +74335,18 @@ var init_server_ts24 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/threads/callback/_server.ts.js
-var server_ts_exports25 = {};
-__export(server_ts_exports25, {
-  GET: () => GET11
+var server_ts_exports27 = {};
+__export(server_ts_exports27, {
+  GET: () => GET13
 });
-var GET11;
-var init_server_ts25 = __esm({
+var GET13;
+var init_server_ts27 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/threads/callback/_server.ts.js"() {
     "use strict";
     init_oauth_callback();
     init_crypto();
     init_providers();
-    GET11 = createOAuthCallback({
+    GET13 = createOAuthCallback({
       platform: "threads",
       pendingMarker: "threads",
       accountIdKey: "threadsUserId",
@@ -73776,12 +74382,12 @@ var init_server_ts25 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/x/_server.ts.js
-var server_ts_exports26 = {};
-__export(server_ts_exports26, {
-  POST: () => POST16
+var server_ts_exports28 = {};
+__export(server_ts_exports28, {
+  POST: () => POST17
 });
-var POST16;
-var init_server_ts26 = __esm({
+var POST17;
+var init_server_ts28 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/x/_server.ts.js"() {
     "use strict";
     init_bytes();
@@ -73795,7 +74401,7 @@ var init_server_ts26 = __esm({
     init_auth();
     init_oauth_state();
     init_require();
-    POST16 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
+    POST17 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const credentials = await resolvePlatformCredentials(locals.db, locals.env, "x");
@@ -73829,19 +74435,19 @@ var init_server_ts26 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/x/callback/_server.ts.js
-var server_ts_exports27 = {};
-__export(server_ts_exports27, {
-  GET: () => GET12
+var server_ts_exports29 = {};
+__export(server_ts_exports29, {
+  GET: () => GET14
 });
-var GET12;
-var init_server_ts27 = __esm({
+var GET14;
+var init_server_ts29 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/x/callback/_server.ts.js"() {
     "use strict";
     init_oauth_callback();
     init_crypto();
     init_providers();
     init_x_limits();
-    GET12 = createOAuthCallback({
+    GET14 = createOAuthCallback({
       platform: "x",
       pendingMarker: "x",
       accountIdKey: "xUserId",
@@ -73896,12 +74502,12 @@ var init_server_ts27 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/youtube/_server.ts.js
-var server_ts_exports28 = {};
-__export(server_ts_exports28, {
-  POST: () => POST17
+var server_ts_exports30 = {};
+__export(server_ts_exports30, {
+  POST: () => POST18
 });
-var POST17;
-var init_server_ts28 = __esm({
+var POST18;
+var init_server_ts30 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/youtube/_server.ts.js"() {
     "use strict";
     init_bytes();
@@ -73915,7 +74521,7 @@ var init_server_ts28 = __esm({
     init_platform_setup2();
     init_providers();
     init_require();
-    POST17 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
+    POST18 = /* @__PURE__ */ __name(async ({ locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const credentials = await resolvePlatformCredentials(locals.db, locals.env, "youtube");
@@ -73947,18 +74553,18 @@ var init_server_ts28 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/youtube/callback/_server.ts.js
-var server_ts_exports29 = {};
-__export(server_ts_exports29, {
-  GET: () => GET13
+var server_ts_exports31 = {};
+__export(server_ts_exports31, {
+  GET: () => GET15
 });
-var GET13;
-var init_server_ts29 = __esm({
+var GET15;
+var init_server_ts31 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/youtube/callback/_server.ts.js"() {
     "use strict";
     init_crypto();
     init_oauth_callback();
     init_providers();
-    GET13 = createOAuthCallback({
+    GET15 = createOAuthCallback({
       platform: "youtube",
       pendingMarker: "youtube",
       accountIdKey: "youtubeChannelId",
@@ -74098,12 +74704,12 @@ var init_zernio_import = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/zernio/accounts/_server.ts.js
-var server_ts_exports30 = {};
-__export(server_ts_exports30, {
-  POST: () => POST18
+var server_ts_exports32 = {};
+__export(server_ts_exports32, {
+  POST: () => POST19
 });
-var POST18;
-var init_server_ts30 = __esm({
+var POST19;
+var init_server_ts32 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/zernio/accounts/_server.ts.js"() {
     "use strict";
     init_http();
@@ -74111,7 +74717,7 @@ var init_server_ts30 = __esm({
     init_zernio();
     init_zernio_import();
     init_client();
-    POST18 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST19 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => ({}));
@@ -74152,12 +74758,12 @@ var init_server_ts30 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/zernio/callback/_server.ts.js
-var server_ts_exports31 = {};
-__export(server_ts_exports31, {
-  GET: () => GET14
+var server_ts_exports33 = {};
+__export(server_ts_exports33, {
+  GET: () => GET16
 });
-var GET14;
-var init_server_ts31 = __esm({
+var GET16;
+var init_server_ts33 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/zernio/callback/_server.ts.js"() {
     "use strict";
     init_exports();
@@ -74170,7 +74776,7 @@ var init_server_ts31 = __esm({
     init_oauth_state();
     init_zernio();
     init_zernio_import();
-    GET14 = /* @__PURE__ */ __name(async ({ url: url4, locals, cookies }) => {
+    GET16 = /* @__PURE__ */ __name(async ({ url: url4, locals, cookies }) => {
       const appUrl = locals.env.APP_URL.replace(/\/$/, "");
       const secret = locals.env.AUTH_SECRET;
       const state = url4.searchParams.get("pending");
@@ -74219,12 +74825,12 @@ var init_server_ts31 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/zernio/connect/_server.ts.js
-var server_ts_exports32 = {};
-__export(server_ts_exports32, {
-  POST: () => POST19
+var server_ts_exports34 = {};
+__export(server_ts_exports34, {
+  POST: () => POST20
 });
-var POST19;
-var init_server_ts32 = __esm({
+var POST20;
+var init_server_ts34 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/zernio/connect/_server.ts.js"() {
     "use strict";
     init_bytes();
@@ -74239,7 +74845,7 @@ var init_server_ts32 = __esm({
     init_require();
     init_zernio();
     init_zernio_import();
-    POST19 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies }) => {
+    POST20 = /* @__PURE__ */ __name(async ({ request: request2, locals, cookies }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => ({}));
@@ -74286,12 +74892,12 @@ var init_server_ts32 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/zernio/import/_server.ts.js
-var server_ts_exports33 = {};
-__export(server_ts_exports33, {
-  POST: () => POST20
+var server_ts_exports35 = {};
+__export(server_ts_exports35, {
+  POST: () => POST21
 });
-var POST20;
-var init_server_ts33 = __esm({
+var POST21;
+var init_server_ts35 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/zernio/import/_server.ts.js"() {
     "use strict";
     init_http();
@@ -74299,7 +74905,7 @@ var init_server_ts33 = __esm({
     init_serialize();
     init_zernio();
     init_zernio_import();
-    POST20 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST21 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => ({}));
@@ -74547,13 +75153,13 @@ var init_publish_plan = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/_id_/_server.ts.js
-var server_ts_exports34 = {};
-__export(server_ts_exports34, {
+var server_ts_exports36 = {};
+__export(server_ts_exports36, {
   DELETE: () => DELETE2,
   PATCH: () => PATCH2
 });
 var DELETE2, PATCH2;
-var init_server_ts34 = __esm({
+var init_server_ts36 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/_id_/_server.ts.js"() {
     "use strict";
     init_client();
@@ -74563,6 +75169,7 @@ var init_server_ts34 = __esm({
     init_publish();
     init_publish_plan();
     init_require();
+    init_connection_list();
     init_serialize();
     DELETE2 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
@@ -74630,10 +75237,11 @@ var init_server_ts34 = __esm({
           metaJson,
           updatedAt: /* @__PURE__ */ new Date()
         }).where(owned);
-        return ok({ connection: serializeConnection({
+        const [display] = await resolveConnectionAvatars(locals.db, locals.env, [{
           ...conn,
           metaJson
-        }) });
+        }], { schedule: locals.waitUntil });
+        return ok({ connection: serializeConnection(display) });
       } catch (err) {
         return handleError(err);
       }
@@ -74642,12 +75250,12 @@ var init_server_ts34 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/connections/_id_/verify/_server.ts.js
-var server_ts_exports35 = {};
-__export(server_ts_exports35, {
-  POST: () => POST21
+var server_ts_exports37 = {};
+__export(server_ts_exports37, {
+  POST: () => POST22
 });
-var POST21;
-var init_server_ts35 = __esm({
+var POST22;
+var init_server_ts37 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/connections/_id_/verify/_server.ts.js"() {
     "use strict";
     init_client();
@@ -74657,10 +75265,11 @@ var init_server_ts35 = __esm({
     init_providers();
     init_types();
     init_auth();
-    init_facebook();
+    init_linkedin();
     init_require();
+    init_facebook();
     init_zernio();
-    POST21 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    POST22 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       const { id: id2 } = params;
       let conn;
       try {
@@ -74745,14 +75354,26 @@ var init_server_ts35 = __esm({
               return fail("Token expired \u2014 reconnect", 401);
             }
           }
-          const info = await linkedinVerify(checkCreds);
-          await locals.db.update(connections).set({
-            status: "active",
-            displayName: info.displayName || conn.displayName,
-            avatarUrl: info.avatarUrl || conn.avatarUrl,
-            handle: info.handle || conn.handle,
-            updatedAt: /* @__PURE__ */ new Date()
-          }).where(owned);
+          const meta = parseJson(conn.metaJson, {});
+          if (typeof meta.organizationUrn === "string" && typeof meta.organizationId === "string") {
+            const info = await linkedinVerifyOrganization(checkCreds.accessToken ?? "", meta.organizationId);
+            await locals.db.update(connections).set({
+              status: "active",
+              displayName: info.name || conn.displayName,
+              handle: info.vanityName || conn.handle,
+              avatarUrl: info.avatarUrn ?? conn.avatarUrl,
+              updatedAt: /* @__PURE__ */ new Date()
+            }).where(owned);
+          } else {
+            const info = await linkedinVerify(checkCreds);
+            await locals.db.update(connections).set({
+              status: "active",
+              displayName: info.displayName || conn.displayName,
+              avatarUrl: info.avatarUrl || conn.avatarUrl,
+              handle: info.handle || conn.handle,
+              updatedAt: /* @__PURE__ */ new Date()
+            }).where(owned);
+          }
         } else if (conn.platform === "threads") {
           let checkCreds = creds;
           const refresher = getProvider("threads").refreshIfNeeded;
@@ -75916,7 +76537,7 @@ async function publishDraft(ctx, userId, draftId, requestBody) {
   };
 }
 function listConnections2(ctx, userId) {
-  return listConnections(ctx.db, ctx.env, userId);
+  return listConnections(ctx.db, ctx.env, userId, ctx.waitUntil ? { schedule: ctx.waitUntil } : {});
 }
 async function getDraft(ctx, userId, draftId) {
   const draft = await loadOwnedDraft(ctx.db, draftId, userId);
@@ -75936,7 +76557,7 @@ async function deleteDraft(ctx, userId, draftId) {
   return { ok: true };
 }
 function listQueue(ctx, userId, limit) {
-  return loadQueueList(ctx.db, userId, limit);
+  return loadQueueList(ctx.db, ctx.env, userId, limit, ctx.waitUntil ? { schedule: ctx.waitUntil } : {});
 }
 async function listMedia(ctx, userId, input = {}) {
   const rawLimit = input.limit ?? 60;
@@ -76027,7 +76648,7 @@ async function revokeDraftShare(ctx, userId, draftId) {
 async function getInsights(ctx, userId, input = {}, fallbackTimeZone) {
   const zone = parseTimeZone(input.tz) ?? fallbackTimeZone;
   const daysRaw = input.days === void 0 || input.days === null ? null : String(input.days);
-  return loadInsights(ctx.db, userId, daysRaw, zone);
+  return loadInsights(ctx.db, ctx.env, userId, daysRaw, zone, ctx.waitUntil ? { schedule: ctx.waitUntil } : void 0);
 }
 var DRAFT_BODY_MAX_LENGTH, MAX_VARIANT_OPTIONS_LENGTH, lastUsed, newer, UNCONNECTED_ACCOUNTS, MAX_VALIDATE_LENGTH, MEDIA_INSERT_CHUNK, VISIBILITIES, YOUTUBE_PRIVACIES, REUSE_NOT_FOUND;
 var init_operations = __esm({
@@ -76116,20 +76737,20 @@ var init_operations = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_server.ts.js
-var server_ts_exports36 = {};
-__export(server_ts_exports36, {
-  GET: () => GET15,
-  POST: () => POST22
+var server_ts_exports38 = {};
+__export(server_ts_exports38, {
+  GET: () => GET17,
+  POST: () => POST23
 });
-var GET15, POST22;
-var init_server_ts36 = __esm({
+var GET17, POST23;
+var init_server_ts38 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_post_list();
     init_require();
-    GET15 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
+    GET17 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -76144,7 +76765,7 @@ var init_server_ts36 = __esm({
         return handleError(err);
       }
     }, "GET");
-    POST22 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST23 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -76166,20 +76787,20 @@ var init_server_ts36 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/_server.ts.js
-var server_ts_exports37 = {};
-__export(server_ts_exports37, {
+var server_ts_exports39 = {};
+__export(server_ts_exports39, {
   DELETE: () => DELETE3,
-  GET: () => GET16,
+  GET: () => GET18,
   PATCH: () => PATCH3
 });
-var GET16, PATCH3, DELETE3;
-var init_server_ts37 = __esm({
+var GET18, PATCH3, DELETE3;
+var init_server_ts39 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_require();
-    GET16 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    GET18 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -76211,18 +76832,18 @@ var init_server_ts37 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/duplicate/_server.ts.js
-var server_ts_exports38 = {};
-__export(server_ts_exports38, {
-  POST: () => POST23
+var server_ts_exports40 = {};
+__export(server_ts_exports40, {
+  POST: () => POST24
 });
-var POST23;
-var init_server_ts38 = __esm({
+var POST24;
+var init_server_ts40 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/duplicate/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_operations();
-    POST23 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    POST24 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -76235,11 +76856,11 @@ var init_server_ts38 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/_server.ts.js
-var server_ts_exports39 = {};
-__export(server_ts_exports39, {
+var server_ts_exports41 = {};
+__export(server_ts_exports41, {
   DELETE: () => DELETE4,
   PATCH: () => PATCH4,
-  POST: () => POST24
+  POST: () => POST25
 });
 async function readCappedFormData(request2, maxBytes) {
   const declared = request2.headers.get("content-length");
@@ -76276,8 +76897,8 @@ async function saveJpegVariant(locals, key, file, maxBytes) {
     return false;
   }
 }
-var MAX_UPLOAD_BYTES, MAX_FORM_VIDEO_BYTES, POST24, PATCH4, DELETE4;
-var init_server_ts39 = __esm({
+var MAX_UPLOAD_BYTES, MAX_FORM_VIDEO_BYTES, POST25, PATCH4, DELETE4;
+var init_server_ts41 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/_server.ts.js"() {
     "use strict";
     init_client();
@@ -76291,7 +76912,7 @@ var init_server_ts39 = __esm({
     MAX_FORM_VIDEO_BYTES = 32e6;
     __name(readCappedFormData, "readCappedFormData");
     __name(saveJpegVariant, "saveJpegVariant");
-    POST24 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST25 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const declaredBytes = Number(request2.headers.get("content-length") ?? "");
         if (Number.isFinite(declaredBytes) && declaredBytes > MAX_UPLOAD_BYTES) return fail("Upload too large", 413);
@@ -76454,8 +77075,8 @@ var init_server_ts39 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/cover/_server.ts.js
-var server_ts_exports40 = {};
-__export(server_ts_exports40, {
+var server_ts_exports42 = {};
+__export(server_ts_exports42, {
   DELETE: () => DELETE5,
   PUT: () => PUT
 });
@@ -76498,7 +77119,7 @@ async function guard(locals, draftId) {
   return rejectIfNotEditable(locals.db, draftId);
 }
 var MAX_COVER_BYTES, sharedWithAnotherPost, PUT, DELETE5;
-var init_server_ts40 = __esm({
+var init_server_ts42 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/cover/_server.ts.js"() {
     "use strict";
     init_client();
@@ -76568,18 +77189,18 @@ var init_server_ts40 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/reuse/_server.ts.js
-var server_ts_exports41 = {};
-__export(server_ts_exports41, {
-  POST: () => POST25
+var server_ts_exports43 = {};
+__export(server_ts_exports43, {
+  POST: () => POST26
 });
-var POST25;
-var init_server_ts41 = __esm({
+var POST26;
+var init_server_ts43 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/reuse/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_require();
-    POST25 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST26 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -76671,10 +77292,10 @@ var init_media_uploads = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/_server.ts.js
-var server_ts_exports42 = {};
-__export(server_ts_exports42, {
+var server_ts_exports44 = {};
+__export(server_ts_exports44, {
   DELETE: () => DELETE6,
-  POST: () => POST26
+  POST: () => POST27
 });
 async function readJson(request2) {
   try {
@@ -76684,8 +77305,8 @@ async function readJson(request2) {
     return null;
   }
 }
-var POST26, DELETE6;
-var init_server_ts42 = __esm({
+var POST27, DELETE6;
+var init_server_ts44 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/_server.ts.js"() {
     "use strict";
     init_media_limits();
@@ -76694,7 +77315,7 @@ var init_server_ts42 = __esm({
     init_media_uploads();
     init_require();
     __name(readJson, "readJson");
-    POST26 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST27 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -76752,9 +77373,9 @@ var init_server_ts42 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/complete/_server.ts.js
-var server_ts_exports43 = {};
-__export(server_ts_exports43, {
-  POST: () => POST27
+var server_ts_exports45 = {};
+__export(server_ts_exports45, {
+  POST: () => POST28
 });
 function readParts(value, count2) {
   if (!Array.isArray(value) || value.length !== count2) return null;
@@ -76772,8 +77393,8 @@ function readParts(value, count2) {
 async function keyInUse(db, key) {
   return (await db.select({ id: draftMedia.id }).from(draftMedia).where(eq(draftMedia.storageKey, key)).limit(1)).length > 0;
 }
-var POST27;
-var init_server_ts43 = __esm({
+var POST28;
+var init_server_ts45 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/complete/_server.ts.js"() {
     "use strict";
     init_client();
@@ -76786,7 +77407,7 @@ var init_server_ts43 = __esm({
     init_serialize();
     __name(readParts, "readParts");
     __name(keyInUse, "keyInUse");
-    POST27 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST28 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -76843,12 +77464,12 @@ var init_server_ts43 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/part/_server.ts.js
-var server_ts_exports44 = {};
-__export(server_ts_exports44, {
+var server_ts_exports46 = {};
+__export(server_ts_exports46, {
   PUT: () => PUT2
 });
 var PUT2;
-var init_server_ts44 = __esm({
+var init_server_ts46 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/media/uploads/part/_server.ts.js"() {
     "use strict";
     init_draft_media();
@@ -76882,18 +77503,18 @@ var init_server_ts44 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/publish/_server.ts.js
-var server_ts_exports45 = {};
-__export(server_ts_exports45, {
-  POST: () => POST28
+var server_ts_exports47 = {};
+__export(server_ts_exports47, {
+  POST: () => POST29
 });
-var POST28;
-var init_server_ts45 = __esm({
+var POST29;
+var init_server_ts47 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/publish/_server.ts.js"() {
     "use strict";
     init_http();
     init_operations();
     init_require();
-    POST28 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST29 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -76907,18 +77528,18 @@ var init_server_ts45 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/schedule/_server.ts.js
-var server_ts_exports46 = {};
-__export(server_ts_exports46, {
-  POST: () => POST29
+var server_ts_exports48 = {};
+__export(server_ts_exports48, {
+  POST: () => POST30
 });
-var POST29;
-var init_server_ts46 = __esm({
+var POST30;
+var init_server_ts48 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/schedule/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_operations();
-    POST29 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST30 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -76932,20 +77553,20 @@ var init_server_ts46 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/share/_server.ts.js
-var server_ts_exports47 = {};
-__export(server_ts_exports47, {
+var server_ts_exports49 = {};
+__export(server_ts_exports49, {
   DELETE: () => DELETE7,
-  GET: () => GET17,
-  POST: () => POST30
+  GET: () => GET19,
+  POST: () => POST31
 });
-var GET17, POST30, DELETE7;
-var init_server_ts47 = __esm({
+var GET19, POST31, DELETE7;
+var init_server_ts49 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/share/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_require();
-    GET17 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    GET19 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -76954,7 +77575,7 @@ var init_server_ts47 = __esm({
         return handleError(err);
       }
     }, "GET");
-    POST30 = /* @__PURE__ */ __name(async ({ params, locals, request: request2 }) => {
+    POST31 = /* @__PURE__ */ __name(async ({ params, locals, request: request2 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -76977,13 +77598,13 @@ var init_server_ts47 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/drafts/_id_/variants/_server.ts.js
-var server_ts_exports48 = {};
-__export(server_ts_exports48, {
+var server_ts_exports50 = {};
+__export(server_ts_exports50, {
   DELETE: () => DELETE8,
   PUT: () => PUT3
 });
 var PUT3, DELETE8;
-var init_server_ts48 = __esm({
+var init_server_ts50 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/drafts/_id_/variants/_server.ts.js"() {
     "use strict";
     init_http();
@@ -77012,24 +77633,24 @@ var init_server_ts48 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/health/_server.ts.js
-var server_ts_exports49 = {};
-__export(server_ts_exports49, {
-  GET: () => GET18
+var server_ts_exports51 = {};
+__export(server_ts_exports51, {
+  GET: () => GET20
 });
-var GET18;
-var init_server_ts49 = __esm({
+var GET20;
+var init_server_ts51 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/health/_server.ts.js"() {
     "use strict";
     init_exports();
     init_client();
-    GET18 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET20 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         await locals.db.run(sql`SELECT 1`);
         const account = await first(locals.db.select({ id: users.id }).from(users).limit(1));
         return json({
           ok: true,
           service: "cogsend",
-          version: "1.34.2",
+          version: "1.35.0",
           time: (/* @__PURE__ */ new Date()).toISOString(),
           account: { created: Boolean(account) }
         });
@@ -77045,18 +77666,18 @@ var init_server_ts49 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/insights/_server.ts.js
-var server_ts_exports50 = {};
-__export(server_ts_exports50, {
-  GET: () => GET19
+var server_ts_exports52 = {};
+__export(server_ts_exports52, {
+  GET: () => GET21
 });
-var GET19;
-var init_server_ts50 = __esm({
+var GET21;
+var init_server_ts52 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/insights/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_require();
-    GET19 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
+    GET21 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -77072,18 +77693,18 @@ var init_server_ts50 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/internal/publish/_server.ts.js
-var server_ts_exports51 = {};
-__export(server_ts_exports51, {
-  POST: () => POST31
+var server_ts_exports53 = {};
+__export(server_ts_exports53, {
+  POST: () => POST32
 });
-var POST31;
-var init_server_ts51 = __esm({
+var POST32;
+var init_server_ts53 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/internal/publish/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_scheduler();
-    POST31 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST32 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         assertScheduler(request2, locals.env);
         const body = await request2.json().catch(() => null);
@@ -77101,18 +77722,18 @@ var init_server_ts51 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/internal/tick/_server.ts.js
-var server_ts_exports52 = {};
-__export(server_ts_exports52, {
-  POST: () => POST32
+var server_ts_exports54 = {};
+__export(server_ts_exports54, {
+  POST: () => POST33
 });
-var POST32;
-var init_server_ts52 = __esm({
+var POST33;
+var init_server_ts54 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/internal/tick/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_scheduler();
-    POST32 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST33 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         await assertSchedulerOrTickToken(request2, locals.env, locals.db);
         const task = runSchedulerTick(locals.db, locals.env, {
@@ -77131,11 +77752,11 @@ var init_server_ts52 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/key/_server.ts.js
-var server_ts_exports53 = {};
-__export(server_ts_exports53, {
+var server_ts_exports55 = {};
+__export(server_ts_exports55, {
   DELETE: () => DELETE9,
-  GET: () => GET20,
-  POST: () => POST33
+  GET: () => GET22,
+  POST: () => POST34
 });
 function metadataOf(active) {
   if (!active) return null;
@@ -77146,8 +77767,8 @@ function metadataOf(active) {
     scopes: parseApiScopes(Array.isArray(active.scopes) ? JSON.stringify(active.scopes) : active.scopes)
   };
 }
-var GET20, POST33, DELETE9;
-var init_server_ts53 = __esm({
+var GET22, POST34, DELETE9;
+var init_server_ts55 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/key/_server.ts.js"() {
     "use strict";
     init_tick_token();
@@ -77155,7 +77776,7 @@ var init_server_ts53 = __esm({
     init_http();
     init_require();
     __name(metadataOf, "metadataOf");
-    GET20 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET22 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         const active = await getActiveApiKey(locals.db, user.id);
@@ -77164,7 +77785,7 @@ var init_server_ts53 = __esm({
         return handleError(err);
       }
     }, "GET");
-    POST33 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST34 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireSession(locals.user, locals.authMethod);
         let text3 = "";
@@ -77217,12 +77838,12 @@ var init_server_ts53 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/link-preview/_server.ts.js
-var server_ts_exports54 = {};
-__export(server_ts_exports54, {
-  GET: () => GET21
+var server_ts_exports56 = {};
+__export(server_ts_exports56, {
+  GET: () => GET23
 });
-var GET21;
-var init_server_ts54 = __esm({
+var GET23;
+var init_server_ts56 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/link-preview/_server.ts.js"() {
     "use strict";
     init_links();
@@ -77231,7 +77852,7 @@ var init_server_ts54 = __esm({
     init_x_post_preview();
     init_timed_fetch();
     init_require();
-    GET21 = /* @__PURE__ */ __name(async ({ url: url4, locals }) => {
+    GET23 = /* @__PURE__ */ __name(async ({ url: url4, locals }) => {
       try {
         requireUser(locals.user);
         requireScope(locals, "write");
@@ -77263,11 +77884,11 @@ var init_server_ts54 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/mcp/_server.ts.js
-var server_ts_exports55 = {};
-__export(server_ts_exports55, {
+var server_ts_exports57 = {};
+__export(server_ts_exports57, {
   DELETE: () => DELETE10,
-  GET: () => GET22,
-  POST: () => POST34
+  GET: () => GET24,
+  POST: () => POST35
 });
 function declares2019Dialect($schema) {
   return typeof $schema === "string" && DRAFT_2019_09_URIS.has($schema.replace(/#$/, ""));
@@ -82169,8 +82790,8 @@ function createServer(event) {
   }).strict(), (input, ctx, uid) => getInsights(ctx, uid, input, event.locals.user?.timezone));
   return server2;
 }
-var __create, __defProp3, __getOwnPropDesc, __getOwnPropNames2, __getProtoOf, __hasOwnProp, __commonJSMin, __exportAll2, __copyProps, __toESM, DRAFT_2020_12_URIS, DRAFT_2019_09_URIS, DRAFT_07_URIS, DRAFT_06_URIS, ZodIssueCode, ZodFirstPartyTypeKind, SUPPORTED_PROTOCOL_VERSIONS, RELATED_TASK_META_KEY, PROTOCOL_VERSION_META_KEY, CLIENT_INFO_META_KEY, SERVER_INFO_META_KEY, CLIENT_CAPABILITIES_META_KEY, SUBSCRIPTION_ID_META_KEY, LOG_LEVEL_META_KEY, JSONValueSchema, JSONObjectSchema, JSONArraySchema, ProgressTokenSchema, CursorSchema, TaskMetadataSchema, RelatedTaskMetadataSchema, RequestMetaSchema, BaseRequestParamsSchema, TaskAugmentedRequestParamsSchema, RequestSchema, NotificationsParamsSchema, NotificationSchema, ResultMetaObjectSchema, ResultSchema, RequestIdSchema, JSONRPCRequestSchema, JSONRPCNotificationSchema, JSONRPCResultResponseSchema, JSONRPCErrorResponseSchema, JSONRPCMessageSchema, JSONRPCResponseSchema, EmptyResultSchema, CancelledNotificationParamsSchema, CancelledNotificationSchema, IconSchema, IconsSchema, BaseMetadataSchema, ImplementationSchema, FormElicitationCapabilitySchema, ElicitationCapabilitySchema, ClientTasksCapabilitySchema, ServerTasksCapabilitySchema, ClientCapabilitiesSchema, InitializeRequestParamsSchema, InitializeRequestSchema, ServerCapabilitiesSchema, InitializeResultSchema, InitializedNotificationSchema, DiscoverRequestSchema, DiscoverResultSchema, PingRequestSchema, ProgressSchema, ProgressNotificationParamsSchema, ProgressNotificationSchema, PaginatedRequestParamsSchema, PaginatedRequestSchema, PaginatedResultSchema, ResourceContentsSchema, TextResourceContentsSchema, Base64Schema, BlobResourceContentsSchema, RoleSchema, AnnotationsSchema, ResourceSchema, ResourceTemplateSchema, ListResourcesRequestSchema, ListResourcesResultSchema, ListResourceTemplatesRequestSchema, ListResourceTemplatesResultSchema, ResourceRequestParamsSchema, ReadResourceRequestParamsSchema, ReadResourceRequestSchema, ReadResourceResultSchema, ResourceListChangedNotificationSchema, SubscribeRequestParamsSchema, SubscribeRequestSchema, UnsubscribeRequestParamsSchema, UnsubscribeRequestSchema, SubscriptionFilterSchema, SubscriptionsListenRequestParamsSchema, SubscriptionsListenRequestSchema, SubscriptionsAcknowledgedNotificationParamsSchema, SubscriptionsAcknowledgedNotificationSchema, SubscriptionsListenResultMetaSchema, SubscriptionsListenResultSchema, ResourceUpdatedNotificationParamsSchema, ResourceUpdatedNotificationSchema, PromptArgumentSchema, PromptSchema, ListPromptsRequestSchema, ListPromptsResultSchema, GetPromptRequestParamsSchema, GetPromptRequestSchema, TextContentSchema, ImageContentSchema, AudioContentSchema, ToolUseContentSchema, EmbeddedResourceSchema, ResourceLinkSchema, ContentBlockSchema, PromptMessageSchema, GetPromptResultSchema, PromptListChangedNotificationSchema, ToolAnnotationsSchema, ToolExecutionSchema, ToolSchema, ListToolsRequestSchema, ListToolsResultSchema, CallToolResultSchema, CompatibilityCallToolResultSchema, CallToolRequestParamsSchema, CallToolRequestSchema, ToolListChangedNotificationSchema, ListChangedOptionsBaseSchema, LoggingLevelSchema, SetLevelRequestParamsSchema, SetLevelRequestSchema, LoggingMessageNotificationParamsSchema, LoggingMessageNotificationSchema, ModelHintSchema, ModelPreferencesSchema, ToolChoiceSchema, ToolResultContentSchema, SamplingContentSchema, SamplingMessageContentBlockSchema, SamplingMessageSchema, CreateMessageRequestParamsSchema, CreateMessageRequestSchema, CreateMessageResultSchema, CreateMessageResultWithToolsSchema, BooleanSchemaSchema, StringSchemaSchema, NumberSchemaSchema, UntitledSingleSelectEnumSchemaSchema, TitledSingleSelectEnumSchemaSchema, LegacyTitledEnumSchemaSchema, SingleSelectEnumSchemaSchema, UntitledMultiSelectEnumSchemaSchema, TitledMultiSelectEnumSchemaSchema, MultiSelectEnumSchemaSchema, EnumSchemaSchema, PrimitiveSchemaDefinitionSchema, ElicitRequestFormParamsSchema, ElicitRequestURLParamsSchema, ElicitRequestParamsSchema, ElicitRequestSchema, ElicitationCompleteNotificationParamsSchema, ElicitationCompleteNotificationSchema, ElicitResultSchema, ResourceTemplateReferenceSchema, PromptReferenceSchema, CompleteRequestParamsSchema, CompleteRequestSchema, CompleteResultSchema, RootSchema, ListRootsRequestSchema, ListRootsResultSchema, RootsListChangedNotificationSchema, TaskCreationParamsSchema, TaskStatusSchema, TaskSchema, CreateTaskResultSchema, TaskStatusNotificationParamsSchema, TaskStatusNotificationSchema, GetTaskRequestSchema, GetTaskResultSchema, GetTaskPayloadRequestSchema, GetTaskPayloadResultSchema, ListTasksRequestSchema, ListTasksResultSchema, CancelTaskRequestSchema, CancelTaskResultSchema, ClientRequestSchema, ClientNotificationSchema, ClientResultSchema, ServerRequestSchema, ServerNotificationSchema, ServerResultSchema, SafeUrlSchema, OAuthProtectedResourceMetadataSchema, OAuthMetadataSchema, OpenIdProviderMetadataSchema, OpenIdProviderDiscoveryMetadataSchema, OAuthTokensSchema, IdJagTokenExchangeResponseSchema, OAuthErrorResponseSchema, OptionalSafeUrlSchema, OAuthClientMetadataSchema, OAuthClientInformationSchema, OAuthClientInformationFullSchema, OAuthClientRegistrationErrorSchema, OAuthTokenRevocationRequestSchema, BRANDS, OAuthErrorCode, OAuthError, SdkErrorCode, SdkError, SdkHttpError, REQUIRED_CLIENT_CAPABILITIES_BY_METHOD, FIRST_MODERN_PROTOCOL_VERSION, SUPPORTED_MODERN_PROTOCOL_VERSIONS, TOOL_RESULT_FOREIGN_FAMILY_KEYS, memo$1, REF_REWRITE_DATA_POSITION_KEYS, REF_REWRITE_NAME_MAP_KEYS, requestMethodKeys$1, notificationMethodKeys$1, resultMethodKeys, maps$1, NOT_IN_ERA$1, rev2025Codec, memo2, CACHEABLE_RESULT_METHODS, RESULT_CACHE_HINT_FALLBACK, ProtocolErrorCode, ProtocolError, ResourceNotFoundError, UrlElicitationRequiredError, UnsupportedProtocolVersionError, MissingRequiredClientCapabilityError, DEFAULT_CACHE_TTL_MS, DEFAULT_CACHE_SCOPE, EXTENDED_RESULT_TYPE_METHODS, INPUT_REQUEST_METHODS_2026, maps, requestMethodKeys, notificationMethodKeys, NOT_IN_ERA, REQUIRED_ENVELOPE_KEYS, rev2026Codec, wireResultSchemasMemo, MODERN_WIRE_REVISION, ALL_CODECS, schemas_exports, isJSONRPCRequest, isJSONRPCNotification, isJSONRPCResultResponse, isJSONRPCErrorResponse, isInputRequiredResult, isInitializeRequest, MCP_PARAM_HEADER_PREFIX, X_MCP_HEADER_KEY, RFC9110_TOKEN, PERMITTED_X_MCP_HEADER_TYPES, NON_REACHABLE_SUBSCHEMA_KEYWORDS, OBJECT_VALUED_SUBSCHEMA_KEYWORDS, BASE64_SENTINEL_PREFIX, BASE64_SENTINEL_SUFFIX, BASE64_CANONICAL, CANONICAL_DECIMAL, HEADER_MISMATCH_ERROR_CODE, LADDER_ERROR_HTTP_STATUS, MCP_NAME_HEADER_SOURCE, warnedZodFallback, JSON_SCHEMA_CONVERSION_TARGET, LOCAL_DEFINITION_REF, DATETIME_FRACTION_DIGITS, ANNOTATION_ONLY_JSON_SCHEMA_KEYWORDS, ROOT_KEYS, PROPERTY_KEYS_BY_TYPE, SUPPORTED_STRING_FORMATS, SPEC_SCHEMA_KEYS, authSchemas, _specTypeSchemas, _isSpecType, RESERVED_ENVELOPE_META_KEYS, RETRY_PARAMS_KEYS, NO_REQUEST_STATE, writeNegotiatedProtocolVersion, Protocol, import_content_type, TOOL_NAME_REGEX, schemaArrayKeyword, schemaMapKeyword, ignoredKeyword, initialBaseURI, DATE, DAYS, TIME, HOSTNAME, URIREF, URITEMPLATE, URL_, UUID, JSON_POINTER, JSON_POINTER_URI_FRAGMENT, RELATIVE_JSON_POINTER, EMAIL, IPV4, IPV6, DURATION, format, DATE_TIME_SEPARATOR, NOT_URI_FRAGMENT, URI_PATTERN, Z_ANCHOR, Validator, CfWorkerJsonSchemaValidator, COMPLETABLE_SYMBOL, MAX_TIMER_DELAY_MS, readClassification, PerRequestHTTPServerTransport, DEFAULT_LEGACY_SHIM_MAX_ROUNDS, DEFAULT_LEGACY_SHIM_ROUND_TIMEOUT_MS, LegacyInputRequiredShim, INPUT_REQUIRED_CAPABLE_METHODS, writeClientIdentity, installDiscoverHandler, readServerIdentity, Server, McpServer, EMPTY_OBJECT_JSON_SCHEMA, EMPTY_COMPLETION_RESULT, InMemoryServerEventBus, DEFAULT_MAX_REQUEST_BODY_SIZE, MAX_BATCH_SIZE, WebStandardStreamableHTTPServerTransport, id, boundedLimit, platform, runAt, connectionIds, draftFields, variantOptions, annotations, dateTime, validationCheck, validationIssue, connectionSchema, connectionSummarySchema, variantSchema, mediaSchema, targetSchema, draftSchema, queueDraftSchema, queueTargetSchema, libraryItemSchema, shareSchema, mcpOutputSchemas, eventByRequest, handler, POST34, GET22, DELETE10;
-var init_server_ts55 = __esm({
+var __create, __defProp3, __getOwnPropDesc, __getOwnPropNames2, __getProtoOf, __hasOwnProp, __commonJSMin, __exportAll2, __copyProps, __toESM, DRAFT_2020_12_URIS, DRAFT_2019_09_URIS, DRAFT_07_URIS, DRAFT_06_URIS, ZodIssueCode, ZodFirstPartyTypeKind, SUPPORTED_PROTOCOL_VERSIONS, RELATED_TASK_META_KEY, PROTOCOL_VERSION_META_KEY, CLIENT_INFO_META_KEY, SERVER_INFO_META_KEY, CLIENT_CAPABILITIES_META_KEY, SUBSCRIPTION_ID_META_KEY, LOG_LEVEL_META_KEY, JSONValueSchema, JSONObjectSchema, JSONArraySchema, ProgressTokenSchema, CursorSchema, TaskMetadataSchema, RelatedTaskMetadataSchema, RequestMetaSchema, BaseRequestParamsSchema, TaskAugmentedRequestParamsSchema, RequestSchema, NotificationsParamsSchema, NotificationSchema, ResultMetaObjectSchema, ResultSchema, RequestIdSchema, JSONRPCRequestSchema, JSONRPCNotificationSchema, JSONRPCResultResponseSchema, JSONRPCErrorResponseSchema, JSONRPCMessageSchema, JSONRPCResponseSchema, EmptyResultSchema, CancelledNotificationParamsSchema, CancelledNotificationSchema, IconSchema, IconsSchema, BaseMetadataSchema, ImplementationSchema, FormElicitationCapabilitySchema, ElicitationCapabilitySchema, ClientTasksCapabilitySchema, ServerTasksCapabilitySchema, ClientCapabilitiesSchema, InitializeRequestParamsSchema, InitializeRequestSchema, ServerCapabilitiesSchema, InitializeResultSchema, InitializedNotificationSchema, DiscoverRequestSchema, DiscoverResultSchema, PingRequestSchema, ProgressSchema, ProgressNotificationParamsSchema, ProgressNotificationSchema, PaginatedRequestParamsSchema, PaginatedRequestSchema, PaginatedResultSchema, ResourceContentsSchema, TextResourceContentsSchema, Base64Schema, BlobResourceContentsSchema, RoleSchema, AnnotationsSchema, ResourceSchema, ResourceTemplateSchema, ListResourcesRequestSchema, ListResourcesResultSchema, ListResourceTemplatesRequestSchema, ListResourceTemplatesResultSchema, ResourceRequestParamsSchema, ReadResourceRequestParamsSchema, ReadResourceRequestSchema, ReadResourceResultSchema, ResourceListChangedNotificationSchema, SubscribeRequestParamsSchema, SubscribeRequestSchema, UnsubscribeRequestParamsSchema, UnsubscribeRequestSchema, SubscriptionFilterSchema, SubscriptionsListenRequestParamsSchema, SubscriptionsListenRequestSchema, SubscriptionsAcknowledgedNotificationParamsSchema, SubscriptionsAcknowledgedNotificationSchema, SubscriptionsListenResultMetaSchema, SubscriptionsListenResultSchema, ResourceUpdatedNotificationParamsSchema, ResourceUpdatedNotificationSchema, PromptArgumentSchema, PromptSchema, ListPromptsRequestSchema, ListPromptsResultSchema, GetPromptRequestParamsSchema, GetPromptRequestSchema, TextContentSchema, ImageContentSchema, AudioContentSchema, ToolUseContentSchema, EmbeddedResourceSchema, ResourceLinkSchema, ContentBlockSchema, PromptMessageSchema, GetPromptResultSchema, PromptListChangedNotificationSchema, ToolAnnotationsSchema, ToolExecutionSchema, ToolSchema, ListToolsRequestSchema, ListToolsResultSchema, CallToolResultSchema, CompatibilityCallToolResultSchema, CallToolRequestParamsSchema, CallToolRequestSchema, ToolListChangedNotificationSchema, ListChangedOptionsBaseSchema, LoggingLevelSchema, SetLevelRequestParamsSchema, SetLevelRequestSchema, LoggingMessageNotificationParamsSchema, LoggingMessageNotificationSchema, ModelHintSchema, ModelPreferencesSchema, ToolChoiceSchema, ToolResultContentSchema, SamplingContentSchema, SamplingMessageContentBlockSchema, SamplingMessageSchema, CreateMessageRequestParamsSchema, CreateMessageRequestSchema, CreateMessageResultSchema, CreateMessageResultWithToolsSchema, BooleanSchemaSchema, StringSchemaSchema, NumberSchemaSchema, UntitledSingleSelectEnumSchemaSchema, TitledSingleSelectEnumSchemaSchema, LegacyTitledEnumSchemaSchema, SingleSelectEnumSchemaSchema, UntitledMultiSelectEnumSchemaSchema, TitledMultiSelectEnumSchemaSchema, MultiSelectEnumSchemaSchema, EnumSchemaSchema, PrimitiveSchemaDefinitionSchema, ElicitRequestFormParamsSchema, ElicitRequestURLParamsSchema, ElicitRequestParamsSchema, ElicitRequestSchema, ElicitationCompleteNotificationParamsSchema, ElicitationCompleteNotificationSchema, ElicitResultSchema, ResourceTemplateReferenceSchema, PromptReferenceSchema, CompleteRequestParamsSchema, CompleteRequestSchema, CompleteResultSchema, RootSchema, ListRootsRequestSchema, ListRootsResultSchema, RootsListChangedNotificationSchema, TaskCreationParamsSchema, TaskStatusSchema, TaskSchema, CreateTaskResultSchema, TaskStatusNotificationParamsSchema, TaskStatusNotificationSchema, GetTaskRequestSchema, GetTaskResultSchema, GetTaskPayloadRequestSchema, GetTaskPayloadResultSchema, ListTasksRequestSchema, ListTasksResultSchema, CancelTaskRequestSchema, CancelTaskResultSchema, ClientRequestSchema, ClientNotificationSchema, ClientResultSchema, ServerRequestSchema, ServerNotificationSchema, ServerResultSchema, SafeUrlSchema, OAuthProtectedResourceMetadataSchema, OAuthMetadataSchema, OpenIdProviderMetadataSchema, OpenIdProviderDiscoveryMetadataSchema, OAuthTokensSchema, IdJagTokenExchangeResponseSchema, OAuthErrorResponseSchema, OptionalSafeUrlSchema, OAuthClientMetadataSchema, OAuthClientInformationSchema, OAuthClientInformationFullSchema, OAuthClientRegistrationErrorSchema, OAuthTokenRevocationRequestSchema, BRANDS, OAuthErrorCode, OAuthError, SdkErrorCode, SdkError, SdkHttpError, REQUIRED_CLIENT_CAPABILITIES_BY_METHOD, FIRST_MODERN_PROTOCOL_VERSION, SUPPORTED_MODERN_PROTOCOL_VERSIONS, TOOL_RESULT_FOREIGN_FAMILY_KEYS, memo$1, REF_REWRITE_DATA_POSITION_KEYS, REF_REWRITE_NAME_MAP_KEYS, requestMethodKeys$1, notificationMethodKeys$1, resultMethodKeys, maps$1, NOT_IN_ERA$1, rev2025Codec, memo2, CACHEABLE_RESULT_METHODS, RESULT_CACHE_HINT_FALLBACK, ProtocolErrorCode, ProtocolError, ResourceNotFoundError, UrlElicitationRequiredError, UnsupportedProtocolVersionError, MissingRequiredClientCapabilityError, DEFAULT_CACHE_TTL_MS, DEFAULT_CACHE_SCOPE, EXTENDED_RESULT_TYPE_METHODS, INPUT_REQUEST_METHODS_2026, maps, requestMethodKeys, notificationMethodKeys, NOT_IN_ERA, REQUIRED_ENVELOPE_KEYS, rev2026Codec, wireResultSchemasMemo, MODERN_WIRE_REVISION, ALL_CODECS, schemas_exports, isJSONRPCRequest, isJSONRPCNotification, isJSONRPCResultResponse, isJSONRPCErrorResponse, isInputRequiredResult, isInitializeRequest, MCP_PARAM_HEADER_PREFIX, X_MCP_HEADER_KEY, RFC9110_TOKEN, PERMITTED_X_MCP_HEADER_TYPES, NON_REACHABLE_SUBSCHEMA_KEYWORDS, OBJECT_VALUED_SUBSCHEMA_KEYWORDS, BASE64_SENTINEL_PREFIX, BASE64_SENTINEL_SUFFIX, BASE64_CANONICAL, CANONICAL_DECIMAL, HEADER_MISMATCH_ERROR_CODE, LADDER_ERROR_HTTP_STATUS, MCP_NAME_HEADER_SOURCE, warnedZodFallback, JSON_SCHEMA_CONVERSION_TARGET, LOCAL_DEFINITION_REF, DATETIME_FRACTION_DIGITS, ANNOTATION_ONLY_JSON_SCHEMA_KEYWORDS, ROOT_KEYS, PROPERTY_KEYS_BY_TYPE, SUPPORTED_STRING_FORMATS, SPEC_SCHEMA_KEYS, authSchemas, _specTypeSchemas, _isSpecType, RESERVED_ENVELOPE_META_KEYS, RETRY_PARAMS_KEYS, NO_REQUEST_STATE, writeNegotiatedProtocolVersion, Protocol, import_content_type, TOOL_NAME_REGEX, schemaArrayKeyword, schemaMapKeyword, ignoredKeyword, initialBaseURI, DATE, DAYS, TIME, HOSTNAME, URIREF, URITEMPLATE, URL_, UUID, JSON_POINTER, JSON_POINTER_URI_FRAGMENT, RELATIVE_JSON_POINTER, EMAIL, IPV4, IPV6, DURATION, format, DATE_TIME_SEPARATOR, NOT_URI_FRAGMENT, URI_PATTERN, Z_ANCHOR, Validator, CfWorkerJsonSchemaValidator, COMPLETABLE_SYMBOL, MAX_TIMER_DELAY_MS, readClassification, PerRequestHTTPServerTransport, DEFAULT_LEGACY_SHIM_MAX_ROUNDS, DEFAULT_LEGACY_SHIM_ROUND_TIMEOUT_MS, LegacyInputRequiredShim, INPUT_REQUIRED_CAPABLE_METHODS, writeClientIdentity, installDiscoverHandler, readServerIdentity, Server, McpServer, EMPTY_OBJECT_JSON_SCHEMA, EMPTY_COMPLETION_RESULT, InMemoryServerEventBus, DEFAULT_MAX_REQUEST_BODY_SIZE, MAX_BATCH_SIZE, WebStandardStreamableHTTPServerTransport, id, boundedLimit, platform, runAt, connectionIds, draftFields, variantOptions, annotations, dateTime, validationCheck, validationIssue, connectionSchema, connectionSummarySchema, variantSchema, mediaSchema, targetSchema, draftSchema, queueDraftSchema, queueTargetSchema, libraryItemSchema, shareSchema, mcpOutputSchemas, eventByRequest, handler, POST35, GET24, DELETE10;
+var init_server_ts57 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/mcp/_server.ts.js"() {
     "use strict";
     init_human_error();
@@ -87953,7 +88574,7 @@ data:
       legacy: "reject",
       responseMode: "json"
     });
-    POST34 = /* @__PURE__ */ __name(async (event) => {
+    POST35 = /* @__PURE__ */ __name(async (event) => {
       const parsedBody = isJsonContentType(event.request.headers.get("content-type")) ? await event.request.json().catch(() => void 0) : void 0;
       if (parsedBody && typeof parsedBody === "object" && "method" in parsedBody && parsedBody.method === "subscriptions/listen") {
         const requestId = "id" in parsedBody ? parsedBody.id : void 0;
@@ -87975,7 +88596,7 @@ data:
         eventByRequest.delete(event.request);
       }
     }, "POST");
-    GET22 = /* @__PURE__ */ __name(async () => new Response("Method not allowed", {
+    GET24 = /* @__PURE__ */ __name(async () => new Response("Method not allowed", {
       status: 405,
       headers: { Allow: "POST" }
     }), "GET");
@@ -87987,19 +88608,19 @@ data:
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/media/_server.ts.js
-var server_ts_exports56 = {};
-__export(server_ts_exports56, {
-  GET: () => GET23
+var server_ts_exports58 = {};
+__export(server_ts_exports58, {
+  GET: () => GET25
 });
-var GET23;
-var init_server_ts56 = __esm({
+var GET25;
+var init_server_ts58 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/media/_server.ts.js"() {
     "use strict";
     init_operations();
     init_http();
     init_post_list();
     init_require();
-    GET23 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
+    GET25 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -88016,19 +88637,19 @@ var init_server_ts56 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/media/public/_key_/_server.ts.js
-var server_ts_exports57 = {};
-__export(server_ts_exports57, {
-  GET: () => GET24
+var server_ts_exports59 = {};
+__export(server_ts_exports59, {
+  GET: () => GET26
 });
-var GET24;
-var init_server_ts57 = __esm({
+var GET26;
+var init_server_ts59 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/media/public/_key_/_server.ts.js"() {
     "use strict";
     init_client();
     init_http();
     init_media();
     init_public_media();
-    GET24 = /* @__PURE__ */ __name(async ({ params, url: url4, locals, request: request2 }) => {
+    GET26 = /* @__PURE__ */ __name(async ({ params, url: url4, locals, request: request2 }) => {
       try {
         const key = assertSafeStorageKey(params.key);
         const exp = Number(url4.searchParams.get("exp"));
@@ -88059,19 +88680,19 @@ var init_server_ts57 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/media/_key_/_server.ts.js
-var server_ts_exports58 = {};
-__export(server_ts_exports58, {
-  GET: () => GET25
+var server_ts_exports60 = {};
+__export(server_ts_exports60, {
+  GET: () => GET27
 });
-var GET25;
-var init_server_ts58 = __esm({
+var GET27;
+var init_server_ts60 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/media/_key_/_server.ts.js"() {
     "use strict";
     init_client();
     init_http();
     init_media();
     init_require();
-    GET25 = /* @__PURE__ */ __name(async ({ params, locals, request: request2, url: url4 }) => {
+    GET27 = /* @__PURE__ */ __name(async ({ params, locals, request: request2, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -88105,25 +88726,26 @@ var init_server_ts58 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/queue/_server.ts.js
-var server_ts_exports59 = {};
-__export(server_ts_exports59, {
-  GET: () => GET26
+var server_ts_exports61 = {};
+__export(server_ts_exports61, {
+  GET: () => GET28
 });
-var GET26;
-var init_server_ts59 = __esm({
+var GET28;
+var init_server_ts61 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/queue/_server.ts.js"() {
     "use strict";
     init_http();
     init_post_list();
     init_require();
-    GET26 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
+    GET28 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
         const limit = parseListLimit(url4?.searchParams.get("limit"), 100, 500);
-        return ok(await loadQueueList(locals.db, user.id, limit, {
+        return ok(await loadQueueList(locals.db, locals.env, user.id, limit, {
           before: parseQueueCursor(url4?.searchParams.get("before")),
-          q: parseListSearch(url4?.searchParams.get("q"))
+          q: parseListSearch(url4?.searchParams.get("q")),
+          schedule: locals.waitUntil
         }));
       } catch (err) {
         return handleError(err);
@@ -88155,7 +88777,7 @@ function isFresh(cache2, now) {
   return age < (cache2.latest ? OK_TTL_MS : FAIL_TTL_MS);
 }
 async function checkForRelease(db, options2 = {}) {
-  const current = options2.current ?? "1.34.2";
+  const current = options2.current ?? "1.35.0";
   const now = options2.now ?? /* @__PURE__ */ new Date();
   const cached3 = parseCache(await readAppSetting(db, CACHE_KEY));
   const prereleases = await readOfferPrereleases(db);
@@ -88253,18 +88875,18 @@ var init_release = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/release/_server.ts.js
-var server_ts_exports60 = {};
-__export(server_ts_exports60, {
-  GET: () => GET27
+var server_ts_exports62 = {};
+__export(server_ts_exports62, {
+  GET: () => GET29
 });
-var GET27;
-var init_server_ts60 = __esm({
+var GET29;
+var init_server_ts62 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/release/_server.ts.js"() {
     "use strict";
     init_http();
     init_release();
     init_require();
-    GET27 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
+    GET29 = /* @__PURE__ */ __name(async ({ locals, url: url4 }) => {
       try {
         requireUser(locals.user);
         requireScope(locals, "read");
@@ -88278,12 +88900,12 @@ var init_server_ts60 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/scheduler/health/_server.ts.js
-var server_ts_exports61 = {};
-__export(server_ts_exports61, {
-  GET: () => GET28
+var server_ts_exports63 = {};
+__export(server_ts_exports63, {
+  GET: () => GET30
 });
-var GET28;
-var init_server_ts61 = __esm({
+var GET30;
+var init_server_ts63 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/scheduler/health/_server.ts.js"() {
     "use strict";
     init_app_settings();
@@ -88291,7 +88913,7 @@ var init_server_ts61 = __esm({
     init_http();
     init_require();
     init_scheduler();
-    GET28 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET30 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireUser(locals.user);
         requireScope(locals, "read");
@@ -88315,18 +88937,18 @@ var init_server_ts61 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/scheduler/test/_server.ts.js
-var server_ts_exports62 = {};
-__export(server_ts_exports62, {
-  POST: () => POST35
+var server_ts_exports64 = {};
+__export(server_ts_exports64, {
+  POST: () => POST36
 });
-var POST35;
-var init_server_ts62 = __esm({
+var POST36;
+var init_server_ts64 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/scheduler/test/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_scheduler();
-    POST35 = /* @__PURE__ */ __name(async ({ locals }) => {
+    POST36 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireUser(locals.user);
         requireScope(locals, "write");
@@ -88348,20 +88970,20 @@ var init_server_ts62 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/scheduler/tick-token/_server.ts.js
-var server_ts_exports63 = {};
-__export(server_ts_exports63, {
+var server_ts_exports65 = {};
+__export(server_ts_exports65, {
   DELETE: () => DELETE11,
-  GET: () => GET29,
-  POST: () => POST36
+  GET: () => GET31,
+  POST: () => POST37
 });
-var GET29, POST36, DELETE11;
-var init_server_ts63 = __esm({
+var GET31, POST37, DELETE11;
+var init_server_ts65 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/scheduler/tick-token/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_tick_token();
-    GET29 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET31 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const status = await readTickToken(locals.db);
@@ -88370,7 +88992,7 @@ var init_server_ts63 = __esm({
         return handleError(err);
       }
     }, "GET");
-    POST36 = /* @__PURE__ */ __name(async ({ locals }) => {
+    POST37 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const { token, prefix, createdAt } = await rotateTickToken(locals.db);
@@ -88425,9 +89047,9 @@ var init_instance_name = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/settings/_server.ts.js
-var server_ts_exports64 = {};
-__export(server_ts_exports64, {
-  GET: () => GET30,
+var server_ts_exports66 = {};
+__export(server_ts_exports66, {
+  GET: () => GET32,
   PATCH: () => PATCH5
 });
 function normalizeDisplayName(input) {
@@ -88447,8 +89069,8 @@ function normalizeDisplayName(input) {
     name
   };
 }
-var GET30, SETTINGS_KEYS, PATCH5;
-var init_server_ts64 = __esm({
+var GET32, SETTINGS_KEYS, PATCH5;
+var init_server_ts66 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/settings/_server.ts.js"() {
     "use strict";
     init_client();
@@ -88459,7 +89081,7 @@ var init_server_ts64 = __esm({
     init_require();
     init_app_settings();
     init_release();
-    GET30 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET32 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "read");
@@ -88528,8 +89150,8 @@ var init_server_ts64 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/settings/platform-apps/_platform_/_server.ts.js
-var server_ts_exports65 = {};
-__export(server_ts_exports65, {
+var server_ts_exports67 = {};
+__export(server_ts_exports67, {
   DELETE: () => DELETE12,
   PUT: () => PUT4
 });
@@ -88539,7 +89161,9 @@ async function statusFor(locals, id2) {
     platform: id2,
     configured: status.configured,
     secrets: status.secrets,
+    envSecrets: status.envSecrets,
     sources: status.sources,
+    storedPairs: status.storedPairs,
     savedClientIds: status.savedClientIds
   };
 }
@@ -88547,7 +89171,7 @@ function platformFrom(param) {
   return param && isOAuthPlatform(param) ? param : null;
 }
 var PUT4, DELETE12;
-var init_server_ts65 = __esm({
+var init_server_ts67 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/settings/platform-apps/_platform_/_server.ts.js"() {
     "use strict";
     init_platform_setup();
@@ -88562,9 +89186,9 @@ var init_server_ts65 = __esm({
         requireSession(locals.user, locals.authMethod);
         const id2 = platformFrom(params.platform);
         if (!id2) return fail("Unknown platform", 404);
-        if (configuredByEnv(locals.env, id2)) return fail(`${platformName(id2)} is already set up with Worker secrets`, 409);
         const body = await request2.json().catch(() => null);
         if (!body || typeof body !== "object") return fail("Invalid JSON body", 400);
+        if (configuredByEnv(locals.env, id2) && writesRequired(id2, body)) return fail(`${platformName(id2)} is already set up with Worker secrets`, 409);
         try {
           await savePlatformCredentials(locals.db, locals.env, id2, body);
         } catch (err) {
@@ -88576,12 +89200,14 @@ var init_server_ts65 = __esm({
         return handleError(err);
       }
     }, "PUT");
-    DELETE12 = /* @__PURE__ */ __name(async ({ locals, params }) => {
+    DELETE12 = /* @__PURE__ */ __name(async ({ locals, params, request: request2 }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const id2 = platformFrom(params.platform);
         if (!id2) return fail("Unknown platform", 404);
-        await deletePlatformCredentials(locals.db, id2);
+        const body = await request2.json().catch(() => null);
+        const names = body && typeof body === "object" && Array.isArray(body.names) ? body.names.filter((name) => typeof name === "string") : void 0;
+        await deletePlatformCredentials(locals.db, locals.env, id2, names);
         return ok(await statusFor(locals, id2));
       } catch (err) {
         return handleError(err);
@@ -88591,12 +89217,12 @@ var init_server_ts65 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/targets/bulk/_server.ts.js
-var server_ts_exports66 = {};
-__export(server_ts_exports66, {
-  POST: () => POST37
+var server_ts_exports68 = {};
+__export(server_ts_exports68, {
+  POST: () => POST38
 });
-var POST37;
-var init_server_ts66 = __esm({
+var POST38;
+var init_server_ts68 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/targets/bulk/_server.ts.js"() {
     "use strict";
     init_client();
@@ -88606,7 +89232,7 @@ var init_server_ts66 = __esm({
     init_publish();
     init_publish_plan();
     init_require();
-    POST37 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST38 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -88923,18 +89549,18 @@ var init_server_ts66 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/targets/_id_/cancel/_server.ts.js
-var server_ts_exports67 = {};
-__export(server_ts_exports67, {
-  POST: () => POST38
+var server_ts_exports69 = {};
+__export(server_ts_exports69, {
+  POST: () => POST39
 });
-var POST38;
-var init_server_ts67 = __esm({
+var POST39;
+var init_server_ts69 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/targets/_id_/cancel/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_operations();
-    POST38 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    POST39 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -88947,18 +89573,18 @@ var init_server_ts67 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/targets/_id_/reschedule/_server.ts.js
-var server_ts_exports68 = {};
-__export(server_ts_exports68, {
-  POST: () => POST39
+var server_ts_exports70 = {};
+__export(server_ts_exports70, {
+  POST: () => POST40
 });
-var POST39;
-var init_server_ts68 = __esm({
+var POST40;
+var init_server_ts70 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/targets/_id_/reschedule/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_operations();
-    POST39 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
+    POST40 = /* @__PURE__ */ __name(async ({ params, request: request2, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -88972,18 +89598,18 @@ var init_server_ts68 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/targets/_id_/retry/_server.ts.js
-var server_ts_exports69 = {};
-__export(server_ts_exports69, {
-  POST: () => POST40
+var server_ts_exports71 = {};
+__export(server_ts_exports71, {
+  POST: () => POST41
 });
-var POST40;
-var init_server_ts69 = __esm({
+var POST41;
+var init_server_ts71 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/targets/_id_/retry/_server.ts.js"() {
     "use strict";
     init_http();
     init_require();
     init_operations();
-    POST40 = /* @__PURE__ */ __name(async ({ params, locals }) => {
+    POST41 = /* @__PURE__ */ __name(async ({ params, locals }) => {
       try {
         const user = requireUser(locals.user);
         requireScope(locals, "write");
@@ -88996,19 +89622,19 @@ var init_server_ts69 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/update/_server.ts.js
-var server_ts_exports70 = {};
-__export(server_ts_exports70, {
-  GET: () => GET31
+var server_ts_exports72 = {};
+__export(server_ts_exports72, {
+  GET: () => GET33
 });
-var GET31;
-var init_server_ts70 = __esm({
+var GET33;
+var init_server_ts72 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/update/_server.ts.js"() {
     "use strict";
     init_github_update();
     init_http();
     init_require();
     init_saved_token();
-    GET31 = /* @__PURE__ */ __name(async ({ locals }) => {
+    GET33 = /* @__PURE__ */ __name(async ({ locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const [job, previous, target, savedToken] = await Promise.all([
@@ -89022,7 +89648,7 @@ var init_server_ts70 = __esm({
         const env3 = locals.bindings;
         const install = env3?.COGSEND_INSTALL === "button" ? "button" : "other";
         return ok({
-          version: "1.34.2",
+          version: "1.35.0",
           install,
           github: install === "button" ? githubUpdateTarget(env3?.COGSEND_REPO, env3?.COGSEND_BRANCH) : null,
           target,
@@ -89047,13 +89673,13 @@ var init_server_ts70 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/update/remember/_server.ts.js
-var server_ts_exports71 = {};
-__export(server_ts_exports71, {
+var server_ts_exports73 = {};
+__export(server_ts_exports73, {
   DELETE: () => DELETE13,
-  POST: () => POST41
+  POST: () => POST42
 });
-var POST41, DELETE13;
-var init_server_ts71 = __esm({
+var POST42, DELETE13;
+var init_server_ts73 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/update/remember/_server.ts.js"() {
     "use strict";
     init_auth_gate();
@@ -89062,7 +89688,7 @@ var init_server_ts71 = __esm({
     init_rate_limit();
     init_require();
     init_saved_token();
-    POST41 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST42 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => null);
@@ -89092,12 +89718,12 @@ var init_server_ts71 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/update/unlock/_server.ts.js
-var server_ts_exports72 = {};
-__export(server_ts_exports72, {
-  POST: () => POST42
+var server_ts_exports74 = {};
+__export(server_ts_exports74, {
+  POST: () => POST43
 });
-var POST42;
-var init_server_ts72 = __esm({
+var POST43;
+var init_server_ts74 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/update/unlock/_server.ts.js"() {
     "use strict";
     init_auth_gate();
@@ -89106,7 +89732,7 @@ var init_server_ts72 = __esm({
     init_rate_limit();
     init_require();
     init_saved_token();
-    POST42 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST43 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         requireSession(locals.user, locals.authMethod);
         const body = await request2.json().catch(() => null);
@@ -89126,9 +89752,9 @@ var init_server_ts72 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/update/_step_/_server.ts.js
-var server_ts_exports73 = {};
-__export(server_ts_exports73, {
-  POST: () => POST43
+var server_ts_exports75 = {};
+__export(server_ts_exports75, {
+  POST: () => POST44
 });
 function cloudflareApi(token, { fetchImpl = fetch, budget } = {}) {
   const scrub = /* @__PURE__ */ __name((text3) => token ? text3.split(token).join("[token]") : text3, "scrub");
@@ -89233,7 +89859,7 @@ function updaterContext(event, token, overrides = {}) {
     budget: event.locals.budget,
     host: event.url.host,
     runningVersionId: env3?.CF_VERSION_METADATA?.id ?? null,
-    currentVersion: "1.34.2"
+    currentVersion: "1.35.0"
   };
 }
 async function download(ctx, url4) {
@@ -89622,8 +90248,8 @@ async function dropJob(ctx, job) {
   await ctx.store.delete(stagedKeys(job.version)).catch(() => void 0);
   await clearJob(ctx.db);
 }
-var API_BASE, CloudflareApiError, UpdateError, TAG, decodeBase64, stagedKey, stagedKeys, STEPS, POST43;
-var init_server_ts73 = __esm({
+var API_BASE, CloudflareApiError, UpdateError, TAG, decodeBase64, stagedKey, stagedKeys, STEPS, POST44;
+var init_server_ts75 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/update/_step_/_server.ts.js"() {
     "use strict";
     init_http();
@@ -89700,7 +90326,7 @@ var init_server_ts73 = __esm({
       rollback: /* @__PURE__ */ __name((ctx) => stepRollback(ctx), "rollback"),
       abort: /* @__PURE__ */ __name((ctx) => stepAbort(ctx), "abort")
     };
-    POST43 = /* @__PURE__ */ __name(async (event) => {
+    POST44 = /* @__PURE__ */ __name(async (event) => {
       try {
         requireSession(event.locals.user, event.locals.authMethod);
         const run3 = Object.hasOwn(STEPS, event.params.step) ? STEPS[event.params.step] : null;
@@ -89724,18 +90350,18 @@ var init_server_ts73 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/api/validate/_server.ts.js
-var server_ts_exports74 = {};
-__export(server_ts_exports74, {
-  POST: () => POST44
+var server_ts_exports76 = {};
+__export(server_ts_exports76, {
+  POST: () => POST45
 });
-var POST44;
-var init_server_ts74 = __esm({
+var POST45;
+var init_server_ts76 = __esm({
   ".svelte-kit/output/server/entries/endpoints/api/validate/_server.ts.js"() {
     "use strict";
     init_http();
     init_operations();
     init_require();
-    POST44 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
+    POST45 = /* @__PURE__ */ __name(async ({ request: request2, locals }) => {
       try {
         requireUser(locals.user);
         requireScope(locals, "read");
@@ -89750,19 +90376,19 @@ var init_server_ts74 = __esm({
 });
 
 // .svelte-kit/output/server/entries/endpoints/p/_token_/media/_key_/_server.ts.js
-var server_ts_exports75 = {};
-__export(server_ts_exports75, {
-  GET: () => GET32
+var server_ts_exports77 = {};
+__export(server_ts_exports77, {
+  GET: () => GET34
 });
-var SHARED_MEDIA_CACHE, GET32;
-var init_server_ts75 = __esm({
+var SHARED_MEDIA_CACHE, GET34;
+var init_server_ts77 = __esm({
   ".svelte-kit/output/server/entries/endpoints/p/_token_/media/_key_/_server.ts.js"() {
     "use strict";
     init_draft_shares();
     init_http();
     init_media();
     SHARED_MEDIA_CACHE = "private, max-age=300";
-    GET32 = /* @__PURE__ */ __name(async ({ params, locals, request: request2, url: url4 }) => {
+    GET34 = /* @__PURE__ */ __name(async ({ params, locals, request: request2, url: url4 }) => {
       try {
         const key = assertSafeStorageKey(params.key);
         const media = await resolveSharedMedia(locals.db, locals.env.APP_ENCRYPTION_KEY, params.token, key);
@@ -89834,7 +90460,7 @@ var manifest2 = (() => {
     app_path: "_app",
     assets: /* @__PURE__ */ new Set(["apple-touch-icon.png", "robots.txt"]),
     mime_types: { ".png": "image/png", ".txt": "text/plain" },
-    client: { start: "_app/immutable/entry/start.BNyF8bgk.js", app: "_app/immutable/entry/app.e6OPaK8a.js", imports: ["_app/immutable/entry/start.BNyF8bgk.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BbjEIPVM.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/app.e6OPaK8a.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
+    client: { start: "_app/immutable/entry/start.BNyF8bgk.js", app: "_app/immutable/entry/app.CoVjJ4YT.js", imports: ["_app/immutable/entry/start.BNyF8bgk.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BbjEIPVM.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/app.CoVjJ4YT.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
     nodes: [
       __memo(() => Promise.resolve().then(() => (init__(), __exports))),
       __memo(() => Promise.resolve().then(() => (init__2(), __exports2))),
@@ -90015,382 +90641,396 @@ var manifest2 = (() => {
         endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts20(), server_ts_exports20)))
       },
       {
+        id: "/api/connections/linkedin/organizations",
+        pattern: /^\/api\/connections\/linkedin\/organizations\/?$/,
+        params: [],
+        page: null,
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts21(), server_ts_exports21)))
+      },
+      {
+        id: "/api/connections/linkedin/org/callback",
+        pattern: /^\/api\/connections\/linkedin\/org\/callback\/?$/,
+        params: [],
+        page: null,
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts22(), server_ts_exports22)))
+      },
+      {
         id: "/api/connections/mastodon",
         pattern: /^\/api\/connections\/mastodon\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts21(), server_ts_exports21)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts23(), server_ts_exports23)))
       },
       {
         id: "/api/connections/mastodon/callback",
         pattern: /^\/api\/connections\/mastodon\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts22(), server_ts_exports22)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts24(), server_ts_exports24)))
       },
       {
         id: "/api/connections/telegram",
         pattern: /^\/api\/connections\/telegram\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts23(), server_ts_exports23)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts25(), server_ts_exports25)))
       },
       {
         id: "/api/connections/threads",
         pattern: /^\/api\/connections\/threads\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts24(), server_ts_exports24)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts26(), server_ts_exports26)))
       },
       {
         id: "/api/connections/threads/callback",
         pattern: /^\/api\/connections\/threads\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts25(), server_ts_exports25)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts27(), server_ts_exports27)))
       },
       {
         id: "/api/connections/x",
         pattern: /^\/api\/connections\/x\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts26(), server_ts_exports26)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts28(), server_ts_exports28)))
       },
       {
         id: "/api/connections/x/callback",
         pattern: /^\/api\/connections\/x\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts27(), server_ts_exports27)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts29(), server_ts_exports29)))
       },
       {
         id: "/api/connections/youtube",
         pattern: /^\/api\/connections\/youtube\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts28(), server_ts_exports28)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts30(), server_ts_exports30)))
       },
       {
         id: "/api/connections/youtube/callback",
         pattern: /^\/api\/connections\/youtube\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts29(), server_ts_exports29)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts31(), server_ts_exports31)))
       },
       {
         id: "/api/connections/zernio/accounts",
         pattern: /^\/api\/connections\/zernio\/accounts\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts30(), server_ts_exports30)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts32(), server_ts_exports32)))
       },
       {
         id: "/api/connections/zernio/callback",
         pattern: /^\/api\/connections\/zernio\/callback\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts31(), server_ts_exports31)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts33(), server_ts_exports33)))
       },
       {
         id: "/api/connections/zernio/connect",
         pattern: /^\/api\/connections\/zernio\/connect\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts32(), server_ts_exports32)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts34(), server_ts_exports34)))
       },
       {
         id: "/api/connections/zernio/import",
         pattern: /^\/api\/connections\/zernio\/import\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts33(), server_ts_exports33)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts35(), server_ts_exports35)))
       },
       {
         id: "/api/connections/[id]",
         pattern: /^\/api\/connections\/([^/]+?)\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts34(), server_ts_exports34)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts36(), server_ts_exports36)))
       },
       {
         id: "/api/connections/[id]/verify",
         pattern: /^\/api\/connections\/([^/]+?)\/verify\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts35(), server_ts_exports35)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts37(), server_ts_exports37)))
       },
       {
         id: "/api/drafts",
         pattern: /^\/api\/drafts\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts36(), server_ts_exports36)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts38(), server_ts_exports38)))
       },
       {
         id: "/api/drafts/[id]",
         pattern: /^\/api\/drafts\/([^/]+?)\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts37(), server_ts_exports37)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts39(), server_ts_exports39)))
       },
       {
         id: "/api/drafts/[id]/duplicate",
         pattern: /^\/api\/drafts\/([^/]+?)\/duplicate\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts38(), server_ts_exports38)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts40(), server_ts_exports40)))
       },
       {
         id: "/api/drafts/[id]/media",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts39(), server_ts_exports39)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts41(), server_ts_exports41)))
       },
       {
         id: "/api/drafts/[id]/media/cover",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/cover\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts40(), server_ts_exports40)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts42(), server_ts_exports42)))
       },
       {
         id: "/api/drafts/[id]/media/reuse",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/reuse\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts41(), server_ts_exports41)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts43(), server_ts_exports43)))
       },
       {
         id: "/api/drafts/[id]/media/uploads",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/uploads\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts42(), server_ts_exports42)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts44(), server_ts_exports44)))
       },
       {
         id: "/api/drafts/[id]/media/uploads/complete",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/uploads\/complete\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts43(), server_ts_exports43)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts45(), server_ts_exports45)))
       },
       {
         id: "/api/drafts/[id]/media/uploads/part",
         pattern: /^\/api\/drafts\/([^/]+?)\/media\/uploads\/part\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts44(), server_ts_exports44)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts46(), server_ts_exports46)))
       },
       {
         id: "/api/drafts/[id]/publish",
         pattern: /^\/api\/drafts\/([^/]+?)\/publish\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts45(), server_ts_exports45)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts47(), server_ts_exports47)))
       },
       {
         id: "/api/drafts/[id]/schedule",
         pattern: /^\/api\/drafts\/([^/]+?)\/schedule\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts46(), server_ts_exports46)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts48(), server_ts_exports48)))
       },
       {
         id: "/api/drafts/[id]/share",
         pattern: /^\/api\/drafts\/([^/]+?)\/share\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts47(), server_ts_exports47)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts49(), server_ts_exports49)))
       },
       {
         id: "/api/drafts/[id]/variants",
         pattern: /^\/api\/drafts\/([^/]+?)\/variants\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts48(), server_ts_exports48)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts50(), server_ts_exports50)))
       },
       {
         id: "/api/health",
         pattern: /^\/api\/health\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts49(), server_ts_exports49)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts51(), server_ts_exports51)))
       },
       {
         id: "/api/insights",
         pattern: /^\/api\/insights\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts50(), server_ts_exports50)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts52(), server_ts_exports52)))
       },
       {
         id: "/api/internal/publish",
         pattern: /^\/api\/internal\/publish\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts51(), server_ts_exports51)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts53(), server_ts_exports53)))
       },
       {
         id: "/api/internal/tick",
         pattern: /^\/api\/internal\/tick\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts52(), server_ts_exports52)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts54(), server_ts_exports54)))
       },
       {
         id: "/api/key",
         pattern: /^\/api\/key\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts53(), server_ts_exports53)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts55(), server_ts_exports55)))
       },
       {
         id: "/api/link-preview",
         pattern: /^\/api\/link-preview\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts54(), server_ts_exports54)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts56(), server_ts_exports56)))
       },
       {
         id: "/api/mcp",
         pattern: /^\/api\/mcp\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts55(), server_ts_exports55)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts57(), server_ts_exports57)))
       },
       {
         id: "/api/media",
         pattern: /^\/api\/media\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts56(), server_ts_exports56)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts58(), server_ts_exports58)))
       },
       {
         id: "/api/media/public/[key]",
         pattern: /^\/api\/media\/public\/([^/]+?)\/?$/,
         params: [{ "name": "key", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts57(), server_ts_exports57)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts59(), server_ts_exports59)))
       },
       {
         id: "/api/media/[key]",
         pattern: /^\/api\/media\/([^/]+?)\/?$/,
         params: [{ "name": "key", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts58(), server_ts_exports58)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts60(), server_ts_exports60)))
       },
       {
         id: "/api/queue",
         pattern: /^\/api\/queue\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts59(), server_ts_exports59)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts61(), server_ts_exports61)))
       },
       {
         id: "/api/release",
         pattern: /^\/api\/release\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts60(), server_ts_exports60)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts62(), server_ts_exports62)))
       },
       {
         id: "/api/scheduler/health",
         pattern: /^\/api\/scheduler\/health\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts61(), server_ts_exports61)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts63(), server_ts_exports63)))
       },
       {
         id: "/api/scheduler/test",
         pattern: /^\/api\/scheduler\/test\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts62(), server_ts_exports62)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts64(), server_ts_exports64)))
       },
       {
         id: "/api/scheduler/tick-token",
         pattern: /^\/api\/scheduler\/tick-token\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts63(), server_ts_exports63)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts65(), server_ts_exports65)))
       },
       {
         id: "/api/settings",
         pattern: /^\/api\/settings\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts64(), server_ts_exports64)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts66(), server_ts_exports66)))
       },
       {
         id: "/api/settings/platform-apps/[platform]",
         pattern: /^\/api\/settings\/platform-apps\/([^/]+?)\/?$/,
         params: [{ "name": "platform", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts65(), server_ts_exports65)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts67(), server_ts_exports67)))
       },
       {
         id: "/api/targets/bulk",
         pattern: /^\/api\/targets\/bulk\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts66(), server_ts_exports66)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts68(), server_ts_exports68)))
       },
       {
         id: "/api/targets/[id]/cancel",
         pattern: /^\/api\/targets\/([^/]+?)\/cancel\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts67(), server_ts_exports67)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts69(), server_ts_exports69)))
       },
       {
         id: "/api/targets/[id]/reschedule",
         pattern: /^\/api\/targets\/([^/]+?)\/reschedule\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts68(), server_ts_exports68)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts70(), server_ts_exports70)))
       },
       {
         id: "/api/targets/[id]/retry",
         pattern: /^\/api\/targets\/([^/]+?)\/retry\/?$/,
         params: [{ "name": "id", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts69(), server_ts_exports69)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts71(), server_ts_exports71)))
       },
       {
         id: "/api/update",
         pattern: /^\/api\/update\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts70(), server_ts_exports70)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts72(), server_ts_exports72)))
       },
       {
         id: "/api/update/remember",
         pattern: /^\/api\/update\/remember\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts71(), server_ts_exports71)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts73(), server_ts_exports73)))
       },
       {
         id: "/api/update/unlock",
         pattern: /^\/api\/update\/unlock\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts72(), server_ts_exports72)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts74(), server_ts_exports74)))
       },
       {
         id: "/api/update/[step]",
         pattern: /^\/api\/update\/([^/]+?)\/?$/,
         params: [{ "name": "step", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts73(), server_ts_exports73)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts75(), server_ts_exports75)))
       },
       {
         id: "/api/validate",
         pattern: /^\/api\/validate\/?$/,
         params: [],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts74(), server_ts_exports74)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts76(), server_ts_exports76)))
       },
       {
         id: "/compose",
@@ -90467,7 +91107,7 @@ var manifest2 = (() => {
         pattern: /^\/p\/([^/]+?)\/media\/([^/]+?)\/?$/,
         params: [{ "name": "token", "optional": false, "rest": false, "chained": false }, { "name": "key", "optional": false, "rest": false, "chained": false }],
         page: null,
-        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts75(), server_ts_exports75)))
+        endpoint: __memo(() => Promise.resolve().then(() => (init_server_ts77(), server_ts_exports77)))
       },
       {
         id: "/settings",
