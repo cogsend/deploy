@@ -7614,7 +7614,7 @@ function xLimitFor(meta) {
 function storedXLimit(value) {
   return typeof value === "number" && value >= 280 && value <= 25e3 ? Math.floor(value) : 280;
 }
-var TLD_SET, HTTP_LINK_RE, BARE_LINK_RE, MENTION_RE, TAG_RE, PUNCT_RE, TAG_MAX_GRAPHEMES, overlaps, ZERNIO_API_BASE, ZERNIO_PENDING_MARKER, TO_ZERNIO, FROM_ZERNIO, X_CASHTAG_MESSAGE, LINKEDIN_MAX_CHARS, INSTAGRAM_MAX_CHARS, FACEBOOK_MAX_CHARS, YOUTUBE_MAX_CHARS, TELEGRAM_MAX_CHARS, TELEGRAM_MAX_CAPTION_CHARS, EMOJI_GRAPHEME_RE, X_LIGHT_RANGES, EMOJI, xSegmenter, X_LONG_POST_MAX, X_FOLD;
+var TLD_SET, HTTP_LINK_RE, BARE_LINK_RE, MENTION_RE, TAG_RE, PUNCT_RE, TAG_MAX_GRAPHEMES, overlaps, ZERNIO_API_BASE, ZERNIO_PENDING_MARKER, TO_ZERNIO, ZERNIO_PLATFORMS, FROM_ZERNIO, X_CASHTAG_MESSAGE, LINKEDIN_MAX_CHARS, INSTAGRAM_MAX_CHARS, FACEBOOK_MAX_CHARS, YOUTUBE_MAX_CHARS, TELEGRAM_MAX_CHARS, TELEGRAM_MAX_CAPTION_CHARS, EMOJI_GRAPHEME_RE, X_LIGHT_RANGES, EMOJI, xSegmenter, X_LONG_POST_MAX, X_FOLD;
 var init_x_limits = __esm({
   ".svelte-kit/output/server/chunks/x-limits.js"() {
     "use strict";
@@ -7634,7 +7634,7 @@ var init_x_limits = __esm({
     __name(graphemeLength, "graphemeLength");
     overlaps = /* @__PURE__ */ __name((a, b) => a.start < b.end && b.start < a.end, "overlaps");
     __name(findRichText, "findRichText");
-    ZERNIO_API_BASE = "https://zernio.com/api";
+    ZERNIO_API_BASE = "https://api.zernio.com/v2";
     ZERNIO_PENDING_MARKER = "zernio";
     TO_ZERNIO = {
       x: "twitter",
@@ -7645,6 +7645,7 @@ var init_x_limits = __esm({
       linkedin: "linkedin",
       bluesky: "bluesky"
     };
+    ZERNIO_PLATFORMS = Object.values(TO_ZERNIO).join(",");
     FROM_ZERNIO = Object.fromEntries(Object.entries(TO_ZERNIO).map(([ours, theirs]) => [theirs, ours]));
     __name(toZernioPlatform, "toZernioPlatform");
     __name(fromZernioPlatform, "fromZernioPlatform");
@@ -11481,33 +11482,20 @@ var init_facebook = __esm({
 });
 
 // .svelte-kit/output/server/chunks/zernio.js
-function zernioProfileId(account) {
-  return typeof account.profileId === "string" ? account.profileId : account.profileId._id;
-}
-function zernioEntryAccountId(entry) {
-  return typeof entry.accountId === "string" ? entry.accountId : entry.accountId._id;
-}
-function apiMessageFrom(body) {
+function zernioApiError(body) {
   try {
-    const parsed = JSON.parse(body);
-    return typeof parsed.error === "string" && parsed.error ? parsed.error : null;
+    const parsed = JSON.parse(body ?? "");
+    return parsed?.error && typeof parsed.error === "object" ? parsed.error : {};
   } catch {
-    return null;
-  }
-}
-function apiCodeFrom(body) {
-  try {
-    const parsed = JSON.parse(body);
-    return typeof parsed.code === "string" ? parsed.code : null;
-  } catch {
-    return null;
+    return {};
   }
 }
 function isZernioAccountDead(account) {
   return account.needsReconnection === true || account.isActive === false;
 }
 function zernioHttpError(prefix, status, body) {
-  const reason = apiMessageFrom(body) ?? body.slice(0, 300);
+  const { code, message, details } = zernioApiError(body);
+  const reason = message || body.slice(0, 300);
   const detail = body.slice(0, 2e3);
   if (status === 401) return new ProviderError(`Zernio ${prefix} failed (401): ${reason}`, {
     status,
@@ -11524,19 +11512,23 @@ function zernioHttpError(prefix, status, body) {
     code: "upstream",
     detail
   });
-  if (status === 409) return new ProviderError("Zernio refused a duplicate: the same content was posted to this account in the last 24 hours", {
+  if (code === "idempotency_conflict" || code === "idempotency_key_reused") return new ProviderError("Zernio has not finished an earlier attempt at this post", {
+    status,
+    code: "upstream",
+    detail
+  });
+  if (code === "account_disconnected" || code === "account_reconnect_required") return new ProviderError(`Zernio: ${reason}`, {
+    status,
+    code: "auth",
+    detail
+  });
+  if (code === "duplicate_content") return new ProviderError("Zernio refused a duplicate: the same content was posted to this account in the last 24 hours", {
     status,
     code: "forbidden",
     detail
   });
   if (status === 403) {
-    const code = apiCodeFrom(body);
-    if (code === "ACCOUNT_DISCONNECTED") return new ProviderError(`Zernio: ${reason}`, {
-      status,
-      code: "auth",
-      detail
-    });
-    const keyProblem = code === "insufficient_permissions" || /read-only/i.test(reason);
+    const keyProblem = Boolean(details?.requiredGroup) || /read-only/i.test(reason);
     return new ProviderError(keyProblem ? `Zernio refused this request: ${reason}. The API key may be read-only or lack the publishing group` : `Zernio refused this request: ${reason}`, {
       status,
       code: "forbidden",
@@ -11550,23 +11542,20 @@ function zernioHttpError(prefix, status, body) {
   });
 }
 async function probePublishAccess(opts) {
-  const res = await (opts.fetchImpl ?? providerFetch)(`${ZERNIO_API_BASE}/v1/posts`, {
+  const res = await (opts.fetchImpl ?? providerFetch)(`${ZERNIO_API_BASE}/posts`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${opts.apiKey}`,
       Accept: "application/json",
       "Content-Type": "application/json"
     },
-    body: JSON.stringify({
-      dryRun: true,
-      platforms: []
-    })
+    body: "{}"
   });
   if (res.status === 401 || res.status === 403) throw zernioHttpError("publish check", res.status, await res.text());
 }
 function zernioApiMessage(err) {
-  if (err instanceof ProviderError && err.detail) {
-    const own2 = apiMessageFrom(err.detail);
+  if (err instanceof ProviderError) {
+    const own2 = zernioApiError(err.detail).message;
     if (own2) return own2;
   }
   return err instanceof Error ? err.message : String(err);
@@ -11585,36 +11574,55 @@ async function request(opts) {
   if (!res.ok) throw zernioHttpError(opts.prefix, res.status, await res.text());
   return await res.json();
 }
+async function listAll(opts) {
+  const { params = {}, path: path3, ...rest } = opts;
+  const query = new URLSearchParams({ limit: "100" });
+  for (const [name, value] of Object.entries(params)) if (value) query.set(name, value);
+  const rows = [];
+  for (; ; ) {
+    const page2 = await request({
+      ...rest,
+      path: `${path3}?${query}`
+    });
+    rows.push(...page2.data);
+    if (!page2.pagination.nextCursor) return rows;
+    query.set("cursor", page2.pagination.nextCursor);
+  }
+}
 async function listProfiles(opts) {
-  return (await request({
+  return listAll({
     ...opts,
-    path: "/v1/profiles",
+    path: "/profiles",
     prefix: "list profiles"
-  })).profiles ?? [];
+  });
 }
 async function listAccounts(opts) {
-  const params = new URLSearchParams();
-  if (opts.profileId) params.set("profileId", opts.profileId);
-  if (opts.platform) params.set("platform", opts.platform);
-  return (await request({
+  return listAll({
     apiKey: opts.apiKey,
     fetchImpl: opts.fetchImpl,
-    path: `/v1/accounts?${params}`,
+    path: "/accounts",
+    params: {
+      profileId: opts.profileId,
+      platform: opts.platform ?? ZERNIO_PLATFORMS
+    },
     prefix: "list accounts"
-  })).accounts ?? [];
-}
-async function connectUrl(opts) {
-  const params = new URLSearchParams({
-    profileId: opts.profileId,
-    redirect_url: opts.redirectUrl
   });
+}
+async function startConnection(opts) {
   const data = await request({
     apiKey: opts.apiKey,
     fetchImpl: opts.fetchImpl,
-    path: `/v1/connect/${encodeURIComponent(opts.platform)}?${params}`,
+    path: "/connections",
+    method: "POST",
+    body: {
+      platform: opts.platform,
+      profileId: opts.profileId,
+      redirectUrl: opts.redirectUrl,
+      hostedSelection: true
+    },
     prefix: "connect"
   });
-  if (!data.authUrl) throw new ProviderError("Zernio connect returned no authorization URL");
+  if (!data.id || !data.authUrl) throw new ProviderError("Zernio connect returned no authorization URL");
   let parsed;
   try {
     parsed = new URL(data.authUrl);
@@ -11622,32 +11630,53 @@ async function connectUrl(opts) {
     throw new ProviderError("Zernio connect returned an invalid authorization URL");
   }
   if (parsed.protocol !== "https:") throw new ProviderError("Zernio connect returned a non-HTTPS authorization URL");
-  return data.authUrl;
+  return {
+    id: data.id,
+    authUrl: data.authUrl
+  };
 }
-function unwrapPost(data) {
-  if ("postId" in data && typeof data.postId === "string" && data.postId) return { _id: data.postId };
-  const post = "post" in data && data.post ? data.post : data;
-  if (!post || typeof post._id !== "string") throw new ProviderError("Zernio returned no post");
+async function getConnection(opts) {
+  return request({
+    apiKey: opts.apiKey,
+    fetchImpl: opts.fetchImpl,
+    path: `/connections/${encodeURIComponent(opts.connectionId)}`,
+    prefix: "read connection"
+  });
+}
+function checkedPost(post) {
+  if (typeof post?.id !== "string") throw new ProviderError("Zernio returned no post");
   return post;
 }
 async function createPost(opts) {
-  return unwrapPost(await request({
+  return checkedPost(await request({
     apiKey: opts.apiKey,
     fetchImpl: opts.fetchImpl,
-    path: "/v1/posts",
+    path: "/posts",
     method: "POST",
     body: opts.body,
-    headers: { "x-request-id": opts.requestId },
+    headers: { "Idempotency-Key": opts.idempotencyKey },
     prefix: "create post"
   }));
 }
 async function getPost(opts) {
-  return unwrapPost(await request({
+  return checkedPost(await request({
     apiKey: opts.apiKey,
     fetchImpl: opts.fetchImpl,
-    path: `/v1/posts/${encodeURIComponent(opts.postId)}`,
+    path: `/posts/${encodeURIComponent(opts.postId)}?include=metadata`,
     prefix: "read post"
   }));
+}
+async function findPost(opts) {
+  const query = new URLSearchParams({
+    externalId: opts.externalId,
+    limit: "1"
+  });
+  return (await request({
+    apiKey: opts.apiKey,
+    fetchImpl: opts.fetchImpl,
+    path: `/posts?${query}`,
+    prefix: "find post"
+  })).data[0] ?? null;
 }
 var init_zernio = __esm({
   ".svelte-kit/output/server/chunks/zernio.js"() {
@@ -11655,21 +11684,21 @@ var init_zernio = __esm({
     init_x_limits();
     init_types();
     init_timed_fetch();
-    __name(zernioProfileId, "zernioProfileId");
-    __name(zernioEntryAccountId, "zernioEntryAccountId");
-    __name(apiMessageFrom, "apiMessageFrom");
-    __name(apiCodeFrom, "apiCodeFrom");
+    __name(zernioApiError, "zernioApiError");
     __name(isZernioAccountDead, "isZernioAccountDead");
     __name(zernioHttpError, "zernioHttpError");
     __name(probePublishAccess, "probePublishAccess");
     __name(zernioApiMessage, "zernioApiMessage");
     __name(request, "request");
+    __name(listAll, "listAll");
     __name(listProfiles, "listProfiles");
     __name(listAccounts, "listAccounts");
-    __name(connectUrl, "connectUrl");
-    __name(unwrapPost, "unwrapPost");
+    __name(startConnection, "startConnection");
+    __name(getConnection, "getConnection");
+    __name(checkedPost, "checkedPost");
     __name(createPost, "createPost");
     __name(getPost, "getPost");
+    __name(findPost, "findPost");
   }
 });
 
@@ -13566,27 +13595,63 @@ async function uploadOutcome(uploadUrl, size, fetchImpl) {
     return null;
   }
 }
-function existingPostIdFrom(err) {
+function isDead(post, accountId) {
+  const status = entryFor(post, accountId)?.status ?? post.status;
+  return status === "failed" || status === "cancelled";
+}
+async function adoptDuplicate(err, opts) {
+  if (!(err instanceof ProviderError)) throw err;
+  const postId = zernioApiError(err.detail).details?.existingPostId;
+  if (!postId) throw err;
+  const existing = await getPost({
+    apiKey: opts.apiKey,
+    postId,
+    fetchImpl: opts.fetchImpl
+  });
+  if (!(existing.externalId?.startsWith(`${opts.targetKey}.`) || existing.metadata?.cogsendRequestId === opts.targetKey)) throw err;
+  return postId;
+}
+async function wasRevived(postId, opts) {
   try {
-    const id2 = JSON.parse(err.detail ?? "").details?.existingPostId;
-    return typeof id2 === "string" && id2 ? id2 : null;
-  } catch {
-    return null;
+    const post = await getPost({
+      apiKey: opts.apiKey,
+      postId,
+      fetchImpl: opts.fetchImpl
+    });
+    return (!post.externalId || post.externalId.startsWith(`${opts.targetKey}.${opts.contentHash}`)) && post.status !== "draft" && !isDead(post, opts.accountId);
+  } catch (err) {
+    if (err instanceof ProviderError && err.status === 404) return false;
+    throw err;
   }
 }
 async function createOrAdopt(opts) {
+  const { apiKey, targetKey, contentHash, replaces, fetchImpl } = opts;
+  if (replaces && await wasRevived(replaces, opts)) return replaces;
+  const requestId = [
+    targetKey,
+    contentHash,
+    replaces
+  ].filter(Boolean).join(".");
+  const body = {
+    ...opts.body,
+    externalId: requestId
+  };
   try {
-    return (await createPost(opts))._id;
+    return (await createPost({
+      apiKey,
+      body,
+      idempotencyKey: requestId,
+      fetchImpl
+    })).id;
   } catch (err) {
-    if (!(err instanceof ProviderError) || err.status !== 409) throw err;
-    const existingId = existingPostIdFrom(err);
-    if (!existingId) throw err;
-    if ((await getPost({
-      apiKey: opts.apiKey,
-      postId: existingId,
-      fetchImpl: opts.fetchImpl
-    })).metadata?.cogsendRequestId !== opts.requestId) throw err;
-    return existingId;
+    if ((err instanceof ProviderError ? zernioApiError(err.detail).code : void 0) !== "idempotency_key_reused") return adoptDuplicate(err, opts);
+    const first2 = await findPost({
+      apiKey,
+      externalId: requestId,
+      fetchImpl
+    });
+    if (!first2) throw err;
+    return first2.id;
   }
 }
 async function mediaItemFor(media, mediaUrlFor, platform2) {
@@ -13619,13 +13684,13 @@ async function buildZernioPostBody(opts) {
       title: deriveYoutubeTitle(text3, opts.content.options?.youtubeTitle),
       visibility: normalizeYoutubePrivacy(opts.content.options?.youtubePrivacy)
     } : null;
-    const platformSpecificData = topicTag ? { topic_tag: topicTag } : youtubeData ? youtubeData : null;
+    const platformOptions = topicTag ? { topicTag } : youtubeData ? youtubeData : null;
     return {
       content: text3,
       ...mediaItems.length ? { mediaItems } : {},
-      platforms: [platformSpecificData ? {
+      platforms: [platformOptions ? {
         ...target,
-        platformSpecificData
+        platformOptions
       } : target],
       publishNow: true
     };
@@ -13639,24 +13704,33 @@ async function buildZernioPostBody(opts) {
     content: segments[0].text || "",
     platforms: [{
       ...target,
-      platformSpecificData: {
+      platformOptions: {
         threadItems,
-        ...topicTag ? { topic_tag: topicTag } : {}
+        ...topicTag ? { topicTag } : {}
       }
     }],
     publishNow: true
   };
 }
+async function contentHashOf(opts) {
+  const body = await buildZernioPostBody({
+    ...opts,
+    mediaUrlFor: /* @__PURE__ */ __name((storageKey, variant) => `${variant ?? ""}/${storageKey}`, "mediaUrlFor")
+  });
+  const digest = await crypto.subtle.digest("SHA-256", utf8Bytes(JSON.stringify(body)));
+  return bytesToHex(new Uint8Array(digest)).slice(0, 16);
+}
 function entryFor(post, accountId) {
   const entries = post.platforms ?? [];
-  return entries.find((e) => zernioEntryAccountId(e) === accountId) ?? entries[0];
+  return entries.find((e) => e.accountId === accountId) ?? entries[0];
 }
 function failureError(platform2, entry) {
-  const reason = entry.errorMessage || "no reason given";
+  const reason = entry.error?.message || "no reason given";
   const message = `Zernio could not publish to ${platformName(platform2)}: ${reason}`;
-  if (entry.errorCategory === "auth_expired") return new ProviderError(message, { code: "auth" });
-  if (entry.errorCategory === "platform_rate_limit") return new ProviderError(message, { code: "rate_limited" });
-  if (entry.errorCategory === "platform_error" || entry.errorCategory === "system_error") return new ProviderError(message, { code: "upstream" });
+  const category = entry.error?.category;
+  if (category === "auth_expired") return new ProviderError(message, { code: "auth" });
+  if (category === "platform_rate_limit") return new ProviderError(message, { code: "rate_limited" });
+  if (category === "platform_error" || category === "system_error") return new ProviderError(message, { code: "upstream" });
   return new ProviderError(message, { code: "forbidden" });
 }
 function sleep(ms) {
@@ -13684,20 +13758,22 @@ function zernioProviderFor(platform2, opts = {}) {
       if (!apiKey || !accountId) throw new ProviderError("Zernio credentials require zernioApiKey and zernioAccountId", { code: "auth" });
       let postId = publishOpts?.resume?.segmentIds?.[0];
       if (!postId) {
-        const body = await buildZernioPostBody({
-          platform: platform2,
-          accountId,
-          content,
-          mediaUrlFor: publishOpts?.mediaUrlFor
-        });
-        const requestId = zernioRequestId(publishOpts?.idempotencyKey?.(0) ?? crypto.randomUUID());
         postId = await createOrAdopt({
           apiKey,
-          body: {
-            ...body,
-            metadata: { cogsendRequestId: requestId }
-          },
-          requestId,
+          accountId,
+          body: await buildZernioPostBody({
+            platform: platform2,
+            accountId,
+            content,
+            mediaUrlFor: publishOpts?.mediaUrlFor
+          }),
+          targetKey: zernioRequestId(publishOpts?.idempotencyKey?.(0) ?? crypto.randomUUID()),
+          contentHash: await contentHashOf({
+            platform: platform2,
+            accountId,
+            content
+          }),
+          replaces: publishOpts?.resume?.replaces,
           fetchImpl
         });
         await publishOpts?.checkpoint?.({
@@ -13705,9 +13781,11 @@ function zernioProviderFor(platform2, opts = {}) {
           remoteUrl: null
         });
       }
+      const deadId = postId;
       const forgetPost = /* @__PURE__ */ __name(() => publishOpts?.checkpoint?.({
         segmentIds: [],
-        remoteUrl: null
+        remoteUrl: null,
+        replaces: deadId
       }), "forgetPost");
       for (let poll = 0; poll < maxPolls; poll++) {
         if (poll > 0) {
@@ -13730,7 +13808,7 @@ function zernioProviderFor(platform2, opts = {}) {
         const status = entry?.status ?? post.status;
         if (status === "published") return {
           remotePostId: entry?.platformPostId || postId,
-          remoteUrl: entry?.platformPostUrl,
+          remoteUrl: entry?.platformPostUrl ?? void 0,
           segmentIds: [postId]
         };
         if (status === "failed") {
@@ -15298,10 +15376,13 @@ var init_providers = __esm({
       }
     };
     __name(uploadOutcome, "uploadOutcome");
-    __name(existingPostIdFrom, "existingPostIdFrom");
+    __name(isDead, "isDead");
+    __name(adoptDuplicate, "adoptDuplicate");
+    __name(wasRevived, "wasRevived");
     __name(createOrAdopt, "createOrAdopt");
     __name(mediaItemFor, "mediaItemFor");
     __name(buildZernioPostBody, "buildZernioPostBody");
+    __name(contentHashOf, "contentHashOf");
     __name(entryFor, "entryFor");
     __name(failureError, "failureError");
     __name(sleep, "sleep");
@@ -15690,6 +15771,7 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
         segmentIds: state.segmentIds,
         segmentCids: state.segmentCids,
         remoteUrl: state.remoteUrl ?? null,
+        replaces: state.replaces,
         ...resumeState.hashes ? { segmentHashes: resumeState.hashes } : {},
         checkpoint: true
       }) }).where(eq(publishAttempts.id, attemptId));
@@ -15755,6 +15837,7 @@ async function publishTarget(db, env3, store, targetId, options2 = {}) {
         segmentIds: rawResume.segmentIds,
         segmentCids: rawResume.segmentCids,
         remoteUrl: rawResume.remoteUrl,
+        replaces: rawResume.replaces,
         ...rawResume.pending ? { pending: rawResume.pending } : {}
       };
     }
@@ -15916,7 +15999,10 @@ async function lastPartialResume(db, targetId) {
       pending: pending2
     };
     if (Array.isArray(summary.segmentIds)) {
-      if (!summary.segmentIds.length) return null;
+      if (!summary.segmentIds.length) return typeof summary.replaces === "string" ? {
+        segmentIds: [],
+        replaces: summary.replaces
+      } : null;
       return {
         segmentIds: summary.segmentIds,
         segmentCids: summary.segmentCids,
@@ -15966,6 +16052,7 @@ async function markFailed(db, targetId, draftId, attemptId, message, claimedGene
       summary.segmentIds = carried.segmentIds;
       summary.segmentCids = carried.segmentCids;
       summary.remoteUrl = carried.remoteUrl ?? null;
+      if ("replaces" in carried) summary.replaces = carried.replaces;
       if (opts.segmentHashes) summary.segmentHashes = opts.segmentHashes;
     } else if (park) summary.segmentIds = [];
     const pending2 = park?.pending ?? (!opts.dropPending && nextStatus === "scheduled" && opts.resume?.pending && opts.resume.pending.segment >= (summary.segmentIds?.length ?? 0) ? opts.resume.pending : null);
@@ -26043,7 +26130,7 @@ function is_prerendering(state) {
   return !!state.prerendering || state.prerender_default === true;
 }
 function with_version_header(response) {
-  response.headers.set("x-sveltekit-version", "1797932348557");
+  response.headers.set("x-sveltekit-version", "1798108443707");
   return response;
 }
 function throw_devalue_error(event, error3) {
@@ -28664,7 +28751,7 @@ function server_data_serializer(event, state) {
   let promise_id = 1;
   let max_nodes = -1;
   const iterator = create_async_iterator();
-  const global = "__sveltekit_6vd8e5";
+  const global = "__sveltekit_1slkwbc";
   const defer = is_devalue_5 ? (_, id2) => `${global}.defer(${id2})` : (js2, id2) => js2`globalThis[${global}].defer(${id2})`;
   function get_replacer(index23) {
     return /* @__PURE__ */ __name(function replacer$1(thing, js2) {
@@ -29442,7 +29529,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       "crossorigin"
     ]);
   }
-  const global = "__sveltekit_6vd8e5";
+  const global = "__sveltekit_1slkwbc";
   const { data, chunks } = data_serializer.get_data(csp);
   if (page_config.ssr && page_config.csr) body += `
 			${fetched.map((item) => serialize_data(item, resolve_opts.filterSerializedResponseHeaders, is_prerendering(state))).join("\n			")}`;
@@ -29467,7 +29554,7 @@ async function render_response({ branch, fetched, page_config, status, error: er
       }
     }
     const blocks = [];
-    const properties = [`base: ${base_expression}`, `version: ${s("1797932348557")}`];
+    const properties = [`base: ${base_expression}`, `version: ${s("1798108443707")}`];
     if (assets) properties.push(`assets: ${s(assets)}`);
     if (client.uses_env_dynamic_public) properties.push(`env: ${load_env_eagerly ? "null" : uneval(rendered_env)}`);
     if (chunks) {
@@ -32532,7 +32619,7 @@ var init__ = __esm({
     component = /* @__PURE__ */ __name(async () => component_cache ??= (await Promise.resolve().then(() => (init_layout_svelte(), layout_svelte_exports))).default, "component");
     universal_id = "src/routes/+layout.ts";
     server_id = "src/routes/+layout.server.ts";
-    imports = ["_app/immutable/nodes/0.Dne0rqAA.js", "_app/immutable/chunks/BLXQ4ufn.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/CTqdT5d9.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/Xk59Jujm.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BZdsXLkI.js"];
+    imports = ["_app/immutable/nodes/0.DHOUENs3.js", "_app/immutable/chunks/BLXQ4ufn.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/CT2QTf6W.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/BOHjVxIc.js", "_app/immutable/chunks/l38u_O18.js", "_app/immutable/chunks/XX5modYL.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/CFBkB8dP.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BQjxPNKN.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BZdsXLkI.js"];
     stylesheets = ["_app/immutable/assets/0.BIefkNqG.css"];
     fonts = [];
   }
@@ -34977,7 +35064,7 @@ var init__6 = __esm({
     index7 = 5;
     component6 = /* @__PURE__ */ __name(async () => component_cache6 ??= (await Promise.resolve().then(() => (init_page_svelte2(), page_svelte_exports2))).default, "component");
     server_id3 = "src/routes/accounts/+page.server.ts";
-    imports6 = ["_app/immutable/nodes/5.BtMD58xi.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js"];
+    imports6 = ["_app/immutable/nodes/5.Cfuhf6-s.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BQjxPNKN.js", "_app/immutable/chunks/D20gE_Xc.js"];
     stylesheets6 = [];
     fonts6 = [];
   }
@@ -68387,7 +68474,7 @@ var init__7 = __esm({
     index8 = 6;
     component7 = /* @__PURE__ */ __name(async () => component_cache7 ??= (await Promise.resolve().then(() => (init_page_svelte3(), page_svelte_exports3))).default, "component");
     server_id4 = "src/routes/compose/+page.server.ts";
-    imports7 = ["_app/immutable/nodes/6.BG1mjvSl.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/BRhgPbvd.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/DlZpFql1.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/Xk59Jujm.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/CTqdT5d9.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/DSx98ZGQ.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/DNo3k2Ug.js"];
+    imports7 = ["_app/immutable/nodes/6.CTTktvCW.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/Cg42eHEw.js", "_app/immutable/chunks/0ZMhK6hw.js", "_app/immutable/chunks/BQjxPNKN.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/DsJBinx0.js", "_app/immutable/chunks/DlZpFql1.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/CFBkB8dP.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/XX5modYL.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/C3irABlq.js", "_app/immutable/chunks/B45sB8fY.js", "_app/immutable/chunks/CN0VCV5n.js", "_app/immutable/chunks/KDymg1aD.js", "_app/immutable/chunks/vQP5jzjx.js", "_app/immutable/chunks/CfQZ6vbA.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/DNo3k2Ug.js"];
     stylesheets7 = [];
     fonts7 = [];
   }
@@ -69765,7 +69852,7 @@ var init__15 = __esm({
     index16 = 14;
     component12 = /* @__PURE__ */ __name(async () => component_cache12 ??= (await Promise.resolve().then(() => (init_page_svelte8(), page_svelte_exports8))).default, "component");
     server_id12 = "src/routes/p/[token]/+page.server.ts";
-    imports15 = ["_app/immutable/nodes/14.BdcTrS-d.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DSx98ZGQ.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/Xk59Jujm.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/wHktO9bc.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports15 = ["_app/immutable/nodes/14.AdDBAlOr.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/C3irABlq.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/CFBkB8dP.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BQjxPNKN.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/BK4wVSWJ.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets15 = [];
     fonts15 = [];
   }
@@ -71151,7 +71238,7 @@ var init__16 = __esm({
     index17 = 15;
     component13 = /* @__PURE__ */ __name(async () => component_cache13 ??= (await Promise.resolve().then(() => (init_page_svelte9(), page_svelte_exports9))).default, "component");
     server_id13 = "src/routes/posts/+page.server.ts";
-    imports16 = ["_app/immutable/nodes/15.CgtwyBV7.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/BRhgPbvd.js", "_app/immutable/chunks/DxLAZlBT.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/D_ZcqcLQ.js", "_app/immutable/chunks/BDR9nvl1.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/CTqdT5d9.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/Xk59Jujm.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/DSx98ZGQ.js", "_app/immutable/chunks/wHktO9bc.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/KDymg1aD.js"];
+    imports16 = ["_app/immutable/nodes/15.CvSzb4NJ.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/CXo7fh_A.js", "_app/immutable/chunks/C9cpwkUB.js", "_app/immutable/chunks/0ZMhK6hw.js", "_app/immutable/chunks/BQjxPNKN.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CDAGy6Kc.js", "_app/immutable/chunks/BPD3TFi8.js", "_app/immutable/chunks/BcLSxE7T.js", "_app/immutable/chunks/D_ZcqcLQ.js", "_app/immutable/chunks/BDR9nvl1.js", "_app/immutable/chunks/Bh9QkR8G.js", "_app/immutable/chunks/DZIS4LUy.js", "_app/immutable/chunks/BNBbsByZ.js", "_app/immutable/chunks/XX5modYL.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/CFBkB8dP.js", "_app/immutable/chunks/DNo3k2Ug.js", "_app/immutable/chunks/DWVvKXlK.js", "_app/immutable/chunks/C3irABlq.js", "_app/immutable/chunks/BK4wVSWJ.js", "_app/immutable/chunks/6RrT1tW6.js", "_app/immutable/chunks/KDymg1aD.js"];
     stylesheets16 = [];
     fonts16 = [];
   }
@@ -72041,7 +72128,7 @@ function UpdatesCard($$renderer, $$props) {
       description: "Install a new release, or go back to the one before, without leaving CogSend.",
       id: "instance",
       children: /* @__PURE__ */ __name(($$renderer3) => {
-        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.35.0")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
+        $$renderer3.push(`<div class="mb-5 flex flex-wrap items-start justify-between gap-3" data-testid="version-line"><div class="min-w-0"><p class="text-[13px] font-extrabold text-stone-900">Version ${escape_html("1.36.0")}</p> <p class="mt-0.5 text-[12px] font-medium text-stone-500">`);
         $$renderer3.push(`<!--[-1-->Checking for updates\u2026`);
         $$renderer3.push(`<!--]--></p></div> `);
         $$renderer3.push(`<!--[0--><button type="button"${attr("disabled", releaseBusy, true)} class="shrink-0 rounded-full bg-stone-100 px-4 py-1.5 text-[12px] font-bold text-stone-700 transition-all hover:bg-stone-200 disabled:opacity-50">${escape_html("Check for updates")}</button>`);
@@ -72097,7 +72184,7 @@ var init__19 = __esm({
     "use strict";
     index20 = 18;
     component16 = /* @__PURE__ */ __name(async () => component_cache16 ??= (await Promise.resolve().then(() => (init_page_svelte12(), page_svelte_exports12))).default, "component");
-    imports19 = ["_app/immutable/nodes/18.CsL4J1-j.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BPD3TFi8.js"];
+    imports19 = ["_app/immutable/nodes/18.CiYbGiUG.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/chunks/FSz16AH4.js", "_app/immutable/chunks/B68QCsnj.js", "_app/immutable/chunks/D4uvEhop.js", "_app/immutable/chunks/BSTeTFk5.js", "_app/immutable/chunks/D20gE_Xc.js", "_app/immutable/chunks/CuYQavVI.js", "_app/immutable/chunks/BPD3TFi8.js"];
     stylesheets19 = [];
     fonts19 = [];
   }
@@ -74606,17 +74693,17 @@ function handleOf2(account) {
 }
 function toImportable(account, importedIds) {
   const platform2 = fromZernioPlatform(account.platform);
-  if (!platform2 || account.enabled === false) return null;
+  if (!platform2 || account.isEnabled === false) return null;
   const handle2 = handleOf2(account);
   return {
-    id: account._id,
+    id: account.id,
     platform: platform2,
-    profileId: zernioProfileId(account),
+    profileId: account.profileId,
     handle: handle2,
     displayName: account.displayName?.trim() || handle2,
     avatarUrl: account.profilePicture || null,
     needsReconnection: isZernioAccountDead(account),
-    imported: importedIds.has(account._id)
+    imported: importedIds.has(account.id)
   };
 }
 async function zernioConnectionRows(opts) {
@@ -74652,17 +74739,17 @@ async function upsertZernioConnection(opts) {
     avatarUrl: account.profilePicture || null,
     credentialsEncrypted: await encryptJson({
       zernioApiKey: apiKey,
-      zernioAccountId: account._id
+      zernioAccountId: account.id
     }, env3.APP_ENCRYPTION_KEY),
     metaJson: JSON.stringify({
       provider: "zernio",
-      zernioAccountId: account._id,
-      zernioProfileId: zernioProfileId(account)
+      zernioAccountId: account.id,
+      zernioProfileId: account.profileId
     }),
     status: isZernioAccountDead(account) ? "expired" : "active",
     updatedAt: now
   };
-  const existing = (await db.select().from(connections).where(and(eq(connections.userId, userId), eq(connections.platform, platform2)))).find((row) => isZernioConnection(row.metaJson) && parseJson(row.metaJson, {}).zernioAccountId === account._id);
+  const existing = (await db.select().from(connections).where(and(eq(connections.userId, userId), eq(connections.platform, platform2)))).find((row) => isZernioConnection(row.metaJson) && parseJson(row.metaJson, {}).zernioAccountId === account.id);
   if (existing) return (await db.update(connections).set(data).where(eq(connections.id, existing.id)).returning())[0];
   return (await db.insert(connections).values({
     id: newId(),
@@ -74744,7 +74831,7 @@ var init_server_ts32 = __esm({
         const importedIds = new Set(rows.map((row) => parseJson(row.metaJson, {}).zernioAccountId ?? ""));
         return ok({
           profiles: profiles.map((p) => ({
-            id: p._id,
+            id: p.id,
             name: p.name
           })),
           accounts: accounts.map((account) => toImportable(account, importedIds)).filter((account) => account !== null),
@@ -74800,15 +74887,20 @@ var init_server_ts33 = __esm({
       }
       try {
         const apiKey = await decryptSecret(pending2.clientSecretEnc, locals.env.APP_ENCRYPTION_KEY);
-        const accountId = url4.searchParams.get("accountId") ?? "";
-        const account = (await listAccounts({
+        const connection = await getConnection({
           apiKey,
-          profileId: pending2.clientId
-        })).find((a) => a._id === accountId);
-        if (!account) throw new Error("Zernio did not report the connected account");
-        const platform2 = fromZernioPlatform(account.platform);
-        if (!platform2) throw new Error(`CogSend cannot post to ${account.platform}`);
-        await upsertZernioConnection({
+          connectionId: pending2.clientId
+        });
+        if (connection.status !== "connected") throw new Error(connection.error?.message || "Zernio did not finish connecting the account");
+        const connected = new Set(connection.accountIds);
+        const accounts = (await listAccounts({
+          apiKey,
+          profileId: connection.profileId
+        })).filter((a) => connected.has(a.id));
+        if (!accounts.length) throw new Error("Zernio did not report the connected account");
+        const platform2 = fromZernioPlatform(accounts[0].platform);
+        if (!platform2) throw new Error(`CogSend cannot post to ${accounts[0].platform}`);
+        for (const account of accounts) await upsertZernioConnection({
           db: locals.db,
           env: locals.env,
           userId: pending2.userId,
@@ -74868,22 +74960,22 @@ var init_server_ts34 = __esm({
           pendingId,
           sessionId
         });
-        await locals.db.insert(oauthPending).values({
-          id: pendingId,
-          userId: user.id,
-          instanceUrl: ZERNIO_PENDING_MARKER,
-          clientId: profileId,
-          clientSecretEnc: await encryptSecret(apiKey, locals.env.APP_ENCRYPTION_KEY),
-          expiresAt: new Date(Date.now() + OAUTH_PENDING_TTL_MS),
-          createdAt: /* @__PURE__ */ new Date()
-        });
-        const authorizeUrl = await connectUrl({
+        const connection = await startConnection({
           apiKey,
           platform: zernioPlatform,
           profileId,
           redirectUrl: zernioCallbackUrl(locals.env.APP_URL, bound)
         });
-        return ok({ authorizeUrl });
+        await locals.db.insert(oauthPending).values({
+          id: pendingId,
+          userId: user.id,
+          instanceUrl: ZERNIO_PENDING_MARKER,
+          clientId: connection.id,
+          clientSecretEnc: await encryptSecret(apiKey, locals.env.APP_ENCRYPTION_KEY),
+          expiresAt: new Date(Date.now() + OAUTH_PENDING_TTL_MS),
+          createdAt: /* @__PURE__ */ new Date()
+        });
+        return ok({ authorizeUrl: connection.authUrl });
       } catch (err) {
         return zernioKeyProblem(err) ?? handleError(err);
       }
@@ -74918,7 +75010,7 @@ var init_server_ts35 = __esm({
           apiKey: body.apiKey
         });
         const accounts = await listAccounts({ apiKey });
-        const byId = new Map(accounts.map((account) => [account._id, account]));
+        const byId = new Map(accounts.map((account) => [account.id, account]));
         const missing = ids.filter((id2) => !byId.has(id2));
         if (missing.length) return fail(`Zernio has no account ${missing.join(", ")} on this key`);
         const unsupported = ids.filter((id2) => toImportable(byId.get(id2), /* @__PURE__ */ new Set()) === null);
@@ -75290,7 +75382,7 @@ var init_server_ts37 = __esm({
             account = (await listAccounts({
               apiKey: creds.zernioApiKey ?? "",
               profileId: meta.zernioProfileId
-            })).find((a) => a._id === (creds.zernioAccountId ?? meta.zernioAccountId));
+            })).find((a) => a.id === (creds.zernioAccountId ?? meta.zernioAccountId));
           } catch (err) {
             if (err instanceof ProviderError && err.code === "auth") {
               await locals.db.update(connections).set({
@@ -77650,7 +77742,7 @@ var init_server_ts51 = __esm({
         return json({
           ok: true,
           service: "cogsend",
-          version: "1.35.0",
+          version: "1.36.0",
           time: (/* @__PURE__ */ new Date()).toISOString(),
           account: { created: Boolean(account) }
         });
@@ -88777,7 +88869,7 @@ function isFresh(cache2, now) {
   return age < (cache2.latest ? OK_TTL_MS : FAIL_TTL_MS);
 }
 async function checkForRelease(db, options2 = {}) {
-  const current = options2.current ?? "1.35.0";
+  const current = options2.current ?? "1.36.0";
   const now = options2.now ?? /* @__PURE__ */ new Date();
   const cached3 = parseCache(await readAppSetting(db, CACHE_KEY));
   const prereleases = await readOfferPrereleases(db);
@@ -89648,7 +89740,7 @@ var init_server_ts72 = __esm({
         const env3 = locals.bindings;
         const install = env3?.COGSEND_INSTALL === "button" ? "button" : "other";
         return ok({
-          version: "1.35.0",
+          version: "1.36.0",
           install,
           github: install === "button" ? githubUpdateTarget(env3?.COGSEND_REPO, env3?.COGSEND_BRANCH) : null,
           target,
@@ -89859,7 +89951,7 @@ function updaterContext(event, token, overrides = {}) {
     budget: event.locals.budget,
     host: event.url.host,
     runningVersionId: env3?.CF_VERSION_METADATA?.id ?? null,
-    currentVersion: "1.35.0"
+    currentVersion: "1.36.0"
   };
 }
 async function download(ctx, url4) {
@@ -90460,7 +90552,7 @@ var manifest2 = (() => {
     app_path: "_app",
     assets: /* @__PURE__ */ new Set(["apple-touch-icon.png", "robots.txt"]),
     mime_types: { ".png": "image/png", ".txt": "text/plain" },
-    client: { start: "_app/immutable/entry/start.BNyF8bgk.js", app: "_app/immutable/entry/app.CoVjJ4YT.js", imports: ["_app/immutable/entry/start.BNyF8bgk.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BbjEIPVM.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/app.CoVjJ4YT.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
+    client: { start: "_app/immutable/entry/start.BNyF8bgk.js", app: "_app/immutable/entry/app.DQLhzSPJ.js", imports: ["_app/immutable/entry/start.BNyF8bgk.js", "_app/immutable/entry/payload.DSmR2FwN.js", "_app/immutable/chunks/DUTjbZNf.js", "_app/immutable/chunks/BbjEIPVM.js", "_app/immutable/chunks/DIMFkriF.js", "_app/immutable/chunks/BfHJPRG7.js", "_app/immutable/chunks/DcTmyUTj.js", "_app/immutable/entry/app.DQLhzSPJ.js"], stylesheets: [], fonts: [], uses_env_dynamic_public: false },
     nodes: [
       __memo(() => Promise.resolve().then(() => (init__(), __exports))),
       __memo(() => Promise.resolve().then(() => (init__2(), __exports2))),
